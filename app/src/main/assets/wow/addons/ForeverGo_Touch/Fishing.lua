@@ -2,9 +2,10 @@ local ns = ForeverGoUI
 if not (ns and ns.app and ns.app.fishing) then return end
 -- The fishing mode's one-handed layout, for the game's screen upright (Core ns.Fishing). The app has the switch: it turns the phone and
 -- sends FISH_ON or FISH_OFF (Control.lua) once the game's window has its new shape.
--- One big button. The app's Use view lies over it (Beacon.lua) and sends KEY once for each tap. A state driver binds KEY to the Fishing
--- spell, or, while the player channels, to the game's own Interact with Target. So a tap is one action of the player's, and nothing here
+-- One big button. The app's Use view lies over it (Beacon.lua) and sends KEY once for each tap. A state driver binds KEY to a cast of
+-- Fishing, or, while the player channels, to the game's own Interact with Target. So a tap is one action of the player's, and nothing here
 -- casts, reels in, repeats or runs on a timer. Only whether the player channels is known, never the bobber, the splash or a bite.
+-- A reel-in the game refuses ("too far") changes nothing: KEY follows the channel, so the next tap reels in again, or casts once it ended.
 -- Everything of the wheel and the grid is under ns.Secure, which is hidden meanwhile and never moved: TouchCore, Buttons and GridButtons
 -- leave its places alone while ns.Fishing(). Nothing of this is saved.
 -- ns.Secure and ours change places in a restricted snippet, so the player gets the wheel back in combat too. The game's own frames
@@ -27,6 +28,12 @@ fish.icon:SetTexture([[Interface\Icons\Trade_Fishing]])
 fish.label = fish:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 ns.Slotless.Release(fish)
 
+-- KEY's cast. On the press only: the release of the tap that reeled in comes when KEY is bound here again, and must not cast.
+local cast = CreateFrame("Button", "ForeverGoFishingKey", UIParent, "SecureActionButtonTemplate")
+cast:RegisterForClicks("AnyDown")
+cast:SetAttribute("useOnKeyDown", true)
+cast:SetAttribute("type", "macro")
+
 local leave = CreateFrame("Button", "ForeverGoFishingLeave", root)
 leave.icon = Slot.Skin(leave).icon
 Slot.Empty(leave, true)
@@ -45,11 +52,11 @@ root:SetAttribute("_onstate-line", [[
 	if newstate == "out" then
 		self:SetBinding(true, key, "INTERACTTARGET")
 	elseif spell then
-		self:SetBindingSpell(true, key, spell)
+		self:SetBinding(true, key, "CLICK ForeverGoFishingKey:LeftButton")
 	else
 		self:ClearBinding(key)
 	end
-	fish:SetAttribute("type", newstate ~= "out" and spell and "spell" or nil)
+	fish:SetAttribute("type", newstate ~= "out" and spell and "macro" or nil)
 ]])
 
 -- The parent of our other boxes the layout has no room for (the quests: Quests.lua, Hud.lua). They keep their own places and shown state.
@@ -86,11 +93,15 @@ local function paint()
 end
 root:HookScript("OnAttributeChanged", function(_, name) if name == "state-line" then paint() end end)
 
--- By name, which casts the highest rank the player has.
+-- By name, which casts the highest rank the player has. Interact with Target takes a selected target before the bobber, so the cast
+-- clears it, but not in a fight, where the player needs it.
 local function learn()
 	local spell = known() and C_Spell.GetSpellName(FISHING) or nil
 	if spell ~= fish:GetAttribute("spell") then
+		local macro = spell and "/cleartarget [nocombat]\n/cast " .. spell or nil
 		fish:SetAttribute("spell", spell)
+		fish:SetAttribute("macrotext", macro)
+		cast:SetAttribute("macrotext", macro)
 		root:SetAttribute("state-line", root:GetAttribute("state-line") or "in")
 	end
 	paint()
