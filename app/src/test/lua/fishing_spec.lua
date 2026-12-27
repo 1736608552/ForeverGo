@@ -61,6 +61,42 @@ local function turn(on)
 	chord(on and "CTRL-SHIFT-F6" or "CTRL-SHIFT-F7")
 end
 local function channel(on) world.channeling = on world.update() world.check() end
+
+-- The game's end of KEY: what a press and its release do, by the binding of that moment. did: every action, in order.
+local CAST, REEL = "CLICK ForeverGoFishingKey:LeftButton", "INTERACTTARGET"
+local did, tooFar = {}, false
+local MACRO = {
+	["/cleartarget"] = function() if world.target then did[#did + 1] = "clear" world.setTarget(false) end end,
+	["/cast"] = function(spell) did[#did + 1] = "cast " .. spell channel(true) end,
+}
+local function phase(down)
+	local bound = world.bindings[KEY]
+	local name, mouse = (bound or ""):match("^CLICK (.+):(.+)$")
+	if name then
+		local f, wanted = world.named[name], false
+		for _, click in ipairs(f.clicks) do wanted = wanted or click == (down and "AnyDown" or "AnyUp") or click == mouse .. (down and "Down" or "Up") end
+		if not wanted or f.attrs.useOnKeyDown ~= down then return end
+
+		assert(f.attrs.type == "macro")
+		for line in f.attrs.macrotext:gmatch("[^\n]+") do
+			local command, rest = line:match("^(%S+)%s*(.*)$")
+			local plain = rest:gsub("^%[nocombat%]%s*", "")
+			if plain == rest or not world.combat then MACRO[command](plain) end
+		end
+	elseif bound == REEL and down then
+		-- A selected target comes before the bobber.
+		did[#did + 1] = world.target and "talk" or tooFar and "too far" or "reel in"
+		if did[#did] == "reel in" then channel(false) end
+	end
+end
+-- One tap: what it did. held: seconds between the press and the release.
+local function tap(held)
+	did = {}
+	phase(true)
+	for _ = 1, held or 0 do world.tick(1) end
+	phase(false)
+	return table.concat(did, ", ")
+end
 local function shown(name) return world.named[name]:IsVisible() end
 local function feel() return tostring(cvars.SoftTargetInteract) .. " " .. tostring(cvars.SoftTargetInteractArc) .. " " .. tostring(cvars.SoftTargetInteractRange) end
 -- The strips are laid out for each screen, and the mode's own frames are hidden. A tooltip goes where it is shown.
@@ -92,7 +128,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	assert(ns.Fishing() and shown("ForeverGoFishingCast") and not ns.Secure:IsVisible(), what .. ": the layout is up, the buttons are gone")
 	assert(not shown("ForeverywhereTouchMenu") and shown("ForeverGoFishingGear") and shown("ForeverGoFishingLeave"))
 	assert(saved() == before, what .. ": nothing saved going in")
-	assert(feel() == "3 nil 25", "only what differs is set")
+	assert(feel() == "3 2 40")
 
 	-- In the lower third, in the middle, and each button takes its tap.
 	local W, H = ns.Screen()
@@ -121,9 +157,9 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	assert(math.abs((payload[2] * 256 + payload[3]) / 65535 - l / W) < 0.001)
 
 	-- One key: it casts, and while the player channels it is the game's own Interact with Target. Each is one action of the client's.
-	assert(world.bindings[KEY] == "SPELL Spell 7620")
+	assert(world.bindings[KEY] == CAST)
 	local cast, quiet = world.named.ForeverGoFishingCast, beacon()
-	assert(cast.attrs.type == "spell" and cast.attrs.spell == "Spell 7620" and cast.attrs.useOnKeyDown == false and #cast.clicks == 1)
+	assert(cast.attrs.type == "macro" and cast.attrs.macrotext == "/cleartarget [nocombat]\n/cast Spell 7620" and cast.attrs.useOnKeyDown == false and #cast.clicks == 1)
 	channel(true)
 	assert(world.bindings[KEY] == "INTERACTTARGET" and cast.attrs.type == nil, "a tap on the button itself never casts over the line")
 	assert(beacon() == quiet, "the app does not learn about the line")
@@ -134,7 +170,48 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	world.down = false
 	assert(text(world.bindings) == bound and beacon() == quiet)
 	channel(false)
-	assert(world.bindings[KEY] == "SPELL Spell 7620")
+	assert(world.bindings[KEY] == CAST)
+
+	-- A tap is one action. The release after a reel-in comes with KEY back on the cast, and a finger that stays down adds nothing.
+	for _, held in ipairs({ 0, 10 }) do
+		assert(tap(held) == "cast Spell 7620" and world.bindings[KEY] == REEL, what)
+		assert(tap(held) == "reel in" and world.bindings[KEY] == CAST, what .. ": the release does not cast")
+	end
+	phase(false)
+	assert(#did == 1 and world.bindings[KEY] == CAST, "a release alone does nothing")
+
+	-- A selected target is cleared by the cast, so the next tap takes the fish.
+	world.setTarget(true)
+	assert(tap() == "clear, cast Spell 7620" and not world.target and tap() == "reel in", what .. ": a target does not take the reel-in")
+
+	-- In a fight the target stays, and the button still works.
+	world.setTarget(true)
+	world.fight(true)
+	assert(tap() == "cast Spell 7620" and world.target and world.bindings[KEY] == REEL)
+	world.setTarget(false)
+	assert(tap() == "reel in" and world.bindings[KEY] == CAST)
+	world.fight(false)
+
+	-- The bobber is too far: the next tap tries again, and casts once the line is in.
+	tooFar = true
+	assert(tap() == "cast Spell 7620" and tap() == "too far" and world.bindings[KEY] == REEL)
+	tooFar = false
+	assert(tap() == "reel in")
+	tooFar = true
+	assert(tap() == "cast Spell 7620" and tap() == "too far")
+	channel(false)
+	tooFar = false
+	assert(tap() == "cast Spell 7620" and tap() == "reel in", what .. ": never dead")
+
+	-- Two minutes without a tap, with the line in and out.
+	for _, out in ipairs({ false, true }) do
+		channel(out)
+		did = {}
+		local before = text(world.bindings)
+		for _ = 1, 120 do world.tick(1) end
+		assert(#did == 0 and text(world.bindings) == before and world.channeling == out, "nothing by itself")
+	end
+	channel(false)
 
 	-- Out by the button: the app is asked, as by the gear's Quick Options.
 	local leaves = ns.BeaconV2.Payload()[11]
@@ -242,10 +319,10 @@ profession = nil
 world.fire("SKILL_LINES_CHANGED")
 turn(true)
 local cast = world.named.ForeverGoFishingCast
-assert(cast.label.text == "Learn Fishing first" and cast.attrs.type == nil and world.bindings[KEY] == nil)
+assert(cast.label.text == "Learn Fishing first" and cast.attrs.type == nil and world.bindings[KEY] == nil and tap() == "")
 profession = 4
 world.fire("SKILL_LINES_CHANGED")
-assert(cast.label.text == "Fish" and cast.attrs.type == "spell" and world.bindings[KEY] == "SPELL Spell 7620")
+assert(cast.label.text == "Fish" and cast.attrs.type == "macro" and tap() == "cast Spell 7620")
 
 -- Nothing in the file runs on a timer or looks at the bobber, the sound or the loot.
 local source = assert(io.open("app/src/main/assets/wow/addons/ForeverGo_Touch/Fishing.lua")):read("a"):gsub("%-%-[^\n]*", "")

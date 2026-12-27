@@ -106,9 +106,9 @@ local function setTemp(name, want)
 	pcall(C_CVar.SetTempCVar, name, want)
 end
 
--- The fishing mode: Interact with Target takes what lies in front of the player with no target picked, as far as a line goes (the client's
--- gamepad setup has 20 yards). Without the temp value the player's own one is back.
-local FISHING_CVARS = { SoftTargetInteract = "3", SoftTargetInteractArc = "1", SoftTargetInteractRange = "25" }
+-- The fishing mode: Interact with Target takes what lies before the player with no target picked, farther out and wider than the client's
+-- gamepad setup (arc 1, 20 yards), which a long cast can miss. Without the temp value the player's own one is back.
+local FISHING_CVARS = { SoftTargetInteract = "3", SoftTargetInteractArc = "2", SoftTargetInteractRange = "40" }
 function ns.FishingFeel(on)
 	if not (GetCVar and C_CVar and C_CVar.SetTempCVar and C_CVar.RemoveTempCVar) or on == ns.fishingFeel then return end
 
