@@ -1,7 +1,8 @@
 local ns = ForeverGoUI
 if not (ns and ns.app) then return end
 -- ForeverGo quest box: the watched quests in Blizzard's tracker fonts, colours and art, inside the HUD tracker rect. With
--- questBox on, Hud.lua parks ObjectiveTrackerFrame and calls ns.Quests.Place(rect) instead of clipping the Blizzard tracker.
+-- questBox on, Hud.lua parks ObjectiveTrackerFrame and calls ns.Quests.Place(rect) instead of clipping the Blizzard tracker. Moved in
+-- our Edit Mode, the box has a place of its own (api.Rect).
 -- The box holds secure quest-item buttons, which makes it and its scroll frame protected: Show/Hide/SetPoint/SetScale run out
 -- of combat or through the tabs' state driver. In combat only texts and colours are repainted (SetText/SetTextColor); rows,
 -- item buttons and their attributes, sizes, anchors and shown state wait for ns.AfterCombat. Once an item button exists,
@@ -614,20 +615,42 @@ function api.Schedule()
 	api.Build()
 end
 
--- Hud.lua calls this out of combat from applyChrome: a rect places and shows the box, nil hides it.
+-- Moved by the player. h came with the first version that can move the box: a place without it is a leftover of the arrow keys, which
+-- saved one that never counted.
+local function hasPlace(place) return place.point ~= nil and place.h ~= nil end
+
+function api.Hidden() return (ns.Place and ns.Place("quests") or {}).visible == false end
+
+-- Where the box goes: the player's place, else the left column's rect.
+function api.Rect(column)
+	local place = ns.Place and ns.Place("quests") or {}
+	if not hasPlace(place) then return column end
+
+	local W, H = ns.Screen()
+	local h = ns.Dp(place.h)
+	local l, t = ns.EditMode.RectOf(place.point, ns.Dp(place.x), ns.Dp(place.y), ns.Dp(W_DP), h, W, H)
+	return { l = l, t = t, h = h }
+end
+
+local function hide()
+	placed = false
+	if UnregisterStateDriver then UnregisterStateDriver(box, "visibility") end
+	box:Hide()
+end
+
+-- Hud.lua calls this out of combat from applyChrome: a rect places and shows the box, nil hides it. Hidden in our Edit Mode, it is placed
+-- all the same: its mover there covers the frame.
 function api.Place(rect)
 	if InCombatLockdown() then return ns.AfterCombat("quests:place", function() api.Place(rect) end) end
-	if not rect then
-		placed = false
-		if UnregisterStateDriver then UnregisterStateDriver(box, "visibility") end
-		return box:Hide()
-	end
+	if not rect then return hide() end
 
 	local s = ns.Dp(TRACKER_DP) / TRACKER_W
 	box:SetScale(s)
 	box:ClearAllPoints()
 	box:SetPoint("TOPLEFT", UIParent, "TOPLEFT", rect.l / s, -rect.t / s)
 	box:SetSize(dp(W_DP), rect.h / s)
+	if api.Hidden() then return hide() end
+
 	box:Show()
 	placed = true
 	api.Build()
@@ -651,6 +674,8 @@ end
 -- Drag polls the button state, so a tap still reaches the row under it; the drag starts after DRAG_SLOP UIParent units.
 function api.OnUpdate()
 	if ns.EditModeOpen and ns.EditModeOpen() or not live() then return ns.HudChrome and ns.HudChrome() end
+	-- In our Edit Mode the finger moves the box, not the list.
+	if ns.EditMode and ns.EditMode.IsOpen() then drag = nil return end
 
 	local down = IsMouseButtonDown and IsMouseButtonDown("LeftButton")
 	if not (down and (drag or scroll:IsMouseOver())) then drag = nil return end
@@ -674,10 +699,12 @@ function api.OnUpdate()
 end
 box:SetScript("OnUpdate", api.OnUpdate)
 
--- Our Edit Mode: Visible, the background's opacity (the panel's slider) and its faded edges. The box stays in the left column
--- under the party frames, so it does not move or scale.
+-- Our Edit Mode: a drag, Visible, the background's opacity (the panel's slider) and its faded edges. Until the first drag the box
+-- is in the left column in place of the party frames and has the column's height. It does not scale.
 api.def = ns.Element({
-	id = "quests", name = "Quest box", frame = box, default = {}, fixed = "Position follows the left column.",
+	id = "quests", name = "Quest box", frame = box, default = {},
+	note = function(place) return hasPlace(place) and "Stays where you put it." or "Follows the left column until moved." end,
+	height = function() return ns.HudRects().tracker.h end,
 	setting = { key = "questBg", label = "Background" }, option = { key = "questBgFade", label = "Faded edges" },
 	resets = { "questBg", "questBgFade" },
 	apply = function() if ns.HudChrome then ns.HudChrome() end end,

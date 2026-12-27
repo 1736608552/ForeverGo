@@ -62,7 +62,7 @@ local function samePlace(a, b)
 	if type(a) ~= "table" or type(b) ~= "table" then return a == b end
 
 	return a.link == b.link and a.point == b.point and a.x == b.x and a.y == b.y and a.scale == b.scale and a.visible == b.visible
-		and a.vertical == b.vertical and a.square == b.square
+		and a.vertical == b.vertical and a.square == b.square and a.h == b.h
 end
 
 -- The draft holds only what the session changed (false = reset to default) and each id's place before it. Places changed
@@ -247,8 +247,8 @@ local function paintRow()
 	end
 	for _, it in ipairs({ B.look.WIDE, own.reset, def.removable and B.row.remove or nil }) do parts[#parts + 1] = it end
 	B.row.remove:Set(false)
-	if def.fixed then
-		own.note:SetText(def.fixed)
+	if def.note then
+		own.note:SetText(def.note(place))
 		parts[#parts + 1] = own.note
 	end
 	B.ShowRow({ frame = def.icon or def.frame, square = place.square, name = def.name or def.id, label = setting and setting.label, size = { value .. "%", value > low, value < high }, parts = parts,
@@ -332,6 +332,8 @@ function EM.MoveTo(id, l, t)
 	else
 		local point, x, y = EM.Anchor(l, t, l + w, t + h, W, H)
 		place.point, place.x, place.y = point, round(ns.Unit(x)), round(ns.Unit(y))
+		-- def.height: the frame's height follows something else until its first move, which keeps the height of that moment.
+		if def.height then place.h = place.h or round(ns.Unit(def.height())) end
 	end
 	ns.SetPlace(id, place)
 	local m = S.movers[id]
@@ -351,8 +353,6 @@ EM.Cursor = cursor
 local function onUpdate(m)
 	local press = S.press
 	if not press then return end
-
-	if m.def.fixed then return end
 
 	local cx, cy = cursor()
 	local dx, dy = cx - press.cx, cy - press.cy

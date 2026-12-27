@@ -795,10 +795,10 @@ end
 local function placeTracker(rect)
 	local frame = ObjectiveTrackerFrame
 	local on = ns.On("hud") and ns.On("hudTracker") and not editModeOpen()
-	local boxed = on and ns.Quests and ns.On("questBox") and rect.h > 0
+	local own = on and ns.Quests and ns.On("questBox") and ns.Quests.Rect(rect)
 	-- Visible off in our Edit Mode hides the box and keeps Blizzard's tracker parked: the quests go away, not the box's style.
-	local shown = boxed and (ns.Place and ns.Place("quests") or {}).visible ~= false
-	if ns.Quests then ns.Quests.Place(shown and rect or nil) end
+	local boxed = own and own.h > 0
+	if ns.Quests then ns.Quests.Place(boxed and own or nil) end
 	if boxed then return parkTracker(frame) end
 	if not on or not frame or rect.h <= 0 then
 		if frame then restoreChrome(frame, true) end
@@ -1324,7 +1324,8 @@ local function paintTabs()
 		if box and box.SetShown and hudOn then
 			-- A state driver switches the box in combat too, so joining a group mid-fight still swaps tracker for party.
 			if UnregisterStateDriver then UnregisterStateDriver(box, "visibility") end
-			if not ns.On("hudTracker") then
+			-- Visible off in our Edit Mode counts on both tabs.
+			if not ns.On("hudTracker") or box ~= trackerClip and ns.Quests.Hidden() then
 				box:Hide()
 			elseif wantsGroup and RegisterStateDriver then
 				RegisterStateDriver(box, "visibility", "[group] hide; show")

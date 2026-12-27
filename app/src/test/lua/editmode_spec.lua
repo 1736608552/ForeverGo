@@ -495,18 +495,19 @@ do
 	ns.db.layouts["Realm-Column"], layout.stance, ns.char.draft, list[#list] = nil, nil, nil, nil
 end
 
--- The quest box: the size is its background opacity (questBg, a setting in 0..1), the option its faded edges, a note says it
--- does not move; a drag leaves it where it is, Reset puts both settings back to their defaults.
+-- The quest box: the size is its background opacity (questBg, a setting in 0..1), the option its faded edges, a note says what it
+-- follows; the first move keeps the height it has then, Reset puts the place and both settings back to their defaults.
 ns.DEFAULTS = { questBg = 0.35, questBgFade = true }
 settings.questBg, settings.questBgFade, setCalls = 0.35, true, 0
-local quests = { id = "quests", name = "Quest box", frame = frame(), default = {}, fixed = "Position follows the left column.",
+local tall = 300
+local quests = { id = "quests", name = "Quest box", frame = frame(), default = {}, note = function(place) return place.h and "stays" or "follows" end, height = function() return tall end,
 	setting = { key = "questBg", label = "Background" }, option = { key = "questBgFade", label = "Faded edges" }, resets = { "questBg", "questBgFade" } }
 defs.quests, rects.quests = quests, { 40, 200, 340, 500 }
 list[#list + 1] = quests
 EM.Enter()
 EM.Select("quests")
 local note
-for _, it in ipairs(row.items) do if type(it) == "table" and it.text == quests.fixed then note = it end end
+for _, it in ipairs(row.items) do if type(it) == "table" and it.text == "follows" then note = it end end
 assert(row.label.shown and row.label.text == "Background" and row.size.value.text.text == "35%" and option.label.text == "Faded edges" and lit(option) and note.shown, "Background 35 %, Faded edges, the note")
 EM.SetScale("quests", 62)
 assert(settings.questBg == 0.6 and layout.quests == nil and not EM.IsDirty(), "the size sets questBg on the 5% grid, not the layout")
@@ -520,9 +521,12 @@ mover.OnMouseDown(mover, "LeftButton")
 cx = 300
 mover.OnUpdate(mover)
 mover.OnMouseUp(mover)
-assert(layout.quests == nil and not EM.IsDirty(), "a drag does not move it")
+assert(layout.quests.point and layout.quests.h == 300 and EM.IsDirty() and note.text == "stays", "a drag moves it and keeps its height")
+tall = 200
+EM.Nudge({ 1, 0 })
+assert(layout.quests.h == 300, "the height of the first move stays")
 EM.Reset("quests")
-assert(settings.questBg == 0.35 and settings.questBgFade == true, "Reset: the defaults")
+assert(layout.quests == nil and note.text == "follows" and settings.questBg == 0.35 and settings.questBgFade == true, "Reset: the defaults")
 EM.Select("key:JUMP")
 assert(not row.label.shown and not note.shown, "other elements: the scale, no note")
 GetCursorPosition = function() return 0, 0 end
