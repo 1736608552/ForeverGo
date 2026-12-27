@@ -534,6 +534,7 @@ end
 
 local function place()
 	local dock, scale = ns.Dock(), ns.Dp(HUB_SCALE)
+	if ns.Fishing() then scale = math.min(scale, (dock.right - dock.left) / BODY_W) end
 	local top = ns.CrestTop(dock.top, scale)
 	hub:SetScale(scale)
 	hub:SetSize(BODY_W, (dock.bottom - top) / scale)

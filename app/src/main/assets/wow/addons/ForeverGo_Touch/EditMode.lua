@@ -789,6 +789,7 @@ local function leave(back) if back then back() elseif ns.Hub then ns.Hub.Open("l
 function EM.Enter(back)
 	if S.open or not ns.char then return end
 	if InCombatLockdown() then return ns.Print(COMBAT_MSG) end
+	if ns.Fishing() then return ns.Print("Leave the fishing mode first.") end
 
 	S.back = back
 	build()

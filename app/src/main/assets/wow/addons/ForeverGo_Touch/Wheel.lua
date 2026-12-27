@@ -1088,7 +1088,7 @@ function Wheel.HitAreas(geo, scale)
 end
 
 local function syncHits()
-	if gridSpot("wheel") then return end
+	if gridSpot("wheel") or ns.Fishing() then return end
 
 	local areas = Wheel.HitAreas(Wheel.GEO, wheelScale())
 	for _, a in ipairs(areas) do

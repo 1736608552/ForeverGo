@@ -14,6 +14,7 @@ Context.lua
 Buttons.lua
 GridButtons.lua
 GridCopy.lua
+Fishing.lua
 GoActions.lua
 Actions.lua
 Spellbook.lua

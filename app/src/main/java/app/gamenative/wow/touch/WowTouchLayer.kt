@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
+import app.gamenative.wow.FishingMode
 import app.gamenative.wow.debug.DebugStrip
 import app.gamenative.wow.debug.DebugTimeline
 import com.winlator.widget.TouchpadView
@@ -59,7 +60,8 @@ object WowTouchLayer {
         layer.addView(layer.shield)
         val controls = TouchLayoutStore.load(context, TouchLayoutStore.profile()).elements
             // The voice button is always built, so its switch in the Quick Menu works at once: Sync hides it while it is off.
-            .filter { it.visible && (it.id == "mic" || TouchLayoutStore.enabled(context, it.id)) }
+            .map { fishingKey(context, it) }
+            .filter { it.visible && (it.id == "mic" || TouchLayoutStore.enabled(context, it.id)) || FishingMode.ready && it.id == "key:USE" }
             .sortedBy { ORDER.indexOf(it.id) }
             .mapNotNull { p -> viewFor(context, p, sink, typeText)?.let { p.id to it.apply { tag = p } } }
         controls.forEach { (_, view) -> layer.addView(view) }
@@ -77,7 +79,7 @@ object WowTouchLayer {
         TouchSession.onQuickMenu = openQuickMenu
         // A key moved in the addon's Edit Mode lands here after its reload; the views take the new place at once.
         TouchKeySync.onApplied = {
-            val placed = TouchLayoutStore.load(context, TouchLayoutStore.profile()).elements.associateBy { it.id }
+            val placed = TouchLayoutStore.load(context, TouchLayoutStore.profile()).elements.map { fishingKey(context, it) }.associateBy { it.id }
             controls.forEach { (id, view) -> placed[id]?.let { view.tag = it } }
             layer.requestLayout()
             sync.run()
@@ -124,6 +126,10 @@ object WowTouchLayer {
         cancel.recycle()
         TouchSession.onQuickMenu?.invoke()
     }
+
+    /** The Use key also lies over the fishing button, so it is built for that when the player has it off: hidden everywhere else. */
+    private fun fishingKey(context: Context, p: Placed) =
+        if (FishingMode.ready && p.id == "key:USE" && !TouchLayoutStore.enabled(context, p.id)) p.copy(visible = false) else p
 
     private fun viewFor(context: Context, p: Placed, sink: TouchSink, typeText: (String) -> Unit): View? = when (p.id) {
         "stick" -> MoveStickView(context, sink, TouchSettings.bool(context, TouchOption.STICK_AUTORUN), deadzone = TouchSettings.stickDeadzone(context)) { TouchSettings.bool(context, TouchOption.STICK_LOCK) }
@@ -173,10 +179,12 @@ object WowTouchLayer {
      * Which Android control shows. Pure, unit tested. No beacon = loading screen, login or character select (addons aren't
      * running there): only the cursor stays. Outside the touch session only the voice button may stay (Controller: its switch).
      * The cursor gesture layer stays in every mode: with a controller, taps still click the game UI (its drags never turn the camera).
+     * [fishing]: the addon shows its fishing layout, which has a place for the Use key only.
      */
-    fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean) = when {
+    fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, fishing: Boolean = false) = when {
         id == "cursor" -> true
         beacon == null -> false
+        fishing && id != "key:USE" -> false
         mode != SessionMode.TOUCH && id != "mic" -> false
         mode == SessionMode.PAD && !padVoice -> false
         // Panels and bags dock on the left, where the stick and the voice button sit.
@@ -252,10 +260,11 @@ object WowTouchLayer {
             handler.removeCallbacks(panPoll)
             panPoll.run()
             val padVoice = TouchSettings.bool(context, TouchOption.PAD_VOICE)
+            val fishing = TouchSession.ui?.fishing == true
             layer.use = TouchSession.ui?.use
             layer.followScaling()
             controls.forEach { (id, view) ->
-                val visible = (view.tag as? Placed)?.visible != false && shown(id, mode, beacon, padVoice) && (id != "mic" || TouchLayoutStore.enabled(context, id))
+                val visible = (fishing || (view.tag as? Placed)?.visible != false) && shown(id, mode, beacon, padVoice, fishing) && (id != "mic" || TouchLayoutStore.enabled(context, id))
                 view.visibility = if (visible && (id != "key:USE" || layer.use != null)) View.VISIBLE else View.GONE
             }
         }

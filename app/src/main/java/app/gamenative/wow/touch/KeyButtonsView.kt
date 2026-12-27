@@ -81,7 +81,7 @@ class KeyButtonsView(context: Context, private val sink: TouchSink, private val 
                     downAt = SystemClock.uptimeMillis()
                     sink.keyDown(button.chord.key)
                 } else {
-                    sink.tap(button.chord)
+                    sink.tap(if (button == KeyButton.USE && TouchSession.ui?.fishing == true) FISH_CHORD else button.chord)
                 }
             }
             MotionEvent.ACTION_UP -> {

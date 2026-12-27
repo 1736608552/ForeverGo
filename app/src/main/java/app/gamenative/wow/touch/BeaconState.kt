@@ -58,7 +58,7 @@ object BeaconCodec {
 }
 
 /** Shared v2 rect: keyboard focus takes precedence over the live Use button. */
-data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null) {
+data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val fishing: Boolean = false) {
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
     companion object {
@@ -67,7 +67,7 @@ data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null) {
             val flags = bytes[0].toInt()
             val rect = if (flags and 6 != 0) Box(u16(1), u16(3), u16(5), u16(7)) else null
             val use = rect?.takeIf { flags and 6 == 4 && it.left < it.right && it.top < it.bottom }
-            return BeaconUi(flags and 1 != 0, if (flags and 2 != 0) rect else null, use)
+            return BeaconUi(flags and 1 != 0, if (flags and 2 != 0) rect else null, use, flags and 8 != 0)
         }
     }
 }
@@ -83,6 +83,8 @@ object BeaconV2 {
 
     /** Payload byte with the count of taps on the hub's Quick Options (BeaconReader). */
     const val MENU_TAPS = 9
+    /** The same for the fishing layout's own way out. */
+    const val LEAVE_TAPS = 10
     private const val BYTES = 18
     private const val SUMMED = 16
     private const val MAGIC = 0x47

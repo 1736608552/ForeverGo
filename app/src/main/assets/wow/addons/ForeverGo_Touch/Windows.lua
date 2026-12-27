@@ -342,7 +342,7 @@ ns.LeftInset = leftInset
 
 -- Phone grid, UIParent units. T and B are the 10 dp sheet insets.
 local function sheetInsets()
-	return leftInset(), ns.Dp(10), ns.Dp(10)
+	return leftInset(), ns.Dp(10) + ns.CutoutTop(), ns.Dp(10)
 end
 
 -- The player's share (Window scale) of fit, the largest scale that fits; never above it, whatever was saved. Also the share that came

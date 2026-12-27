@@ -207,8 +207,51 @@ local function chatEnd(g, chatLeft, chatH)
 	return chatRight
 end
 
+-- The fishing layout's upright screen: the frames of the left column under each other, minimap and auras top right, the cast bar and the
+-- loot window over the buttons (Fishing.lua), the chat under them. The player's moves are for the other screen.
+local function fishingRects(g)
+	local gap, pw, ph = g.gap, ns.Dp(PLAYER_W_DP), ns.Dp(PLAYER_W_DP) * UNIT_H / UNIT_W
+	local player = box(g.L, g.T, pw, ph)
+	local mini = ns.Dp(MINIMAP_DP)
+	local mw = _G.Minimap and _G.Minimap.GetWidth and _G.Minimap:GetWidth()
+	local art = type(mw) == "number" and mw > 0 and minimapArt(mini / mw)
+	local minimap = box(g.w - g.R - mini, g.T, mini, mini)
+	if art then minimap.frameR, minimap.frameT = minimap.r + art.dr, minimap.t - art.dt end
+	local auraR = g.w - g.R
+	local auraW = auraR - player.r - gap
+	local buff = auraBox(_G.BuffFrame, BUFF_PER_ROW, BUFF_MAX, BUFF_ROWS, auraR, minimap.b + gap, auraW)
+	local debuff = auraBox(_G.DebuffFrame, DEBUFF_PER_ROW, DEBUFF_MAX, DEBUFF_ROWS, auraR, buff.b + gap, auraW)
+	-- The pet frame hangs under the player's.
+	local pet = box(player.l, player.b, ns.Dp(PET_W_DP), ns.Dp(PET_W_DP) / 2)
+	local playerNW, petNW = frameSize("PlayerFrame"), _G.PetFrame and _G.PetFrame.GetWidth and _G.PetFrame:GetWidth() or 0
+	if playerNW > 0 and petNW > 0 then pet.scale = pet.w * _G.PlayerFrame:GetWidth() / (petNW * pw) end
+	local target = box(g.L, pet.b + gap, pw, ph)
+	local focus = box(g.L, target.b + gap, pw, ph)
+	local tabs = box(g.L, focus.b + gap, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP))
+	local grouped = IsInGroup and IsInGroup()
+	local columnTop = grouped and tabs.b + gap or tabs.t
+	local top = g.h - ns.Dp(ns.FISHING_DP.top + 24)
+	local tracker = box(g.L, columnTop, ns.Dp(TRACKER_W_DP), math.max(ns.Dp(40), top - g.h * 0.2 - columnTop))
+	local party = box(g.L, columnTop, tracker.w, tracker.h)
+	party.scale = ns.HudGroupScale() / 100
+	local chatH = ns.Dp(CHAT_H_DP)
+	local castW, castH = frameSize("PlayerCastingBarFrame")
+	local cast = box((g.w - castW) / 2, top - gap - castH, castW, castH)
+	local lootW, lootH = frameSize("LootFrame")
+	local vw, vh = frameSize("MainMenuBarVehicleLeaveButton")
+
+	return {
+		player = player, pet = pet, target = target, focus = focus, tabs = tabs, tracker = tracker, party = party,
+		minimap = minimap, buff = buff, debuff = debuff, cast = cast, tipB = cast.t - gap, stickTop = top,
+		xp = box(0, 0, g.w, ns.Dp(XP_H_DP)), chat = box(g.L, g.h - g.B - chatH, g.w - g.L - g.R, chatH),
+		loot = box((g.w - lootW) / 2, math.max(g.T, cast.t - gap - lootH), lootW, lootH), vehicle = box(g.L, top - vh, vw, vh),
+	}
+end
+
 function ns.HudRects()
 	local g = ns.Grid()
+	if ns.Fishing() then return fishingRects(g) end
+
 	local pw, ph = ns.Dp(PLAYER_W_DP), ns.Dp(PLAYER_W_DP) * UNIT_H / UNIT_W
 	local player = box(playerLeft(g), unitTop(g), pw, ph)
 	local stickTop = g.h * (1 - STICK_ZONE_H_FRAC)
@@ -306,7 +349,8 @@ local function syncMainBar()
 	if not (ns.db and not editModeOpen()) then return end
 
 	local hide = ns.On("hud") and ns.On("hudHideBars")
-	park(MAIN_BARS, hide and ns.On("wheel"))
+	-- They would lie on the fishing button.
+	park(MAIN_BARS, hide and (ns.On("wheel") or ns.Fishing()))
 	park(OWN_BARS, hide)
 end
 
@@ -1549,6 +1593,7 @@ local function clearTips()
 end
 
 local function clearWheel()
+	if ns.Fishing() then return end
 	local wl, wt = ns.Rect("wheel")
 	if onGrid() then wl, wt = ns.WheelLeft(), select(2, ns.Screen()) - (ns.Screen() - ns.WheelLeft()) end
 	local l, b, w, h = auraTip:GetRect()
@@ -1610,13 +1655,13 @@ end)
 local tipAnchor
 
 function ns.TipPlace(tip)
-	local chat = ns.HudRects().chat
+	local rects = ns.HudRects()
 	local screenWidth = ns.Screen()
 	local gap = ns.Dp(4)
 	tipAnchor = tipAnchor or CreateFrame("Frame", "ForeverGoTipAnchor", UIParent)
 	tipAnchor:SetSize(1, 1)
 	tipAnchor:ClearAllPoints()
-	tipAnchor:SetPoint("BOTTOM", UIParent, "TOPLEFT", screenWidth / 2, -(chat.t - gap))
+	tipAnchor:SetPoint("BOTTOM", UIParent, "TOPLEFT", screenWidth / 2, -(rects.tipB or rects.chat.t - gap))
 	tip:ClearAllPoints()
 	tip:SetPoint("BOTTOM", tipAnchor, "BOTTOM", 0, 0)
 end

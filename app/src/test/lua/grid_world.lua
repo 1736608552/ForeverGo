@@ -310,6 +310,10 @@ end
 function M:SetFrameRef(label, frame) self.refs[label] = frame end
 function M:GetFrameRef(label) return self.refs[label] end
 function M:GetChildList(list) for _, f in ipairs(frames) do if rawget(f, "parent") == self then list[#list + 1] = f end end return list end
+-- Override bindings, by key. In a fight only a snippet may change them.
+function M:SetBinding(_, key, action) assert(restricted) world.bindings[key] = action end
+function M:SetBindingSpell(_, key, spell) assert(restricted) world.bindings[key] = "SPELL " .. spell end
+function M:ClearBinding(key) assert(restricted) world.bindings[key] = nil end
 function M:Execute(body) snippet(self, body, "self", self) end
 function M:RunAttribute(name) snippet(self, self.attrs[name], "self, button", self, "LeftButton") end
 function M:WrapScript(frame, script, pre) frame.wraps[script] = { owner = self, body = pre } end
@@ -321,6 +325,7 @@ local function condition(text)
 		if one == "exists" then value = world.target elseif one == "noexists" then value = not world.target
 		elseif one == "harm" then value = world.target elseif one == "combat" then value = world.combat
 		elseif one == "pet" then value = world.pet elseif one == "vehicleui" then value = world.vehicle
+		elseif one == "channeling" then value = world.channeling or false
 		elseif one:match("^bonusbar:") then value = world.bonus == tonumber(one:match("%d+"))
 		elseif value == nil then value = false end
 		if not value then return false end
@@ -567,7 +572,7 @@ local KEYS = {
 	{ rect = { 0.23, 0.8, 0.27, 0.87 }, key = "CHAT", point = "BOTTOMLEFT", x = 192, y = 45, scale = 1, size = 30 },
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
-world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "GridButtons", "GridCopy", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "GridEdit", "GridChoose", "Hud" }
+world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "GridButtons", "GridCopy", "Fishing", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "GridEdit", "GridChoose", "Hud" }
 
 -- spec: char and db (saved variables), forms, screen = { w, h, density, cutout }, files, setup = function(ns) before login, broken (a file
 -- that fails stops only itself, as in the game).
@@ -577,7 +582,7 @@ function world.boot(spec)
 	for k in pairs(named) do named[k] = nil end
 	for k in pairs(drivers) do drivers[k] = nil end
 	envs, world.prints, world.blocked, world.tainted, world.combat, blizzard = {}, {}, {}, {}, false, {}
-	world.forms = spec.forms or 0
+	world.forms, world.bindings, world.channeling = spec.forms or 0, {}, false
 	local screen = spec.screen or { w = 3120, h = 1440, density = 3.75, cutout = 0 }
 	-- pixels: the game's picture, when it draws fewer than the screen has.
 	world.pixels = spec.pixels or { screen.w, screen.h }
@@ -588,7 +593,7 @@ function world.boot(spec)
 	ForeverGoUI, ForeverGoDB, ForeverGoCharDB = nil, spec.db, spec.char
 	GetServerTime = function() return 1000 end
 	ForeverGoAppSettings = { v = 4, stamp = 1, heartbeat = 1000, keysStamp = 3, session = { v = "touch", at = 1000 }, appValues = { touch = true, addonUi = true },
-		screen = screen, screens = spec.screens, keys = spec.keys or KEYS, rects = spec.rects or { stick = { 0, 0.58, 0.38, 1 }, jump = { 0.86, 0.84, 0.9, 0.95 } } }
+		screen = screen, screens = spec.screens, keys = spec.keys or KEYS, fishing = spec.fishing, rects = spec.rects or { stick = { 0, 0.58, 0.38, 1 }, jump = { 0.86, 0.84, 0.9, 0.95 } } }
 	SlashCmdList, ns = {}, {}
 	if spec.frames then spec.frames() end
 	world.ns = ns

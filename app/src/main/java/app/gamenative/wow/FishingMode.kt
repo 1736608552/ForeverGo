@@ -1,0 +1,42 @@
+package app.gamenative.wow
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.gamenative.PluviaApp
+import app.gamenative.PrefManager
+import app.gamenative.events.AndroidEvent
+
+/**
+ * The game upright, with the addon's one-handed fishing layout. The setting makes room for that screen when the game starts
+ * ([GameScreen]); the Quick Menu's tile then turns the mode on and off while it runs. It is never saved: each game starts without it.
+ * Main thread, but for [ready].
+ */
+object FishingMode {
+    private const val PREFS = "wow_settings"
+    private const val KEY = "fishingMode"
+
+    /** The running game was started with room for the upright screen. */
+    @Volatile var ready = false
+        private set
+    var on by mutableStateOf(false)
+        private set
+
+    fun wanted(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+
+    fun setWanted(context: Context, wanted: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, wanted).apply()
+        if (!wanted) set(false)
+    }
+
+    fun gameStarts(context: Context) { ready = wanted(context) && GameScreen.canResize(context) }
+
+    /** MainActivity turns the screen by the event; the game's window follows the new surface. */
+    fun set(value: Boolean) {
+        if (on == value || (value && !ready)) return
+        on = value
+        PluviaApp.events.emit(AndroidEvent.SetAllowedOrientation(PrefManager.allowedOrientation))
+        GameScreen.check()
+    }
+}

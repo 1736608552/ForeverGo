@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import app.gamenative.R
 import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.utils.LsfgVkManager
+import app.gamenative.wow.FishingMode
 import app.gamenative.wow.FrameGenEngine
 import app.gamenative.wow.FrameGeneration
 import app.gamenative.wow.debug.DebugMark
@@ -214,14 +215,21 @@ private fun Tiles(nav: QuickMenuNav, statsOn: Boolean, onItemSelected: (Int) -> 
             FwTile(stringResource(R.string.fw_qm_touch_ui), FwIcons.Touch, { TouchSession.openHub(); nav.close() }, Modifier.weight(1f).fillMaxHeight(), enabled = attached)
         }
 
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val fishing = FishingMode.ready && FishingMode.wanted(context)
+        // Closer together with a fifth, and more room for the longest word, so that none is cut.
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(if (fishing) 4.dp else 8.dp)) {
             FwTile(stringResource(R.string.fw_touch_wheel), FwIcons.Layout, { wheel = !wheel; setActionBars(context, wheel) }, Modifier.weight(1f).fillMaxHeight(), on = wheel, enabled = attached)
 
-            FwTile(stringResource(R.string.fw_qm_stats), FwIcons.Stats, { onItemSelected(QuickMenuAction.PERFORMANCE_HUD) }, Modifier.weight(1f).fillMaxHeight(), on = statsOn)
+            FwTile(stringResource(R.string.fw_qm_stats), FwIcons.Stats, { onItemSelected(QuickMenuAction.PERFORMANCE_HUD) }, Modifier.weight(if (fishing) 1.15f else 1f).fillMaxHeight(), on = statsOn)
 
             FwTile(stringResource(R.string.fw_qm_voice), FwIcons.Mic, { voice = !voice; setVoice(context, voice) }, Modifier.weight(1f).fillMaxHeight(), on = voice, enabled = attached)
 
             FwTile(stringResource(R.string.fw_qm_idle_saver), FwIcons.IdleSaver, { saver = !saver; TouchSettings.setBatterySaver(context, saver) }, Modifier.weight(1f).fillMaxHeight(), on = saver)
+
+            // The layout is the touch addon's, so it waits for that. Edit Mode's box would keep the places of the other screen.
+            if (fishing) {
+                FwTile(stringResource(R.string.fw_fishing_mode), FwIcons.Fishing, { FishingMode.set(!FishingMode.on); nav.close() }, Modifier.weight(0.85f).fillMaxHeight(), on = FishingMode.on, enabled = attached && TouchSession.mode == SessionMode.TOUCH && TouchSession.beacon?.edit != true)
+            }
         }
     }
 }

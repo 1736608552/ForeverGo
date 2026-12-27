@@ -6,6 +6,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import app.gamenative.BuildConfig
+import app.gamenative.wow.FishingMode
+import app.gamenative.wow.GameScreen
 import app.gamenative.wow.GraphicsRecovery
 import app.gamenative.wow.SustainedPlay
 import app.gamenative.wow.debug.DevLog
@@ -249,7 +251,7 @@ object TouchSession {
             apply(current.onHandoffSetting(TouchSettings.bool(ctx, TouchOption.PAD_HANDOFF), now))
             val fresh = freshBeacon(beacon, beaconAt, BeaconReader.sampleAt, now)
             apply(current.tick(now, fresh))
-            if (screenTries > 0 && now - screenToldAt >= SCREEN_RESEND_MS) if (fresh == null) tellScreen(now) else screenTries = 0
+            if (screenTries > 0 && now - screenToldAt >= SCREEN_RESEND_MS) if (fresh == null || !knowsFishing()) tellScreen(now) else screenTries = 0
             if (mode == SessionMode.TOUCH && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
             if (play.tick(now, inGame = fresh != null)) GraphicsRecovery.onWorking()
             handler.postDelayed(this, TICK_MS)
@@ -331,7 +333,8 @@ object TouchSession {
 
     /**
      * The game's window has a new size: the addon asks the game to take it, then wants a reload for the new Settings.lua. The
-     * beacon can't be read until the game did, so it is told again until the beacon is back.
+     * beacon can't be read until the game did, so it is told again until the beacon is back. With the fishing mode the same key also
+     * swaps the buttons, in combat too, so it is told again until the beacon shows the right ones.
      */
     fun screenChanged() {
         screenTries = SCREEN_TRIES
@@ -341,8 +344,10 @@ object TouchSession {
     private fun tellScreen(now: Long) {
         screenTries--
         screenToldAt = now
-        sink?.control(Control.SCREEN)
+        sink?.control(if (!FishingMode.ready) Control.SCREEN else if (GameScreen.upright) Control.FISH_ON else Control.FISH_OFF)
     }
+
+    private fun knowsFishing() = !FishingMode.ready || ui?.fishing == GameScreen.upright
 
     /** Mark problem: the addon writes its full state into the log. */
     fun markProblem() = handler.post { sink?.control(Control.DEBUG_MARK) }
@@ -379,6 +384,8 @@ object TouchSession {
             if (mode != reduced.mode) Log.i(TAG, "mode ${mode} -> ${reduced.mode}")
             if (BuildConfig.DEV && mode != reduced.mode) DevLog.session("mode $mode -> ${reduced.mode}")
             mode = reduced.mode
+            // The layout is the touch addon's.
+            if (mode != SessionMode.TOUCH) FishingMode.set(false)
             target.releaseAll()
         }
         step.send?.let(target::control)

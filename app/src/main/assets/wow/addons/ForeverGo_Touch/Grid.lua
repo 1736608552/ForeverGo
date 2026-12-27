@@ -284,7 +284,11 @@ function Grid.Fill(grid)
 	grid.items.bags = Grid.Pin(Grid.Nearest(Grid.Reserved(grid), want, m) or want, m)
 	if ns.Place("bags").visible == false then grid.hidden.bags = true end
 end
-ns.Listen("FWT_READY", function() if Grid.Data() then Grid.Fill(Grid.Data()) end end)
+-- A place found on the fishing mode's upright screen would be a wrong one: it waits for the UI load after that (Fishing.lua).
+ns.Listen("FWT_READY", function()
+	local grid = Grid.Data()
+	if grid and not (ns.Fishing() and type(grid.items) == "table") then Grid.Fill(grid) end
+end)
 
 function Grid.Square(id)
 	local grid = Grid.Data()

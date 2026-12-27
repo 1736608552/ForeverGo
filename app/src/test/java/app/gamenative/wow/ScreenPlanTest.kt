@@ -50,6 +50,23 @@ class ScreenPlanTest {
     }
 
     @Test
+    fun uprightForTheFishingModeOnly() {
+        var fishing = false
+        val plan = ScreenPlan(fitted) { fishing }.apply { onGameWindow() }
+        plan.onSurface(1080, 2520)
+        assertNull("a phone held upright without it, as before", plan.next(fitted))
+        fishing = true
+        assertEquals("the same pixels, turned", "628x1466", plan.next(fitted))
+        plan.onSurface(1968, 2184)
+        assertEquals("910x1010", plan.next(fitted))
+        plan.onSurface(2520, 1080)
+        assertNull("the surface has not turned yet", plan.next(fitted))
+        plan.onSurface(1080, 2520)
+        fishing = false
+        assertEquals("off again", fitted, plan.next("628x1466"))
+    }
+
+    @Test
     fun everyFoldFitsTheSizeWineStartsWith() {
         val (maxWidth, maxHeight) = largest.split("x").map { it.toInt() }
         for ((w, h) in listOf(2520 to 1080, 2184 to 1968, 1968 to 2184, 2000 to 2000, 2160 to 1080)) {

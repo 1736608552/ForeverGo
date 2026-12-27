@@ -159,7 +159,7 @@ class BeaconV2Test {
     }
 
     /** What Beacon.lua paints with [taps] on Quick Options; [flags] is another part of the message. */
-    private fun strip(taps: Int, seq: Int = taps, flags: Int = 0): IntArray {
+    private fun strip(taps: Int, seq: Int = taps, flags: Int = 0, leave: Int = 0): IntArray {
         val bytes = IntArray(18)
         bytes[0] = 0x47
         bytes[1] = 2
@@ -167,6 +167,7 @@ class BeaconV2Test {
         bytes[3] = 1
         bytes[4] = flags
         bytes[4 + 9] = taps
+        bytes[4 + 10] = leave
         var (a, b) = 0 to 0
         for (n in 0 until 16) {
             a = (a + bytes[n]) % 255
@@ -194,6 +195,14 @@ class BeaconV2Test {
         assertFalse("another part of the message changed", opens(strip(1, seq = 2, flags = 1), 400))
         assertTrue(opens(strip(2, seq = 3, flags = 1), 500))
         assertFalse(opens(strip(2, seq = 3, flags = 1), 516))
+    }
+
+    @Test fun theFishingLayoutsWayOutIsCountedOnItsOwn() {
+        assertFalse(opens(strip(3), 0) || BeaconReader.takeLeaveTap())
+        val left = strip(3, seq = 1, leave = 1)
+        assertFalse("not the Quick Menu", opens(left, 16))
+        assertTrue(BeaconReader.takeLeaveTap())
+        assertFalse(opens(left, 32) || BeaconReader.takeLeaveTap())
     }
 
     @Test fun aTornFrameNeitherOpensNorLosesATap() {

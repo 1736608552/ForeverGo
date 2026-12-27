@@ -128,7 +128,8 @@ local function encode()
 	put(18, alertKind % 2 == 1)
 	-- UI state, not combat: the main button's icon says "interact" (Context.lua: a soft interact in reach, or a lootable or
 	-- interactable target, native's rows 2-5), so the app puts the real Interact key over it.
-	put(19, (not ns.Wheel or ns.Wheel.Shown()) and (ns.Context and ns.Context.Kind() == "interact" or not ns.Context and select(2, pcall(UnitExists, "softinteract")) == true))
+	-- The fishing button always wants the key. It says nothing about the bobber.
+	put(19, ns.FishingButton and ns.FishingButton() ~= nil or (not ns.Wheel or ns.Wheel.Shown()) and (ns.Context and ns.Context.Kind() == "interact" or not ns.Context and select(2, pcall(UnitExists, "softinteract")) == true))
 	put(20, ns.Hub and ns.Hub.IsOpen())
 	-- Hub edits not in SavedVariables yet (ns.Dirty). The app only logs it: closing the game always saves.
 	put(21, ns.IsDirty())
@@ -247,18 +248,25 @@ end
 -- Taps on the gear column's Quick Options since this UI load, 1 to 255 and round again; 0 is none yet. A count stays on screen until the
 -- next tap, so a skipped or torn frame loses none. The app opens its Quick Menu only when it sees the count go up by one.
 local menuTaps = 0
+-- The same for the fishing layout's way out.
+local leaveTaps = 0
 
--- One chunk. The focused field (2) has priority over the wheel's Use hit area (4). Movie is bit 0. Byte 10 is menuTaps.
+-- One chunk. The focused field (2) has priority over the wheel's Use hit area (4), or the fishing button's while its layout is up (8).
+-- Movie is bit 0. Byte 10 is menuTaps, 11 leaveTaps.
 local function payload()
 	local rect = typing() and boxBytes(focused())
 	local flag = rect and 2 or 0
-	if not rect and ns.Wheel and ns.Wheel.Shown() then
+	local fishing = ns.FishingButton and ns.FishingButton()
+	if not rect and fishing then
+		rect = boxBytes(fishing)
+		if rect then flag = 4 end
+	elseif not rect and ns.Wheel and ns.Wheel.Shown() then
 		rect = boxBytes(ns.Wheel.main, ns.Wheel.mainInsets)
 		if rect then flag = 4 end
 	end
-	local bytes = { (movie() and 1 or 0) + flag }
+	local bytes = { (movie() and 1 or 0) + flag + (fishing and 8 or 0) }
 	for n = 1, 8 do bytes[n + 1] = rect and rect[n] or 0 end
-	bytes[10] = menuTaps
+	bytes[10], bytes[11] = menuTaps, leaveTaps
 
 	return bytes
 end
@@ -360,6 +368,11 @@ end
 
 function ns.BeaconMenu()
 	menuTaps = menuTaps % 255 + 1
+	refresh()
+end
+
+function ns.BeaconLeave()
+	leaveTaps = leaveTaps % 255 + 1
 	refresh()
 end
 

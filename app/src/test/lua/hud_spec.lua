@@ -35,6 +35,7 @@ MinimapCluster = { GetWidth = function() return 200 end }
 
 local handlers = {}
 local ns = {
+	Fishing = function() return false end,
 	Dirty = function() end,
 	Session = function() return true end,
 	app = {},

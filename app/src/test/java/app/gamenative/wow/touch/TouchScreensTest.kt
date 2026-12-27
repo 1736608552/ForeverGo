@@ -29,6 +29,15 @@ class TouchScreensTest {
     }
 
     @Test
+    fun theUprightScreenOfTheFishingMode() {
+        val file = AppSettingsFile(1, true, closed)
+        assertFalse("nothing of it without the setting", TouchSettingsLua.render(file).contains("fishing"))
+        val text = TouchSettingsLua.render(file.copy(fishing = true, others = listOf(OtherScreen(closed.upright(), emptyMap()))))
+        assertTrue(text, text.contains("\tfishing = true,\n"))
+        assertTrue(text, text.contains("\t\t{ w = 1080, h = 2520, density = 2.625, heightIn = 5.978, cutout = 0, top = 38.857, rects = {  } },"))
+    }
+
+    @Test
     fun badTextKnowsNothing() = assertEquals(emptyList<TouchScreen>(), TouchScreens.fromJson("[{\"w\":1}]"))
 
     @Test

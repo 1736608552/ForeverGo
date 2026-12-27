@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gamenative.R
 import app.gamenative.ui.component.UiModeLabels
+import app.gamenative.wow.FishingMode
 import app.gamenative.wow.input.ControllerPaddles
 import app.gamenative.wow.input.KeyboardAppTyping
 import app.gamenative.wow.touch.TouchLayoutStore
@@ -77,6 +78,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     val context = LocalContext.current
     var mode by remember { mutableStateOf(TouchSettings.uiMode(context)) }
     var vibration by remember { mutableStateOf(TouchSettings.bool(context, TouchOption.HAPTICS)) }
+    var fishing by remember { mutableStateOf(FishingMode.wanted(context)) }
     val gestures = remember { GESTURES.count { TouchSettings.bool(context, it) } }
 
     val twoColumns = !isOneColumn()
@@ -155,6 +157,23 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
 
         // In the left card it would push the rows of the two cards out of line.
         if (twoColumns && problem != null) FwGroup { problem() }
+
+        // On its own: a fourth row on one side would push the rows of the two cards out of line.
+        FwGroup {
+            FwSwitchRow(
+                stringResource(R.string.fw_fishing_mode),
+                fishing,
+                {
+                    fishing = it
+                    FishingMode.setWanted(context, it)
+                    // Room for the upright screen is made when the game starts.
+                    if (it) NextPlay.pending = true
+                },
+                tall,
+                tip = stringResource(R.string.fw_fishing_mode_tip),
+                icon = FwIcons.Fishing,
+            )
+        }
     }
 }
 

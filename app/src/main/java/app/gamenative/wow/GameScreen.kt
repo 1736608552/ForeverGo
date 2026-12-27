@@ -25,7 +25,7 @@ import java.util.concurrent.Executors
 import timber.log.Timber
 
 /** What to do next with the game's screen size, pure. Every call is on the main thread. */
-class ScreenPlan(private val fitted: String) {
+class ScreenPlan(private val fitted: String, private val upright: () -> Boolean = { false }) {
     private var surface: Pair<Int, Int>? = null
     private var started = false
     private var failed: String? = null
@@ -40,7 +40,11 @@ class ScreenPlan(private val fitted: String) {
     fun onGameWindow(): Boolean = !started.also { started = true }
 
     /** The size for the surface so far, for a game that is about to start. */
-    fun first(): String = surface?.let { (w, h) -> fitScreenSize(fitted, w, h) } ?: fitted
+    fun first(): String {
+        val (w, h) = surface ?: return fitted
+        val size = fitScreenSize(fitted, w, h)
+        return if (h > w && upright()) size.split("x").reversed().joinToString("x") else size
+    }
 
     fun onFailed(size: String) { failed = size }
 
@@ -52,8 +56,8 @@ class ScreenPlan(private val fitted: String) {
 }
 
 /**
- * Keeps the game's screen in the shape of the phone's while it runs, on phones that fold. The client reads the monitor's size once,
- * at its start, and never draws past it; so Wine starts with room for every shape ([largestScreenSize]), and a small Windows program
+ * Keeps the game's screen in the shape of the phone's while it runs, on phones that fold and for [FishingMode]. The client reads
+ * the monitor's size once, at its start, and never draws past it; so Wine starts with room for every shape ([largestScreenSize]), and a small Windows program
  * gives the game's window the size that fits: at the start it waits for that window, later it runs after each fold. The picture,
  * touch and beacon follow the game's window (WindowManager.onScreenResized). When a size is refused the game keeps its last one,
  * with bars.
@@ -67,7 +71,7 @@ class GameScreen internal constructor(
     private val program: ((String, Int) -> Unit)? = null,
 ) : WindowManager.OnWindowModificationListener {
     private val main = Handler(Looper.getMainLooper())
-    private val plan = ScreenPlan(fitted)
+    private val plan = ScreenPlan(fitted) { FishingMode.on }
     // The size the addon knows: Settings.lua was written for the one of the launch.
     private var told = fitted
     private var running = false
@@ -176,13 +180,24 @@ class GameScreen internal constructor(
         private val background by lazy { Executors.newSingleThreadExecutor { Thread(it, "GameScreen").apply { isDaemon = true } } }
         private var current: GameScreen? = null
 
-        /** Phones with a hinge. Everything else keeps the size of its launch, as before. */
-        fun follows(context: Context) = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE) &&
-            runCatching { context.assets.open(ASSET).use { it.read() >= 0 } }.getOrDefault(false)
+        fun canResize(context: Context) = runCatching { context.assets.open(ASSET).use { it.read() >= 0 } }.getOrDefault(false)
 
-        /** The size Wine and the X server start with. */
-        fun startSize(context: Context, fitted: String) = if (follows(context)) largestScreenSize(fitted) else fitted
+        /** Phones with a hinge, and a game with room for the fishing mode. Everything else keeps the size of its launch, as before. */
+        fun follows(context: Context) = FishingMode.ready || Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE) && canResize(context)
+
+        /** The size Wine and the X server start with. Upright needs the height a landscape screen has as its width. */
+        fun startSize(context: Context, fitted: String): String {
+            if (!follows(context)) return fitted
+            val largest = largestScreenSize(fitted)
+            return if (FishingMode.ready) largest.substringBefore('x').let { "${it}x$it" } else largest
+        }
+
+        /** The game draws an upright screen now. */
+        val upright get() = current?.xServer?.screenInfo?.let { it.height > it.width } == true
+
+        /** The fishing mode changed. A phone held upright already brings no new surface for it. */
+        fun check() { current?.schedule(SETTLE_MS) }
 
         /** Before Wine starts: the size asked for in the last run must not be this one's. */
         fun forget(context: Context, userReg: File) {

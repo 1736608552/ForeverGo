@@ -58,6 +58,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import app.gamenative.ui.theme.PluviaTheme
 import app.gamenative.ui.util.ScreenEffectsConfig
+import app.gamenative.wow.FishingMode
 import app.gamenative.wow.touch.Control
 import app.gamenative.wow.touch.TouchOption
 import app.gamenative.wow.touch.TouchSession
@@ -135,7 +136,16 @@ open class QuickMenuTest {
     }
 
     @After
-    fun tearDown() = TouchSession.detach()
+    fun tearDown() {
+        TouchSession.detach()
+        fishing(ready = false)
+    }
+
+    /** What a game's start with the setting on leaves. */
+    private fun fishing(ready: Boolean) {
+        FishingMode.setWanted(context, ready)
+        FishingMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, ready)
+    }
 
     /** By touch buttons don't take focus. */
     private fun pickUpController() = rule.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
@@ -466,6 +476,61 @@ open class QuickMenuTest {
         rule.mainClock.advanceTimeBy(300)
         icon("Back").assertIsFocused()
     }
+
+    @Test
+    fun theFishingTileIsThereForAGameWithRoomForIt() {
+        FishingMode.setWanted(context, true)
+        show()
+        text("Fishing mode").assertDoesNotExist()
+        FishingMode.set(true)
+        assertFalse("not in this game", FishingMode.on)
+    }
+
+    @Test
+    fun theFishingTileTurnsTheScreenAndTheSettingEndsIt() {
+        fishing(ready = true)
+        var turned = 0
+        val listener: (AndroidEvent.SetAllowedOrientation) -> Unit = { turned++ }
+        PluviaApp.events.on<AndroidEvent.SetAllowedOrientation, Unit>(listener)
+        show()
+        text("Fishing mode").assertIsOff().performClick()
+        assertTrue(FishingMode.on && turned == 1 && dismissed == 1)
+        rule.runOnIdle { open = true }
+        text("Fishing mode").assertIsOn().performClick()
+        assertTrue(!FishingMode.on && turned == 2)
+
+        FishingMode.set(true)
+        rule.runOnIdle { open = true; FishingMode.setWanted(context, false) }
+        assertFalse(FishingMode.on)
+        PluviaApp.events.off<AndroidEvent.SetAllowedOrientation, Unit>(listener)
+    }
+
+    private fun assertFishingTileFits(qualifiers: String) {
+        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        fishing(ready = true)
+        lsfg = LsfgQuickMenuState(isAvailable = true)
+        show()
+        (TILE_LABELS + R.string.fw_fishing_mode).forEach { id ->
+            val layout = mutableListOf<TextLayoutResult>()
+            text(context.getString(id)).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+            val label = "$qualifiers: ${context.getString(id)}"
+            val result = layout.single()
+            assertFalse("$label is cut", result.hasVisualOverflow || (0 until result.lineCount).any(result::isLineEllipsized))
+        }
+        val scroll = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode()
+        assertEquals("$qualifiers scrolls", 0f, scroll.config[SemanticsProperties.VerticalScrollAxisRange].maxValue(), 0f)
+        text(context.getString(R.string.exit_game)).assertIsDisplayed()
+    }
+
+    @Test fun theFishingTileFitsInEnglish() = assertFishingTileFits("en")
+
+    @Test fun theFishingTileFitsInGerman() = assertFishingTileFits("de")
+
+    @Test fun theFishingTileFitsInRussian() = assertFishingTileFits("ru")
+
+    @Test fun theFishingTileFitsUpright() = assertFishingTileFits("w384dp-h832dp-port")
+
+    @Test fun theFishingTileFitsANarrowUprightScreen() = assertFishingTileFits("w360dp-h640dp-port")
 
     @Test
     fun exitStaysOnScreenWithLargeText() {

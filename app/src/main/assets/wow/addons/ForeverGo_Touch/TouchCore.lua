@@ -94,7 +94,7 @@ function ns.Grid()
 
 	return {
 		w = w, h = h,
-		L = cut + ns.Dp(GRID_L), T = ns.Dp(GRID_T), R = ns.Dp(GRID_R), B = ns.Dp(GRID_B),
+		L = cut + ns.Dp(GRID_L), T = ns.Dp(GRID_T) + (ns.CutoutTop and ns.CutoutTop() or 0), R = ns.Dp(GRID_R), B = ns.Dp(GRID_B),
 		gap = ns.Dp(GRID_GAP), cluster = ns.Dp(GRID_CLUSTER),
 	}
 end
@@ -167,6 +167,12 @@ end
 
 function ns.Dock()
 	local w, h = ns.Screen()
+	-- The whole width, over the buttons.
+	if ns.Fishing() then
+		local right, top = w - MARGIN, ns.CutoutTop() + MARGIN
+		return { left = MARGIN, right = right, top = top, topWide = top, narrowRight = right, bottom = h - ns.Dp(ns.FISHING_DP.top) - MARGIN }
+	end
+
 	local right = ns.WheelLeft() - MARGIN
 	local rowLeft, rowTop, _, rowBottom = ns.Rect("topRow")
 	local topWide, narrowRight = MARGIN, right
@@ -225,6 +231,9 @@ function ns.SetPlace(id, place)
 end
 
 local function applyPlace(def)
+	-- Our buttons are hidden and stay where they are: that is their place on the screen the player comes back to.
+	if ns.Fishing() and not def.blizz then return end
+
 	local place = ns.Place(def.id)
 	if def.apply then return def.apply(place) end
 
@@ -267,13 +276,13 @@ local function syncSecure()
 
 	local live = ns.Session()
 	secure:SetAttribute("session", live and 1 or 0)
-	if secure.SetShown then secure:SetShown(live) end
+	if secure.SetShown then secure:SetShown(live and not ns.Fishing()) end
 end
 
 -- Before Wheel.lua and Hud.lua build under this frame. FWT_READY repeats it once saved variables are normalized. A /reload in
 -- combat skips it: the protected frame can't be shown then, and FWT_READY's AfterCombat catches up.
 if not InCombatLockdown() then syncSecure() end
-ns.Listen("FWT_READY", function() ns.AfterCombat("session", syncSecure) end)
+for _, message in ipairs({ "FWT_READY", ns.app.fishing and "FWT_SCREEN" or nil }) do ns.Listen(message, function() ns.AfterCombat("session", syncSecure) end) end
 
 -- _onstate-editing (self = ns.Secure): "1" moves each descendant's "type" to "fwt-type", "0" moves it back unless something
 -- set a new type meanwhile. GetChildList in combat lists only protected frames, which are the ones with a type.

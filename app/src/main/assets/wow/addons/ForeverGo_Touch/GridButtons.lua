@@ -439,7 +439,7 @@ end
 -- A character on the wheel needs nothing here.
 ns.Listen("FWT_READY", function() if Grid.On() then Grid.Apply() end end)
 -- Another screen: places can move.
-local function check() if Grid.On() and Grid.Live() ~= applied then Grid.Apply() end end
+local function check() if Grid.On() and not ns.Fishing() and Grid.Live() ~= applied then Grid.Apply() end end
 for _, event in ipairs({ "FWT_SCREEN", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, check) end
 -- "Target only" buttons show while editing.
 ns.Listen("FWT_EDIT", function() if Grid.On() then Grid.Apply() end end)

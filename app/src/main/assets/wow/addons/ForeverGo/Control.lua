@@ -8,6 +8,8 @@ local KEYS = {
 	WHEEL_ON = "CTRL-SHIFT-[", WHEEL_OFF = "CTRL-SHIFT-]", OPEN_HUB = "CTRL-SHIFT-\\",
 	DEBUG_ON = "CTRL-SHIFT-=", DEBUG_OFF = "CTRL-SHIFT--", DEBUG_MARK = "CTRL-SHIFT-`", SCREEN = "CTRL-SHIFT-F5",
 }
+-- SCREEN for a game with the fishing mode: a secure button also puts its layout in place of the buttons, or back (Fishing.lua).
+local FISHING_KEYS = { FISH_ON = "CTRL-SHIFT-F6", FISH_OFF = "CTRL-SHIFT-F7" }
 -- Desktop = session off like the pad, but mouse+keyboard interface style. Kind is already restored (Core) before this file runs.
 local function mkb() return ns.Session() or ns.SessionKind() == "desktop" end
 local COMMANDS = {
@@ -83,6 +85,8 @@ local function bind()
 	for command, key in pairs(KEYS) do
 		if command == "RELOAD" then SetOverrideBindingClick(ctlOwner, true, key, "ForeverGoReload", "LeftButton") else SetOverrideBindingClick(ctlOwner, true, key, "ForeverywhereTouchCtl", command) end
 	end
+	if not _G.ForeverGoFishingSwap then return end
+	for button, key in pairs(FISHING_KEYS) do SetOverrideBindingClick(ctlOwner, true, key, "ForeverGoFishingSwap", button) end
 end
 
 -- Escape clicks the button named [target] until a call without one. The owner frame never takes the keyboard itself.
@@ -100,6 +104,18 @@ local function setTemp(name, want)
 
 	if ns.debugOn then ns.DebugCVar(name) end
 	pcall(C_CVar.SetTempCVar, name, want)
+end
+
+-- The fishing mode: Interact with Target takes what lies in front of the player with no target picked, as far as a line goes (the client's
+-- gamepad setup has 20 yards). Without the temp value the player's own one is back.
+local FISHING_CVARS = { SoftTargetInteract = "3", SoftTargetInteractArc = "1", SoftTargetInteractRange = "25" }
+function ns.FishingFeel(on)
+	if not (GetCVar and C_CVar and C_CVar.SetTempCVar and C_CVar.RemoveTempCVar) or on == ns.fishingFeel then return end
+
+	ns.fishingFeel = on
+	for name, want in pairs(FISHING_CVARS) do
+		if on then setTemp(name, want) else pcall(C_CVar.RemoveTempCVar, name) end
+	end
 end
 
 -- Runtime pad/touch handoff. Set only when the value differs. pcall: an unknown CVar must not break the session switch.
@@ -144,7 +160,7 @@ ns.Listen("FWT_ENABLED", function(on)
 	if ns.Secure then
 		ns.AfterCombat("secure", function()
 			ns.Secure:SetAttribute("session", on and 1 or 0)
-			ns.Secure:SetShown(on)
+			ns.Secure:SetShown(on and not ns.Fishing())
 		end)
 	end
 	local live = styleReady

@@ -192,6 +192,7 @@ class TouchSessionTest {
         }
         assertTrue(WowTouchLayer.shown("mic", SessionMode.PAD, b, padVoice = true))
         assertFalse(WowTouchLayer.shown("mic", SessionMode.PAD, b, padVoice = false))
+        listOf("stick", "key:JUMP", "key:CHAT", "latch", "mic").forEach { assertFalse("$it while fishing", WowTouchLayer.shown(it, SessionMode.TOUCH, b, padVoice = true, fishing = true)) }
         assertTrue(WowTouchLayer.shown("mic", SessionMode.DESKTOP, b, padVoice = false))
         assertFalse(WowTouchLayer.shown("mic", SessionMode.DESKTOP, BeaconState(1 shl 1), padVoice = true))
         assertFalse(WowTouchLayer.shown("mic", SessionMode.TOUCH, null, padVoice = true))

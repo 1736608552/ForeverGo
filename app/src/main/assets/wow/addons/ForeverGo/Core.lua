@@ -322,6 +322,17 @@ function ns.Unit(v) return v / ns.Dp(1) end
 -- Camera cutout depth in UIParent units (0 when the app reports none). It can be on either side edge.
 function ns.Cutout() return ns.Dp(tonumber(screenInfo.cutout) or 0) end
 
+-- The same for an upright screen's top edge.
+function ns.CutoutTop() return ns.Dp(tonumber(screenInfo.top) or 0) end
+
+-- The fishing mode's upright screen, up now. The app makes room for it at the game's start (Settings.lua `fishing`) and turns the phone.
+function ns.Fishing()
+	if not app.fishing then return false end
+
+	local w, h = GetPhysicalScreenSize()
+	return h > w
+end
+
 local panelRight
 
 function ns.PanelRight() return panelRight end
@@ -393,7 +404,7 @@ end)
 -- look at the window again. No event tells that, so the app does (Control.lua SCREEN); a UI load looks too, as the phone may have been
 -- folded on a loading screen. Settings.lua carries the measures of the phone's other screens (app.screens) once the app has seen them.
 local SHAPE_SLACK = 0.08
-local MEASURES = { "w", "h", "density", "heightIn", "cutout" }
+local MEASURES = { "w", "h", "density", "heightIn", "cutout", "top" }
 local otherScreens = type(app.screens) == "table" and app.screens or {}
 
 local function rightShape(screen)
@@ -432,6 +443,9 @@ local function fitScreen()
 
 	return false
 end
+
+-- A UI load in the fishing mode: every module starts with the upright screen's measures.
+if ns.Fishing() then fitScreen() end
 
 for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
 	ns.Listen(event, function() fitScreen() ns.Fire("FWT_SCREEN") end)

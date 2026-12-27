@@ -65,7 +65,7 @@ local function layout()
 		if ns.BagSlotsSize then side, sideH = ns.BagSlotsSize() end
 		local s = math.min(cap, cap * ns.Get("bagScale"))
 		if w > 0 and h > 0 then
-			local room = W * 0.46
+			local room = W * (ns.Fishing() and 0.9 or 0.46)
 			local panelRight = not onLeft and ns.PanelRight()
 			local free = onLeft and (ns.panelLeft or W) - gutter - ns.LeftInset() or panelRight and not saved and W - panelRight - gutter - gutter
 			if free then room = math.min(room, free) end

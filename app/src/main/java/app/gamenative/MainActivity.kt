@@ -331,9 +331,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // ForeverGo is landscape only: portrait and unspecified requests fall back to sensor landscape.
+    // ForeverGo is landscape only, but for the fishing mode: portrait and unspecified requests fall back to sensor landscape.
     private fun setOrientationTo(conformTo: EnumSet<Orientation>) {
         requestedOrientation = when {
+            app.gamenative.wow.FishingMode.on -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             conformTo.contains(Orientation.LANDSCAPE) && !conformTo.contains(Orientation.REVERSE_LANDSCAPE) -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             conformTo.contains(Orientation.REVERSE_LANDSCAPE) && !conformTo.contains(Orientation.LANDSCAPE) -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
             else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

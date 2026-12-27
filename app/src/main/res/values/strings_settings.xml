@@ -27,6 +27,7 @@
     <string name="fw_set_voice_chat_note">Mic is open while you play</string>
     <string name="fw_set_vibration">Vibration</string>
     <string name="fw_set_vibration_tip">Buttons, combat and alerts</string>
+    <string name="fw_fishing_mode_tip">Adds a button to the Quick Menu: fish upright, with one hand</string>
 
     <!-- Game -->
     <string name="fw_set_region_tip">The Battle.net region you play in</string>

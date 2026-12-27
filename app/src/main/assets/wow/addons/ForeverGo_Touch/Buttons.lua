@@ -697,7 +697,8 @@ gameMenu:SetAttribute("_onclick", [[
 local function tellCombat() if InCombatLockdown() then ns.Print("Game Menu: press Back in combat.") end end
 gameMenu:HookScript("PostClick", tellCombat)
 
-local railParent = CreateFrame("Frame", "ForeverywhereTouchMenuRailParent", ns.Secure, "SecureHandlerStateTemplate")
+-- The fishing layout has a gear too, and hides ns.Secure.
+local railParent = CreateFrame("Frame", "ForeverywhereTouchMenuRailParent", ns.app.fishing and UIParent or ns.Secure, "SecureHandlerStateTemplate")
 railParent:SetAllPoints(UIParent)
 RegisterStateDriver(railParent, "visibility", "[combat] hide; show")
 
@@ -915,9 +916,13 @@ local function layoutRail()
 	if _G.GameMenuFrame then pcall(gameMenu.SetFrameRef, gameMenu, "gamemenu", GameMenuFrame) end
 
 	local g, dp = ns.Grid(), ns.Dp
-	local place = ns.Place("menu")
-	local side = dp(MENU_DP) * (place.scale or 1)
-	local _, cogTop = api.placeRect(place, side, side)
+	local place, cog = ns.Place("menu"), ns.FishingGear and ns.FishingGear()
+	local side = cog and cog:GetHeight() or dp(MENU_DP) * (place.scale or 1)
+	local cogTop = cog and g.h - cog:GetTop() or select(2, api.placeRect(place, side, side))
+	if api.railCover then
+		api.railCover:SetAllPoints(cog or menu)
+		api.railCover:SetAttribute("clickbutton", cog or menu)
+	end
 	local top, low = g.T + dp(RAIL.top), g.h - g.B
 	local bottom, under = math.min(low, cogTop - dp(RAIL.bottom)), math.max(top, cogTop + side + dp(RAIL.bottom))
 	-- With the cog in the upper half there is more room under it.
@@ -984,27 +989,39 @@ end
 -- A hold, the app's right click as on the pet portrait, closes the rail and opens the game menu. The right button is also down
 -- during a two-finger turn that starts here: registered for drag, that one sends no click.
 local wasOpen, held
-menu:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-menu:RegisterForDrag("RightButton")
-menu:SetFrameRef("rail", rail)
-menu:SetFrameRef("game", gameMenu)
-menu:SetAttribute("_onclick", [[
-	local rail = self:GetFrameRef("rail")
-	if rail:IsShown() then rail:Hide() end
-	if button == "RightButton" then self:GetFrameRef("game"):RunAttribute("_onclick") end
-]])
-menu:SetScript("PreClick", function() wasOpen = rail:IsShown() end)
-menu:HookScript("PostClick", function(_, mouse)
-	local stray = held
-	held = mouse == "RightButton"
-	if held then return tellCombat() end
-	if stray then return end
-	if wasOpen then return mirror(false) end
+local function opensRail(cog)
+	cog:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	cog:RegisterForDrag("RightButton")
+	cog:SetFrameRef("rail", rail)
+	cog:SetFrameRef("game", gameMenu)
+	cog:SetAttribute("_onclick", [[
+		local rail = self:GetFrameRef("rail")
+		if rail:IsShown() then rail:Hide() end
+		if button == "RightButton" then self:GetFrameRef("game"):RunAttribute("_onclick") end
+	]])
+	cog:SetScript("PreClick", function() wasOpen = rail:IsShown() end)
+	cog:HookScript("PostClick", function(_, mouse)
+		local stray = held
+		held = mouse == "RightButton"
+		if held then return tellCombat() end
+		if stray then return end
+		if wasOpen then return mirror(false) end
 
-	openRail()
-end)
--- A held finger that moves on becomes a left drag (GestureReducer.heldDrag): let go still on the cog, it clicks it. Not a tap.
-menu:HookScript("OnLeave", function() held = false end)
+		openRail()
+	end)
+	-- A held finger that moves on becomes a left drag (GestureReducer.heldDrag): let go still on the cog, it clicks it. Not a tap.
+	cog:HookScript("OnLeave", function() held = false end)
+end
+opensRail(menu)
+
+-- A second cog for the fishing layout.
+function api.Cog(name, parent)
+	local cog = roundButton(name, function() end, "SecureHandlerClickTemplate", parent)
+	paintGlyph(cog, MENU_ATLAS, MENU_FILE, MENU_INSET)
+	opensRail(cog)
+
+	return cog
+end
 
 -- The tap-outside catcher lies over the cog while the rail is open: this passes the cog its taps and holds.
 local cover = CreateFrame("Button", nil, rail, "SecureActionButtonTemplate")
@@ -1014,6 +1031,7 @@ cover:RegisterForDrag("RightButton")
 cover:SetAttribute("useOnKeyDown", false)
 cover:SetAttribute("type", "click")
 cover:SetAttribute("clickbutton", menu)
+api.railCover = cover
 
 ns.Listen("FWT_MENU", function(open)
 	if open ~= true and open ~= false then return end
@@ -1241,7 +1259,8 @@ end
 
 local function syncKeyPlaces()
 	local char = ns.char
-	if not char then return end
+	-- A UI load in the fishing mode: the places are for the screen the player comes back to (syncKeysForScreen).
+	if not char or ns.Fishing() then return end
 
 	local pending = api.pendingKeys()
 	latchMoved = pending and type(pending.LATCH) == "table" and keyPlace(pending.LATCH) or nil
@@ -1262,7 +1281,7 @@ end
 
 -- The phone was folded: the app's places again, for the new screen. The stick zone, a share of it, has another size too.
 local function syncKeysForScreen()
-	if not (keysSynced and screenMoved()) then return end
+	if ns.Fishing() or not ns.char or keysSynced and not screenMoved() then return end
 
 	for _, key in ipairs(keyFrames) do
 		key.size = tonumber(key.entry.size) or key.size
