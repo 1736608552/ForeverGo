@@ -24,33 +24,36 @@ function ns.FishingRefuses(what)
 	return ns.FISHING_FIRST
 end
 
--- dp from the bottom edge. The stick (TouchLayoutStore.upright) and the wheel reach up to 246, a row of small buttons lies over them,
--- then the cast bar and the chat with its tabs, then the custom buttons. controls: where windows end.
-local L = { controls = 298, row = 252, cast = 288, chat = 316, chatH = 132, line = 478, side = 8, wheel = 246, latch = 40 }
+-- dp from the bottom edge. The stick (TouchLayoutStore.upright) and the wheel reach up to 246, the stances and custom buttons lie over
+-- the wheel in rows, then the cast bar, then the chat's panel (Upright.lua). controls: where windows end. width: the screen the sizes at
+-- the top are for; a narrower one has them smaller.
+local L = { controls = 288, row = 250, cast = 292, chat = 312, chatH = 220, line = 30, side = 8, wheel = 246, latch = 48, gap = 4, width = 384 }
 ns.FISHING_DP = L
 
 -- The app's own controls are at these places too: TouchLayoutStore.upright.
 local KEYS = {
-	STICK = { "BOTTOMLEFT", 0, 0 }, CHAT = { "BOTTOMLEFT", L.side, L.row }, MIC = { "BOTTOMLEFT", 50, L.row }, LATCH = { "BOTTOMLEFT", 3, L.line },
+	STICK = { "BOTTOMLEFT", 0, 0 }, CHAT = { "BOTTOMLEFT", 11, 11 }, MIC = { "BOTTOMRIGHT", 12, L.chat }, LATCH = { "BOTTOMLEFT", L.side, 162 },
 	JUMP = { "BOTTOMRIGHT", 168.5, 22 },
 }
 
 local function at(point, x, y, scale) return { point = point, x = x, y = y, scale = scale or 1 } end
 
--- Custom buttons in rows over the chat, from the right, clear of the app's Shift, Ctrl and Alt.
-local function quickRows()
-	local grid, w = ns.Buttons.QuickGrid(), ns.Unit((ns.Screen()))
-	local pitch = grid.slot + grid.gap
+-- The stances' width in dp, a button's pitch, how many custom buttons a row takes, and the row they start in: the stances' one when all fit.
+local function rows()
+	local forms, pitch = #ns.Buttons.stanceForms(), ns.Buttons.QuickGrid().slot + L.gap
+	local stance = forms > 0 and forms * (30 + L.gap) or 0
+	local n = ns.char and ns.char.mode ~= "grid" and ns.On("quickButtons") and ns.char.quick.n or 0
+	local room = ns.Unit((ns.Screen())) - L.side - L.latch
+	local columns = math.max(1, math.floor(room / pitch))
+	local first = stance > 0 and n * pitch + stance > room and 1 or 0
 
-	return pitch, math.max(1, math.floor((w - L.side - L.latch) / pitch))
+	return { stance = stance, pitch = pitch, columns = columns, first = first, n = n, room = room, count = math.max(1, first + math.ceil(n / columns)) }
 end
 
--- How high they are, dp.
-function ns.UprightQuick()
-	local n = ns.char and ns.char.mode ~= "grid" and ns.On("quickButtons") and ns.char.quick.n or 0
-	local pitch, columns = quickRows()
-
-	return math.ceil(n / columns) * pitch
+-- What the rows after the first one add to the control zone's height, dp.
+function ns.UprightExtra()
+	local r = rows()
+	return (r.count - 1) * r.pitch
 end
 
 local UPRIGHT = {
@@ -60,10 +63,13 @@ local UPRIGHT = {
 		return at("BOTTOMRIGHT", 0, 0, math.min(saved.scale or 1, L.wheel / size))
 	end,
 	stance = function()
-		local wide = #ns.Buttons.stanceForms() * 38
-		return at("BOTTOMRIGHT", L.side, L.row, math.min(1, (ns.Unit((ns.Screen())) - 110) / math.max(1, wide)))
+		local r = rows()
+		return at("BOTTOMRIGHT", L.side + (r.first == 0 and r.n * r.pitch or 0), L.row + 1, math.min(1, r.room / math.max(1, r.stance)))
 	end,
-	pet = function() return at("BOTTOMRIGHT", L.side, L.line + ns.UprightQuick(), 0.85) end,
+	pet = function()
+		local r = rows()
+		return at("BOTTOMRIGHT", L.side, L.row + r.count * r.pitch, 0.85)
+	end,
 }
 
 -- def's place upright. saved: its place on the other screen, of which only whether it shows and its shape count.
@@ -71,9 +77,8 @@ function ns.UprightPlace(def, saved)
 	local quick, key = def.id:match("^quick:(%d+)$"), def.id:match("^key:(.+)$")
 	local place
 	if quick then
-		local pitch, columns = quickRows()
-		local i = tonumber(quick) - 1
-		place = at("BOTTOMRIGHT", L.side + i % columns * pitch, L.line + math.floor(i / columns) * pitch)
+		local r, i = rows(), tonumber(quick) - 1
+		place = at("BOTTOMRIGHT", L.side + i % r.columns * r.pitch, L.row + (r.first + math.floor(i / r.columns)) * r.pitch)
 	elseif KEYS[key] then
 		place = at(KEYS[key][1], KEYS[key][2], KEYS[key][3], key == "STICK" and math.min(saved.scale or 1, 1) or saved.scale)
 	elseif UPRIGHT[def.id] then
@@ -97,7 +102,7 @@ swap:RegisterForClicks("AnyDown")
 swap:SetFrameRef("buttons", ns.Secure)
 swap:SetFrameRef("screen", screen)
 -- laid: the buttons are on their upright places. Then each frame's old one is in f<i>...: a size to have (w in UIParent units for a frame
--- the grid sized, else what one of its units was) or its plain scale, a point, and the rule that shows it. Else they only got smaller.
+-- the grid sized, else what one of its units was) or its plain scale, a point, and the rule that shows it. "in": a point on its parent in dp. Else they only got smaller.
 swap:SetAttribute("_onclick", [[
 	if not PlayerInCombat() then return end
 	local buttons, screen = self:GetFrameRef("buttons"), self:GetFrameRef("screen")
@@ -111,9 +116,17 @@ swap:SetAttribute("_onclick", [[
 	for i = 1, self:GetAttribute("n") do
 		local frame, key = self:GetFrameRef("f" .. i), "f" .. i
 		local scale, wide, point = self:GetAttribute(key .. "scale"), self:GetAttribute(key .. "w"), self:GetAttribute(key .. "point")
+		local width = self:GetAttribute(key .. "width")
+		if width then
+			frame:SetWidth(width * self:GetAttribute("unit"))
+			frame:SetHeight(self:GetAttribute(key .. "height") * self:GetAttribute("unit"))
+		end
 		if wide then scale = wide / frame:GetWidth() elseif self:GetAttribute(key .. "dp") then scale = scale / self:GetAttribute("unit") end
 		if scale then frame:SetScale(scale) end
-		if point then
+		if point and self:GetAttribute(key .. "in") then
+			frame:ClearAllPoints()
+			frame:SetPoint(point, frame:GetParent(), self:GetAttribute(key .. "to"), self:GetAttribute(key .. "x") * self:GetAttribute("unit"), self:GetAttribute(key .. "y") * self:GetAttribute("unit"))
+		elseif point then
 			frame:ClearAllPoints()
 			frame:SetPoint(point, screen, self:GetAttribute(key .. "to"), self:GetAttribute(key .. "x") / scale, self:GetAttribute(key .. "y") / scale)
 		end
@@ -130,7 +143,7 @@ local function record()
 	if not unit or ns.Fishing() or InCombatLockdown() then return end
 
 	local Wheel, grid, n = ns.Wheel, ns.Grid.On(), 0
-	local function keep(frame, rule)
+	local function keep(frame, rule, inside)
 		n = n + 1
 		local key = "f" .. n
 		local function put(name, v) swap:SetAttribute(key .. name, v) end
@@ -143,10 +156,14 @@ local function record()
 		put("scale", not sized and (placed and s * unit or s) or nil)
 		put("dp", placed and not sized or nil)
 		put("w", sized and frame:GetWidth() * s or nil)
-		put("point", placed and point or nil)
-		put("to", placed and relPoint or nil)
-		put("x", placed and x * s or nil)
-		put("y", placed and y * s or nil)
+		put("in", inside)
+		local stances = frame == _G.ForeverywhereTouchStance
+		put("width", stances and frame:GetWidth() / unit or nil)
+		put("height", stances and frame:GetHeight() / unit or nil)
+		put("point", (placed or inside) and point or nil)
+		put("to", (placed or inside) and relPoint or nil)
+		put("x", placed and x * s or inside and x / unit or nil)
+		put("y", placed and y * s or inside and y / unit or nil)
 		put("rule", rule)
 	end
 	local off = not ns.On("wheel") and "hide" or nil
@@ -161,6 +178,8 @@ local function record()
 		local held = not def.blizz and def.id ~= "quests" and not (grid and frame == Wheel.header)
 		if held then keep(frame, grid and frame.fgOnGrid and frame.fgRule or (frame == Wheel.header or def.id:find("^target:")) and off or nil) end
 	end
+	-- Closer together upright.
+	for i = 1, #ns.Buttons.stanceForms() do keep(_G["ForeverywhereTouchStance" .. i], nil, true) end
 	swap:SetAttribute("n", n)
 end
 

@@ -644,7 +644,7 @@ function api.Place(rect)
 	if InCombatLockdown() then return ns.AfterCombat("quests:place", function() api.Place(rect) end) end
 	if not rect then return hide() end
 
-	local s = ns.Dp(TRACKER_DP) / TRACKER_W
+	local s = ns.Dp(TRACKER_DP) / TRACKER_W * (rect.w and ns.Fishing() and rect.w / ns.Dp(W_DP) or 1)
 	box:SetScale(s)
 	box:ClearAllPoints()
 	box:SetPoint("TOPLEFT", UIParent, "TOPLEFT", rect.l / s, -rect.t / s)

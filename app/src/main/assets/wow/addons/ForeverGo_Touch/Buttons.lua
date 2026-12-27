@@ -1515,7 +1515,7 @@ end
 
 local function applyStance(place)
 	local forms = api.stanceForms()
-	local d, gap = ns.Dp(STANCE.slot), ns.Grid().gap
+	local d, gap = ns.Dp(STANCE.slot), ns.Fishing() and ns.Dp(ns.FISHING_DP.gap) or ns.Grid().gap
 	local n = #forms
 	local long, vertical = math.max(1, n * d + math.max(0, n - 1) * gap), place.vertical
 	stanceRoot:SetSize(vertical and d or long, vertical and long or d)

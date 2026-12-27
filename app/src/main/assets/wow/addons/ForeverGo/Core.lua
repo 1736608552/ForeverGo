@@ -325,6 +325,9 @@ function ns.Cutout() return ns.Dp(tonumber(screenInfo.cutout) or 0) end
 -- The same for an upright screen's top edge.
 function ns.CutoutTop() return ns.Dp(tonumber(screenInfo.top) or 0) end
 
+-- Where what lies left and right of its middle can start: beside a camera hole there, else under the cutout.
+function ns.TopEdge() return screenInfo.middle and 0 or ns.CutoutTop() end
+
 -- The fishing mode's upright screen, up now. The app makes room for it at the game's start (Settings.lua `fishing`) and turns the phone.
 -- It changes only with a settled size (settle below), right after FWT_TURN.
 local function isUpright()
@@ -408,7 +411,7 @@ end)
 -- look at the window again. No event tells that, so the app does (Control.lua SCREEN); a UI load looks too, as the phone may have been
 -- folded on a loading screen. Settings.lua carries the measures of the phone's other screens (app.screens) once the app has seen them.
 local SHAPE_SLACK = 0.08
-local MEASURES = { "w", "h", "density", "heightIn", "cutout", "top" }
+local MEASURES = { "w", "h", "density", "heightIn", "cutout", "top", "middle" }
 local otherScreens = type(app.screens) == "table" and app.screens or {}
 
 local function rightShape(screen)

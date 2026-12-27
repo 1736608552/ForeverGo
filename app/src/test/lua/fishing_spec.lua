@@ -4,6 +4,27 @@
 dofile("app/src/test/lua/guard.lua")
 local world = dofile("app/src/test/lua/grid_world.lua")
 table.insert(world.FILES, "Quests")
+table.insert(world.FILES, "Chat")
+table.insert(world.FILES, "Upright")
+
+-- The game's chat: a docked window with its tab and typing line, and one the player pulled out.
+local function chatWorld()
+	CHAT_FRAMES, ACTIVE_CHAT_EDIT_BOX = { "ChatFrame1", "ChatFrame3" }, nil
+	local dock = CreateFrame("Frame", "GeneralDockManager", UIParent)
+	for i, name in ipairs(CHAT_FRAMES) do
+		local frame, box, tab = CreateFrame("Frame", name, UIParent), CreateFrame("Frame", name .. "EditBox", UIParent), CreateFrame("Frame", name .. "Tab", i == 1 and dock or UIParent)
+		frame.isDocked = i == 1 or nil
+		frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 100 * i, 20)
+		frame:SetSize(300, 60)
+		box:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", -5, -2)
+		box:SetSize(300, 32)
+		function box:GetNumPoints() return self:GetPoint(1) and 1 or 0 end
+		tab:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 0)
+		tab:SetSize(60, 26)
+		_G[name], _G[name .. "EditBox"], _G[name .. "Tab"] = frame, box, tab
+	end
+	GeneralDockManager = dock
+end
 
 -- A quest with an item: its secure button locks the box in a fight, as in the game.
 C_QuestLog = {
@@ -16,7 +37,7 @@ GetQuestLogSpecialItemCooldown = function() return 0, 0, 1 end
 
 -- Galaxy S26: 2340x1080, the game 1360x628 of it, and the same phone upright.
 local function flat() return { w = 2340, h = 1080, density = 2.8125, heightIn = 2.7, cutout = 34, follows = true } end
-local function upright() return { w = 1080, h = 2340, density = 2.8125, heightIn = 5.9, cutout = 0, top = 34, rects = {} } end
+local function upright() return { w = 1080, h = 2340, density = 2.8125, heightIn = 5.9, cutout = 0, top = 34, middle = true, rects = {} } end
 local KEY, FISHING = "CTRL-SHIFT-F8", "Spell 7620"
 local cvars, profession, chords, ns
 
@@ -36,7 +57,7 @@ local function copy(v)
 	for k, x in pairs(v) do out[k] = copy(x) end
 	return out
 end
-local function boot(char, fishing, screen, db)
+local function boot(char, fishing, screen, db, frames)
 	cvars, chords, profession = {}, {}, 4
 	C_CVar = { SetTempCVar = function(name, v) cvars[name] = v end, RemoveTempCVar = function(name) cvars[name] = nil end }
 	GetProfessions = function() return nil, nil, nil, profession end
@@ -46,7 +67,7 @@ local function boot(char, fishing, screen, db)
 	RegisterAttributeDriver = nil
 	ns = world.boot({
 		char = char, db = db, forms = 3, fishing = fishing, screen = screen or flat(), pixels = screen and { screen.w, screen.h } or { 1360, 628 },
-		screens = fishing and { screen and flat() or upright() } or nil, core = { "Control", "Beacon" },
+		screens = fishing and { screen and flat() or upright() } or nil, core = { "Control", "Beacon" }, frames = frames,
 		setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end,
 	})
 	return ns
@@ -101,7 +122,7 @@ local function feel() return tostring(cvars.SoftTargetInteract) .. " " .. tostri
 -- the wheel's header and rows, so there only what shows counts.
 local function snapshot()
 	return world.snapshot(function(name)
-		return name:find("Fishing") or name:find("Beacon") or name:find("Tip") or name:find("Tooltip") or ns.char.mode == "grid" and not (name ~= "ForeverywhereTouchWheel" and world.named[name] and world.named[name]:IsVisible())
+		return name:find("Fishing") or name == "ForeverGoChatPanel" or name:find("Beacon") or name:find("Tip") or name:find("Tooltip") or ns.char.mode == "grid" and not (name ~= "ForeverywhereTouchWheel" and world.named[name] and world.named[name]:IsVisible())
 	end)
 end
 local function same(a, b, what)
@@ -169,17 +190,19 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	-- The game's frames stay on the screen, clear of each other and of the buttons.
 	local rects = ns.HudRects()
 	local function apart(a, b)
-		local p, q = rects[a], rects[b]
+		local p, q = rects[a].art or rects[a], rects[b].art or rects[b]
 		assert(p.r <= q.l + 0.01 or q.r <= p.l + 0.01 or p.b <= q.t + 0.01 or q.b <= p.t + 0.01, ("%s: %s and %s"):format(what, a, b))
 	end
 	for _, key in ipairs({ "player", "target", "focus", "minimap", "buff", "debuff", "tracker", "party", "cast", "loot", "chat" }) do
-		local box = rects[key]
+		local box = rects[key].art or rects[key]
 		assert(box.l >= 0 and box.r <= W + 0.01 and box.t >= 0 and box.b <= H - ns.Dp(ns.FISHING_DP.cast) + 0.01, what .. ": " .. key .. " on the screen, over the buttons")
 	end
-	for _, pair in ipairs({ { "player", "target" }, { "player", "minimap" }, { "target", "minimap" }, { "target", "buff" }, { "buff", "debuff" }, { "minimap", "buff" }, { "tracker", "chat" }, { "tracker", "target" }, { "tracker", "debuff" }, { "party", "debuff" }, { "chat", "cast" } }) do apart(pair[1], pair[2]) end
-	assert(rects.player.t > ns.Dp(34) and rects.minimap.t > ns.Dp(34), "under the camera")
-	assert(rects.target.t >= rects.player.b and rects.target.l == rects.player.l and rects.target.r == rects.player.r, "the target right under the player, as large")
-	assert(rects.chat.r - rects.chat.l > W * 0.95)
+	for _, pair in ipairs({ { "player", "target" }, { "player", "minimap" }, { "target", "minimap" }, { "target", "buff" }, { "buff", "debuff" }, { "minimap", "buff" }, { "tracker", "target" }, { "tracker", "buff" }, { "party", "debuff" }, { "chat", "cast" } }) do apart(pair[1], pair[2]) end
+	local eight, player, target = ns.Dp(8), rects.player.art, rects.target.art
+	assert(player.l == eight and player.t == eight and rects.minimap.t == eight and math.abs(rects.minimap.r - (W - eight)) < 0.01, "from the top edge, in the corners")
+	assert(player.r < W * 0.46 and rects.minimap.l > W * 0.54, "clear of the camera between them")
+	assert(target.t >= player.b and target.l == player.l and target.r == player.r, "the target right under the player, as large")
+	assert(rects.chat.r - rects.chat.l > W * 0.88)
 
 	-- The beacon gives the app the main button's place, and says the same whatever happens to the line.
 	local function beacon() return ns.BeaconBits() .. " " .. table.concat(ns.BeaconV2.Payload(), ",") end
@@ -367,8 +390,8 @@ for what, place in pairs({ column = false, moved = { point = "TOPLEFT", x = 300,
 		assert(shown(QUESTS) == visible, what .. ": in the mode as without it")
 		if visible then
 			local l, t, r, b = world.rect(world.named[QUESTS])
-			local rects, W = ns.HudRects(), ns.Screen()
-			assert(l >= 0 and r <= W and t >= rects.target.b and b <= rects.chat.t, what .. ": between the target and the chat")
+			local rects, W, H = ns.HudRects(), ns.Screen()
+			assert(l >= 0 and r <= W and t >= rects.buff.b and l >= W / 2 and b <= H - ns.Dp(ns.FISHING_DP.cast), what .. ": on the right, under the auras")
 		end
 		world.fire("QUEST_LOG_UPDATE")
 		if fight then world.fight(true) end
@@ -377,6 +400,43 @@ for what, place in pairs({ column = false, moved = { point = "TOPLEFT", x = 300,
 		back("afterwards")
 	end
 end
+
+-- The chat: away until its button is tapped, in a fight too, and in landscape as it was.
+for _, fight in ipairs({ false, true }) do
+	boot(wheelChar(), true, nil, nil, chatWorld)
+	world.resize(1360, 628)
+	local before, panel = saved(), world.named.ForeverGoChatPanel
+	local function visible(name) return _G[name]:IsVisible() end
+	local function spots()
+		local out = {}
+		for _, name in ipairs({ "ChatFrame1", "ChatFrame3", "ChatFrame3Tab", "ChatFrame1EditBox", "GeneralDockManager" }) do
+			local f = _G[name]
+			assert(f:IsVisible() and f:GetParent() == UIParent, name .. " in landscape")
+			out[#out + 1] = name .. text({ world.rect(f) })
+		end
+		return table.concat(out)
+	end
+	local function chat() return ns.BeaconV2.Payload()[1] >= 16 end
+	local home = spots()
+	chord("CTRL-SHIFT-F9")
+	assert(spots() == home and not panel:IsShown(), "the key does nothing in landscape")
+	for _ = 1, 2 do
+		turn(true)
+		if fight then world.fight(true) end
+		assert(not visible("ChatFrame1") and not visible("ChatFrame1Tab") and not visible("ChatFrame1EditBox") and not visible("ChatFrame3") and not chat(), "closed at first")
+		chord("CTRL-SHIFT-F9")
+		local quests = ns.HudRects()
+		if not fight then assert(quests.tracker.b < select(2, world.rect(panel)), "the Quest box ends above it") end
+		assert(visible("ChatFrame1") and visible("ChatFrame1Tab") and visible("ChatFrame1EditBox") and not visible("ChatFrame3") and chat(), "open")
+		chord("CTRL-SHIFT-F9")
+		assert(not visible("ChatFrame1") and not chat(), "closed again")
+		chord("CTRL-SHIFT-F9")
+		turn(false)
+		if fight then world.fight(false) end
+		assert(spots() == home and saved() == before and not chat(), "the chat is back")
+	end
+end
+CHAT_FRAMES, ChatFrame1, ChatFrame3, GeneralDockManager = nil, nil, nil, nil
 
 -- A character that can't fish: the main button is always the wheel's own.
 boot(wheelChar(), true)

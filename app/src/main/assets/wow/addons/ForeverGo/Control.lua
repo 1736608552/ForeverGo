@@ -6,7 +6,7 @@ if not ns.app then return end
 local KEYS = {
 	SESSION_TOUCH = "CTRL-SHIFT-;", SESSION_PAD = "CTRL-SHIFT-'", SESSION_DESKTOP = "CTRL-SHIFT-,", RESYNC = "CTRL-SHIFT-.", RELOAD = "CTRL-SHIFT-/",
 	WHEEL_ON = "CTRL-SHIFT-[", WHEEL_OFF = "CTRL-SHIFT-]", OPEN_HUB = "CTRL-SHIFT-\\",
-	DEBUG_ON = "CTRL-SHIFT-=", DEBUG_OFF = "CTRL-SHIFT--", DEBUG_MARK = "CTRL-SHIFT-`", SCREEN = "CTRL-SHIFT-F5",
+	DEBUG_ON = "CTRL-SHIFT-=", DEBUG_OFF = "CTRL-SHIFT--", DEBUG_MARK = "CTRL-SHIFT-`", SCREEN = "CTRL-SHIFT-F5", CHAT = "CTRL-SHIFT-F9",
 }
 -- SCREEN for a game with the fishing mode: a secure button, which can move the buttons in a fight too (Fishing.lua).
 local FISHING_KEYS = { FISH_ON = "CTRL-SHIFT-F6", FISH_OFF = "CTRL-SHIFT-F7" }
@@ -31,6 +31,8 @@ local COMMANDS = {
 	DEBUG_MARK = function() ns.DebugDump("problem marked") end,
 	-- The game's window has the size of the phone's other screen.
 	SCREEN = function() ns.ScreenChanged() end,
+	-- The chat button on the fishing mode's upright screen.
+	CHAT = function() if ns.ToggleChat then ns.ToggleChat() end end,
 }
 
 -- Reload. C_UI.Reload is forbidden to addon code on this client (ADDON_ACTION_FORBIDDEN "Reload()", 2026-12-11), from a key or a

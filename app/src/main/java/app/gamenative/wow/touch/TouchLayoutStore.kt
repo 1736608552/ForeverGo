@@ -40,6 +40,9 @@ object TouchLayoutStore {
     private const val UPRIGHT = 1.2f
     private const val UPRIGHT_WHEEL_DP = 238f
     private const val UPRIGHT_STICK_H_DP = 246f
+    private const val UPRIGHT_CHAT_DP = 312f
+    private const val UPRIGHT_LINE_DP = 30f
+    private const val UPRIGHT_SIDE_DP = 8f
 
     val KEY_IDS = KeyButton.entries.map { "key:${it.id}" }
     /** Controls the addon's Edit Mode moves and resizes, by the addon's key name; TouchKeySync brings their moves back. */
@@ -130,12 +133,16 @@ object TouchLayoutStore {
      */
     fun upright(p: Placed) = when (p.id) {
         "stick" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 0f, yDp = 0f, scale = minOf(p.scale, 1f))
-        "key:CHAT" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 8f, yDp = 252f)
-        "mic" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 50f, yDp = 252f)
-        "latch" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 3f, yDp = 478f)
+        "key:CHAT" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 11f, yDp = 11f)
+        // At the end of the chat's typing line, and only as large as that is high.
+        "mic" -> p.copy(anchor = Anchor.BOTTOMRIGHT, xDp = 12f, yDp = UPRIGHT_CHAT_DP, scale = 1f)
+        "latch" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 8f, yDp = 162f)
         "key:JUMP" -> p.copy(anchor = Anchor.BOTTOMRIGHT, xDp = 168.5f, yDp = 22f)
         else -> p
     }
+
+    /** left, top, right, bottom in px of the upright chat's typing line, up to the microphone (Upright.lua). */
+    fun typingLine(w: Int, h: Int, density: Float) = intArrayOf((UPRIGHT_SIDE_DP * density).toInt(), h - ((UPRIGHT_CHAT_DP + UPRIGHT_LINE_DP) * density).toInt(), w - (52 * density).toInt(), h - (UPRIGHT_CHAT_DP * density).toInt())
 
     /**
      * [layout] with every control whose middle lies off the [w] x [h] px screen back in its standard place. No player can put one

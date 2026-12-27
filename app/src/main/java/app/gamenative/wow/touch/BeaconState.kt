@@ -58,7 +58,7 @@ object BeaconCodec {
 }
 
 /** Shared v2 rect: keyboard focus takes precedence over the live Use button. */
-data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val fishing: Boolean = false) {
+data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, val fishing: Boolean = false, val chat: Boolean = false) {
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
     companion object {
@@ -67,7 +67,7 @@ data class BeaconUi(val movie: Boolean, val edit: Box?, val use: Box? = null, va
             val flags = bytes[0].toInt()
             val rect = if (flags and 6 != 0) Box(u16(1), u16(3), u16(5), u16(7)) else null
             val use = rect?.takeIf { flags and 6 == 4 && it.left < it.right && it.top < it.bottom }
-            return BeaconUi(flags and 1 != 0, if (flags and 2 != 0) rect else null, use, flags and 8 != 0)
+            return BeaconUi(flags and 1 != 0, if (flags and 2 != 0) rect else null, use, flags and 8 != 0, flags and 16 != 0)
         }
     }
 }

@@ -707,6 +707,14 @@ fun XServerScreen(
             PrefManager.performanceHudPositionMigrated = true
         }
 
+        // Upright it is under the camera, between the game's frames, or below them when it is wider than that gap. Never saved.
+        if (app.gamenative.wow.FishingMode.on && host.height > host.width) {
+            val density = context.resources.displayMetrics.density
+            hud.x = maxX / 2
+            hud.y = (if (hud.width <= 70 * density) 39 else 226) * density
+            return
+        }
+
         // Only a drag writes the position: writing back here would persist a clamp or a transient host size.
         val (x, y) = performanceHudPosition(savedX, savedY, maxX, maxY, margin)
         hud.x = x
@@ -715,6 +723,7 @@ fun XServerScreen(
 
     fun savePerformanceHudPosition() {
         val host = performanceHudHost ?: return
+        if (app.gamenative.wow.FishingMode.on) return
         val hud = performanceHudView ?: return
         val maxX = (host.width - hud.width).coerceAtLeast(0).toFloat()
         val maxY = (host.height - hud.height).coerceAtLeast(0).toFloat()

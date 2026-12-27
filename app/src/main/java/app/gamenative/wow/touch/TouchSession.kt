@@ -365,12 +365,20 @@ object TouchSession {
     /** Lets go of every held key, button and latch before the app closes the game. */
     fun releaseAll() = sink?.releaseAll()
 
+    /** The upright screen's chat, open or closed. A focused typing line takes every key of the game's, so Esc leaves it first. */
+    fun toggleChat() {
+        if (beacon?.typing == true) sink?.tap(Chord(emptyList(), XKeycode.KEY_ESC))
+        sink?.control(Control.CHAT)
+    }
+
     /** Back in the touch session is Esc: returns true when sent (caller stops). False opens the Quick Menu: outside touch mode, or when Back is its way in. */
     fun onBack(): Boolean {
         val target = sink
         if (target == null || mode != SessionMode.TOUCH) return false
         if (context?.let { Openers.load(it).menu } == Opener.NONE) return false
-        target.tap(Chord(emptyList(), XKeycode.KEY_ESC))
+        // Android itself took the Back that closed the keyboard, so this one is for the upright chat.
+        val chat = ui?.fishing == true && ui?.chat == true && beacon?.window == false
+        if (chat) toggleChat() else target.tap(Chord(emptyList(), XKeycode.KEY_ESC))
         target.hideKeyboard()
 
         return true

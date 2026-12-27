@@ -65,6 +65,9 @@ object WowTouchLayer {
             .sortedBy { ORDER.indexOf(it.id) }
             .mapNotNull { p -> viewFor(context, p, sink, typeText)?.let { p.id to it.apply { tag = p } } }
         controls.forEach { (_, view) -> layer.addView(view) }
+        // The upright chat's typing line: Enter, the game's own way to start typing, so nothing typed there is the addon's.
+        layer.typing = View(context).apply { visibility = View.GONE; setOnClickListener { if (TouchSession.beacon?.typing == true) sink.showKeyboard() else sink.tap(KeyButton.CHAT.chord) } }
+        layer.addView(layer.typing)
         layer.addView(OpenerButton(context, menu = false) { it.toggleKeyboard(sink) })
         layer.addView(OpenerButton(context, menu = true) { quickOptions() })
         // The wheel already partitions the space around Use. A second shield here swallows neighbouring taps.
@@ -179,17 +182,18 @@ object WowTouchLayer {
      * Which Android control shows. Pure, unit tested. No beacon = loading screen, login or character select (addons aren't
      * running there): only the cursor stays. Outside the touch session only the voice button may stay (Controller: its switch).
      * The cursor gesture layer stays in every mode: with a controller, taps still click the game UI (its drags never turn the camera).
-     * [fishing]: the fishing mode's upright screen, where windows end above the controls and only cover the latch.
+     * [fishing]: the fishing mode's upright screen, where windows end above the controls. The voice button is part of its [chat].
      */
-    fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, fishing: Boolean = false) = when {
+    fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, fishing: Boolean = false, chat: Boolean = false) = when {
         id == "cursor" -> true
         beacon == null -> false
         mode != SessionMode.TOUCH && id != "mic" -> false
         mode == SessionMode.PAD && !padVoice -> false
+        id == "mic" && fishing -> chat
         // Panels and bags dock on the left, where the stick and the voice button sit.
         id == "stick" || id == "mic" || id == "key:CHAT" -> (fishing || !beacon.window) && !beacon.edit
         // In Edit Mode the addon's box for the latch takes the drag.
-        id == "latch" -> !(fishing && beacon.window) && !beacon.edit
+        id == "latch" -> !beacon.edit
         id == "key:USE" -> beacon.interact && (fishing || !beacon.window) && !beacon.edit
         // The app's Jump rect lies over the addon's Jump box: in Edit Mode the tap must reach the game.
         id == "key:JUMP" -> !beacon.edit
@@ -238,6 +242,8 @@ object WowTouchLayer {
             val at = IntArray(2).also(layer::getLocationInWindow)
             val covered = at[1] + layer.pan + layer.height - (layer.rootView.height - ime)
             val box = TouchSession.ui?.edit.takeIf { following }
+            // With the keyboard up a tap on the line is for the game.
+            layer.typing?.visibility = if (ime == 0 && TouchSession.ui?.fishing == true && TouchSession.mode == SessionMode.TOUCH && TouchSession.ui?.chat == true && TouchSession.beacon?.window == false) View.VISIBLE else View.GONE
             lift(KeyboardPan.shift(box, layer.height.toFloat(), covered.coerceAtLeast(0f), PAN_MARGIN_DP * layer.resources.displayMetrics.density))
         }
 
@@ -263,7 +269,7 @@ object WowTouchLayer {
             layer.use = TouchSession.ui?.use
             layer.followScaling()
             controls.forEach { (id, view) ->
-                val visible = (fishing && id == "key:USE" || (view.tag as? Placed)?.visible != false) && shown(id, mode, beacon, padVoice, fishing) && (id != "mic" || TouchLayoutStore.enabled(context, id))
+                val visible = (fishing && id == "key:USE" || (view.tag as? Placed)?.visible != false) && shown(id, mode, beacon, padVoice, fishing, TouchSession.ui?.chat == true) && (id != "mic" || TouchLayoutStore.enabled(context, id))
                 view.visibility = if (visible && (id != "key:USE" || layer.use != null)) View.VISIBLE else View.GONE
             }
         }
@@ -274,6 +280,7 @@ object WowTouchLayer {
         private val density = resources.displayMetrics.density
         private val margin = TouchSpec.SHIELD_DP * density
         var beaconMask: View? = null
+        var typing: View? = null
         var fullscreen: () -> Boolean = { true }
         var letterboxed: () -> Boolean = { false }
         private var bars = false
@@ -356,6 +363,7 @@ object WowTouchLayer {
                     return@forEach child.layout((gl - 1).coerceAtLeast(0), gb - mh, gl + mw, (gb + 1).coerceAtMost(h))
                 }
                 if (child is OpenerButton) return@forEach child.place(w, h, safe)
+                if (child === typing) return@forEach TouchLayoutStore.typingLine(w, h, density).let { (l, t, r, b) -> child.layout(l, t, r, b) }
                 val p = placed(child, w, h)
                 if (p == null) return@forEach child.layout(0, 0, w, h)
                 if (p.id == "key:USE") {

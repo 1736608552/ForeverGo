@@ -80,6 +80,8 @@ class KeyButtonsView(context: Context, private val sink: TouchSink, private val 
                     held = true
                     downAt = SystemClock.uptimeMillis()
                     sink.keyDown(button.chord.key)
+                } else if (button == KeyButton.CHAT && TouchSession.ui?.fishing == true) {
+                    TouchSession.toggleChat()
                 } else {
                     sink.tap(if (button == KeyButton.USE && TouchSession.ui?.fishing == true) FISH_CHORD else button.chord)
                 }

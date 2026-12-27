@@ -11,8 +11,6 @@ local openHeight, folded, typing, home
 local function editModeOpen() return EditModeManagerFrame and (EditModeManagerFrame.editModeActive or (EditModeManagerFrame.IsShown and EditModeManagerFrame:IsShown())) end
 
 local function foldedHeight()
-	if ns.Fishing() then return ns.Dp(ns.FISHING_DP.chatH) end
-
 	local _, size = ChatFrame1:GetFont()
 	return ns.Get("chatPreviewLines") * (size or 14) + PADDING
 end
@@ -41,8 +39,9 @@ end
 
 local function refresh()
 	if not ChatFrame1 or not ns.CanTouch(ChatFrame1) then return end
-	-- Upright the chat is over the keyboard anyway (Fishing.lua), and the app lifts the picture for a higher one.
 	lift(typing and not ns.Fishing() and ns.Session() and not editModeOpen())
+	-- Upright the chat is a panel over the keyboard (Upright.lua).
+	if ns.Fishing() then return end
 	if not ns.On("chatPreview") or typing or editModeOpen() then return unfold() end
 	if folded then return ChatFrame1:SetHeight(foldedHeight()) end
 

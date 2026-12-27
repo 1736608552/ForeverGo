@@ -9,8 +9,9 @@ import com.winlator.inputcontrols.ExternalController
 
 /** The game surface the rects are fractions of. A letterboxed render size would skew them, so the addon keeps an 8-unit margin. */
 /** [cutoutDp]: depth of the camera cutout from its screen edge, so the addon keeps side-edge frames clear of it.
- * [follows]: the game's screen changes with the phone's when it is folded (GameScreen). [topDp]: the cutout of an upright screen. */
-data class TouchScreen(val width: Int, val height: Int, val density: Float, val heightIn: Float, val cutoutDp: Float = 0f, val follows: Boolean = false, val safe: SafeArea = SafeArea(), val topDp: Float = 0f)
+ * [follows]: the game's screen changes with the phone's when it is folded (GameScreen). [topDp]: the cutout of an upright screen;
+ * [middle]: it is a camera hole in the middle, narrow enough for the game's frames to lie beside it (Hud.lua). */
+data class TouchScreen(val width: Int, val height: Int, val density: Float, val heightIn: Float, val cutoutDp: Float = 0f, val follows: Boolean = false, val safe: SafeArea = SafeArea(), val topDp: Float = 0f, val middle: Boolean = false)
 
 /** This screen turned for the fishing mode. */
 internal fun TouchScreen.upright() = copy(width = height, height = width, heightIn = heightIn * width / height, cutoutDp = 0f, topDp = cutoutDp, safe = SafeArea())
@@ -137,7 +138,7 @@ object TouchSettingsLua {
         val rects = RECT_ORDER.mapNotNull { id -> o.rects[id]?.let { "$id = ${rect(it)}" } }.joinToString(", ")
         val (w, h) = TouchLayoutStore.sizePx("stick", 1f, width.toFloat(), height.toFloat(), density)
         val size = if (stick) ", stick = { size = ${num(w / density)}, height = ${num(h / density)} }" else ""
-        val top = if (topDp > 0f) ", top = ${num(topDp)}" else ""
+        val top = if (topDp > 0f) ", top = ${num(topDp)}${if (middle) ", middle = true" else ""}" else ""
         "w = $width, h = $height, density = ${num(density)}, heightIn = ${num(heightIn)}, cutout = ${num(cutoutDp)}$top, rects = { $rects }$size"
     }
 

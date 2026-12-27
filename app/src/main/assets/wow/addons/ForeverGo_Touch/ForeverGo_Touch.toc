@@ -28,6 +28,7 @@ BagSlots.lua
 Hud.lua
 Quests.lua
 Chat.lua
+Upright.lua
 ItemMenu.lua
 Feel.lua
 Hub.lua
