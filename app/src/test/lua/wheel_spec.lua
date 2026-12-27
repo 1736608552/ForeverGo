@@ -199,6 +199,7 @@ function UnregisterStateDriver(frame, state)
 end
 
 InCombatLockdown = function() return combat end
+GetTime = function() return 0 end
 local rangeOf, rangeOn = {}, {}
 C_ActionBar = {
 	HasAction = function(slot) return slotsWithAction[slot] end, IsActionInRange = function(slot) return rangeOf[slot] end,

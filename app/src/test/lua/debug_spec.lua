@@ -201,6 +201,50 @@ fire("UNIT_SPELLCAST_FAILED", "player", "guid", 133)
 ns.Fire("PLAYER_LOGOUT")
 assert(table.concat(ForeverGoDebug, "\n"):find("cast W failed 133", 1, true), "a failed cast is in the saved copy")
 
+-- ---- a press the game ignored ----
+do
+	local timers, hooked = {}, nil
+	C_Timer = { After = function(wait, fn) assert(wait == 1) timers[#timers + 1] = fn end }
+	ns.HookButtons = function(onClick) hooked = onClick end
+	ns.DebugDump("test")
+	local function press(kind, action, entry, idle)
+		local attrs = { type = kind, [kind] = action }
+		hooked({ GetDebugName = function() return "ForeverTest" end, GetAttribute = function(_, key) return attrs[key] end, fgEntry = entry, fgIdleAt = idle and GetTime() }, "LeftButton")
+	end
+	local function lines()
+		clock = clock + 1
+		for _, fn in ipairs(timers) do fn() end
+		timers, ForeverGoDebug = {}, nil
+		ns.Fire("PLAYER_LOGOUT")
+		local all = table.concat(ForeverGoDebug, "\n")
+		return select(2, all:gsub("the game did nothing", "")), all
+	end
+	clock = clock + 5
+	press("spell", 1238640)
+	local n, all = lines()
+	assert(n == 1 and all:find("button W ForeverTest: spell 1238640 ran, the game did nothing", 1, true), "an ignored spell")
+	assert(not live():find("did nothing", 1, true), "only in the saved copy")
+
+	-- The game's answer: in the click itself, or up to a second later. Each of these alone is one.
+	for _, event in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_FAILED_QUIET", "UI_ERROR_MESSAGE", "CURRENT_SPELL_CAST_CHANGED" }) do
+		assert(listener.events[event], event)
+		clock = clock + 5
+		if event == "UNIT_SPELLCAST_SENT" then fire(event, "player", nil, "guid", 1) end
+		press("spell", 1)
+		if event ~= "UNIT_SPELLCAST_SENT" then clock = clock + 0.3 fire(event, "player", "guid", 1) end
+		assert(lines() == 1, event .. " is an answer")
+	end
+	clock = clock + 5
+	press("macro", "Mine") press("spell", 1, nil, true) assert(#timers == 0, "no macro, and no click that only took a drop")
+	press("item", "item:929", { kind = "item", id = 929 }) press("spell", "Elmer", { kind = "spell", id = 772, max = true })
+	n, all = lines()
+	assert(n == 3 and all:find("item 929 ran", 1, true) and all:find("spell 772 ran", 1, true) and not all:find("Elmer", 1, true), "by number, never by name")
+
+	press("spell", 1) ns.SetDebug(false) timers[1]() timers = {}
+	press("spell", 1) assert(#timers == 0, "nothing while it is off")
+	ns.SetDebug(true) assert(lines() == 3, "off before the second was over")
+end
+
 -- ---- the log itself fails ----
 local now, before = GetTime, #said
 function GetTime() error("no clock") end

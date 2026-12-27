@@ -58,6 +58,11 @@ end
 
 local function spellCooldown(id) return timed(api(C_Spell, "GetSpellCooldown"), api(C_Spell, "GetSpellCooldownDuration"), id) end
 
+local function spellNamed(name)
+	local info = name and call(C_Spell and C_Spell.GetSpellInfo, name)
+	return info and info.spellID or nil
+end
+
 -- Macros --------------------------------------------------------------------------------------------------------------------------
 -- Names needn't be unique and indexes move whenever a macro is added, deleted or renamed. So an entry also keeps the macro's
 -- body, its index, nth of twins (which one, and of how many, with the same name and body), same (how many had the name), of (how
@@ -168,12 +173,27 @@ local function macroSpell(entry)
 	return spell
 end
 
--- The spell an entry casts (a macro's current spell), for cooldowns, glows and casts.
+-- What a tap on a spell entry casts now: the version a talent or a form gives of what the button holds, for a Max spell the
+-- highest known rank. The stored ID can be a version the player no longer has: grey, or with another form's icon.
+local casts = setmetatable({}, { __mode = "k" })
+local function shownSpell(entry)
+	local find = C_Spell and C_Spell.GetOverrideSpell
+	if not find then return entry.id end
+
+	if not casts[entry] then
+		local cast = entry.max and spellNamed(entry.name) or S.Castable(entry)
+		casts[entry] = type(cast) == "number" and cast or entry.id
+	end
+
+	return find(casts[entry]) or casts[entry]
+end
+
+-- The spell an entry casts (a macro's current spell), for icons, cooldowns, glows and casts.
 local function spellOf(entry)
 	if not entry then return nil end
 
 	local kind, id = entry.kind, entry.id
-	if kind == "spell" then return id end
+	if kind == "spell" then return shownSpell(entry) end
 	if kind == "macro" then return macroSpell(entry) end
 	if kind == "action" then
 		local what, spell = call(GetActionInfo, id)
@@ -194,13 +214,29 @@ local function note(text, level, private)
 end
 
 -- The spell a talent put id in place of, or nil: Improved Ghost Wolf swaps Ghost Wolf (2645) for 1238640, and the spellbook then
--- lists 1238640. Another rank is never its base: each rank casts by its own ID.
+-- lists 1238640. Another rank (same name, another rank text) is never its base: each rank casts by its own ID.
 local function baseSpell(id)
 	local find = C_Spell and C_Spell.GetBaseSpell or api(C_SpellBook, "FindBaseSpellByID")
 	if not find then return note("no API for the spell a talent replaced", "W") end
 
 	local base, rank = find(id), api(C_Spell, "GetSpellSubtext")
-	if base and base ~= id and call(rank, base) == call(rank, id) then return base end
+	if base and base ~= id and (spellName(base) ~= spellName(id) or call(rank, base) == call(rank, id)) then return base end
+end
+
+-- The spell to cast for one the client no longer knows: the one it knows under that name now. A new rank of most warrior, rogue
+-- and druid abilities and of a profession takes the old one's place. The game changes its own action bars then, not our buttons.
+-- NEWER: Bear Form becomes Dire Bear Form, the only one of them in the game's data (1.60.1) that also changes its name.
+local PET, NEWER = 1, { [5487] = 9634 }
+local function knownRank(id)
+	local known = C_SpellBook and C_SpellBook.IsSpellKnownOrInSpellBook
+	if not known or known(id) or known(id, PET) then return id end
+
+	local now = NEWER[id] or spellNamed(spellName(id))
+	now = now and baseSpell(now) or now
+	if not now or now == id or not known(now) then return id end
+
+	note(("spell %s is not known, %s is"):format(id, now), "I", true)
+	return now
 end
 
 -- What a "spell" attribute holds to cast an entry's spell (a fixed button's config, Buttons.lua, holds the ID as spell): the ID,
@@ -219,7 +255,7 @@ function S.Castable(entry)
 	end
 	if entry.base then note(("spell %s casts as %s%s"):format(id, entry.base, base and "" or ", remembered"), "I", true) end
 
-	return entry.base or id
+	return knownRank(entry.base or id)
 end
 
 -- The entry for a mount of the journal: its spell.
@@ -261,7 +297,7 @@ function S.Icon(entry)
 	if not entry then return nil end
 
 	local kind, id = entry.kind, entry.id
-	if kind == "spell" then return call(api(C_Spell, "GetSpellTexture"), id) end
+	if kind == "spell" then return call(api(C_Spell, "GetSpellTexture"), spellOf(entry)) end
 	if kind == "item" then return call(api(C_Item, "GetItemIconByID", "GetItemIcon"), id) end
 	if kind == "macro" and GetMacroInfo then
 		local now = S.Macro(entry)
@@ -420,7 +456,8 @@ function S.Update(button)
 			paintCooldown(button, start, duration)
 			local count = call(api(C_Item, "GetItemCount"), id)
 			paintCount(button, count)
-			if secret(count) then paintUsable(button, count, count) else paintUsable(button, (count or 0) > 0, false) end
+			-- A toy in the Toy Box is in no bag.
+			if secret(count) then paintUsable(button, count, count) else paintUsable(button, (count or 0) > 0 or call(PlayerHasToy, id), false) end
 			current(button, false)
 		else
 			paintCooldown(button)
@@ -511,7 +548,7 @@ local function tooltip(button)
 	if not entry then return false end
 
 	local kind, id = entry.kind, entry.id
-	if kind == "spell" then GameTooltip:SetSpellByID(id)
+	if kind == "spell" then GameTooltip:SetSpellByID(spellOf(entry))
 	elseif kind == "item" then GameTooltip:SetItemByID(id)
 	else GameTooltip:SetText(tostring(id)) end
 end
@@ -597,7 +634,8 @@ function S.Make(name, parent, onSet, action)
 		S.Update(self)
 		if not self.fgDropped then return end
 
-		self.fgDropped = nil
+		-- For the Debug Log: this click ran nothing.
+		self.fgDropped, self.fgIdleAt = nil, GetTime()
 		if not InCombatLockdown() then self:SetAttribute("type", S.Attributes(self.fgEntry).type) end
 	end)
 	-- Our own enter and leave, replacing ActionButtonTemplate's (Blizzard's tooltip at touch-down): the press look only.
@@ -796,7 +834,10 @@ local function syncSpells()
 	end
 	ns.Fire("FWT_SPELLS")
 end
-ns.Listen("SPELLS_CHANGED", function() ns.AfterCombat("slotless:spells", syncSpells) end)
+ns.Listen("SPELLS_CHANGED", function()
+	casts = setmetatable({}, { __mode = "k" })
+	ns.AfterCombat("slotless:spells", syncSpells)
+end)
 
 local EVENTS = { "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "BAG_UPDATE", "UPDATE_MACROS",
 	"PLAYER_TARGET_CHANGED", "CURRENT_SPELL_CAST_CHANGED", "ACTIONBAR_UPDATE_STATE", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED",
