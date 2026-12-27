@@ -38,6 +38,9 @@ local MINIMAP_DP, CHAT_H_DP = 96, 48
 local MINIMAP_UP_DP, GROUP_UP = 134, 0.6
 -- Blizzard's rows of auras under the target frame.
 local TARGET_AURAS_DP = 36
+-- Its auras: as large as on the other screen, and small enough for this many in a row, or for all there are.
+local AURA_UP_SCALE, AURA_UP_COLUMNS = 0.8, 6
+local firstRow
 -- The minimap's art (zone bar, clock, round map and its buttons) sits this far from the right and top screen edges.
 local MINIMAP_EDGE_R_DP, MINIMAP_EDGE_T_DP = 4, 2
 -- On the wheel, chat ends this far left of the Jump button wherever our Edit Mode put it.
@@ -96,15 +99,17 @@ end
 local AURA_MIN_SCALE = 0.4
 
 -- An aura box: its frame scale (icons at AURA_SCALE, at most maxW wide), cell, row height and the rows that show.
-local function auraBox(frame, perRow, max, rows, right, top, maxW)
+-- columns: how many of a row's icons have to fit, when that is not all.
+local function auraBox(frame, perRow, max, rows, right, top, maxW, columns)
 	local iconScale, pad, stride, growRight = auraLayout(frame)
 	perRow = stride or perRow
 	local unit = AURA_W * iconScale + pad
 	-- No room left of the minimap (a near-square screen): small icons, never a scale of 0 or less, which SetScale refuses.
-	local scale = math.max(AURA_MIN_SCALE, math.min(AURA_SCALE / iconScale, maxW / (perRow * unit)))
+	local scale = math.max(AURA_MIN_SCALE, math.min((columns and AURA_UP_SCALE or AURA_SCALE) / iconScale, maxW / ((columns or perRow) * unit)))
 	local cell, rowH = unit * scale, (AURA_H * iconScale + pad) * scale
 	local shown = math.min(math.ceil(max / perRow), rows)
-	local out = box(right - perRow * cell, top, perRow * cell, shown * rowH)
+	local width = (columns or perRow) * cell
+	local out = box(right - width, top, width, shown * rowH)
 	out.limit, out.rows, out.row, out.frameScale, out.growRight = perRow, shown, rowH, scale, growRight
 	return out
 end
@@ -212,6 +217,8 @@ local function chatEnd(g, chatLeft, chatH)
 	return chatRight
 end
 
+local function auraColumns(frame, perRow) return math.max(AURA_UP_COLUMNS, frame and firstRow(frame, select(3, auraLayout(frame)) or perRow) or 0) end
+
 -- The fishing mode's upright screen: player, target under it, then the quests or the group on the left, minimap and auras on the right, and
 -- over the buttons (Fishing.lua) the cast bar, the chat and the custom buttons. The player's moves are for the other screen.
 local function uprightRects(g)
@@ -224,8 +231,8 @@ local function uprightRects(g)
 	local minimap = box(right - mini, g.T, mini, mini)
 	if art then minimap.frameR, minimap.frameT, minimap.artL = minimap.r + art.dr, minimap.t - art.dt, minimap.r - art.w end
 	local auraT, auraW = minimap.t + math.max(mini, art and art.h or 0) + gap, right - player.r - gap
-	local buff = auraBox(_G.BuffFrame, BUFF_PER_ROW, BUFF_MAX, BUFF_ROWS, right, auraT, auraW)
-	local debuff = auraBox(_G.DebuffFrame, DEBUFF_PER_ROW, DEBUFF_MAX, DEBUFF_ROWS, right, buff.b + gap, auraW)
+	local buff = auraBox(_G.BuffFrame, BUFF_PER_ROW, BUFF_MAX, BUFF_ROWS, right, auraT, auraW, auraColumns(_G.BuffFrame, BUFF_PER_ROW))
+	local debuff = auraBox(_G.DebuffFrame, DEBUFF_PER_ROW, DEBUFF_MAX, DEBUFF_ROWS, right, buff.b + gap, auraW, auraColumns(_G.DebuffFrame, DEBUFF_PER_ROW))
 	-- The pet frame hangs under the player's, and only then the target makes room for it.
 	local pet = box(player.l, player.b, ns.Dp(PET_W_DP), ns.Dp(PET_W_DP) / 2)
 	local playerNW, petNW = frameSize("PlayerFrame"), _G.PetFrame and _G.PetFrame.GetWidth and _G.PetFrame:GetWidth() or 0
@@ -1048,7 +1055,7 @@ local auraShown = {}
 -- DebuffFrame's list ends in private-aura anchors that stay shown and empty: only a button Blizzard filled (buttonInfo) is a cell.
 local function liveAura(button) return button:IsShown() and button.buttonInfo ~= nil end
 
-local function firstRow(frame, limit)
+function firstRow(frame, limit)
 	local n = 0
 	for _, button in ipairs(frame.auraFrames or {}) do
 		if liveAura(button) then n = n + 1 end

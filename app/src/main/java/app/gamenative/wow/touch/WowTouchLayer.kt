@@ -179,7 +179,7 @@ object WowTouchLayer {
      * Which Android control shows. Pure, unit tested. No beacon = loading screen, login or character select (addons aren't
      * running there): only the cursor stays. Outside the touch session only the voice button may stay (Controller: its switch).
      * The cursor gesture layer stays in every mode: with a controller, taps still click the game UI (its drags never turn the camera).
-     * [fishing]: the fishing mode's upright screen, where windows end above the controls.
+     * [fishing]: the fishing mode's upright screen, where windows end above the controls and only cover the latch.
      */
     fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, fishing: Boolean = false) = when {
         id == "cursor" -> true
@@ -189,7 +189,7 @@ object WowTouchLayer {
         // Panels and bags dock on the left, where the stick and the voice button sit.
         id == "stick" || id == "mic" || id == "key:CHAT" -> (fishing || !beacon.window) && !beacon.edit
         // In Edit Mode the addon's box for the latch takes the drag.
-        id == "latch" -> !beacon.edit
+        id == "latch" -> !(fishing && beacon.window) && !beacon.edit
         id == "key:USE" -> beacon.interact && (fishing || !beacon.window) && !beacon.edit
         // The app's Jump rect lies over the addon's Jump box: in Edit Mode the tap must reach the game.
         id == "key:JUMP" -> !beacon.edit

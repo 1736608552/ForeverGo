@@ -132,7 +132,7 @@ object TouchLayoutStore {
         "stick" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 0f, yDp = 0f, scale = minOf(p.scale, 1f))
         "key:CHAT" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 8f, yDp = 252f)
         "mic" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 50f, yDp = 252f)
-        "latch" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 3f, yDp = 454f)
+        "latch" -> p.copy(anchor = Anchor.BOTTOMLEFT, xDp = 3f, yDp = 478f)
         "key:JUMP" -> p.copy(anchor = Anchor.BOTTOMRIGHT, xDp = 168.5f, yDp = 22f)
         else -> p
     }

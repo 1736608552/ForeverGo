@@ -25,8 +25,8 @@ function ns.FishingRefuses(what)
 end
 
 -- dp from the bottom edge. The stick (TouchLayoutStore.upright) and the wheel reach up to 246, a row of small buttons lies over them,
--- then the cast bar and the chat, then the custom buttons. controls: where windows end.
-local L = { controls = 298, row = 252, cast = 294, chat = 316, chatH = 132, line = 454, side = 8, wheel = 246, latch = 40 }
+-- then the cast bar and the chat with its tabs, then the custom buttons. controls: where windows end.
+local L = { controls = 298, row = 252, cast = 288, chat = 316, chatH = 132, line = 478, side = 8, wheel = 246, latch = 40 }
 ns.FISHING_DP = L
 
 -- The app's own controls are at these places too: TouchLayoutStore.upright.

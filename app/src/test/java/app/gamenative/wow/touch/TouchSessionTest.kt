@@ -192,9 +192,11 @@ class TouchSessionTest {
         }
         assertTrue(WowTouchLayer.shown("mic", SessionMode.PAD, b, padVoice = true))
         assertFalse(WowTouchLayer.shown("mic", SessionMode.PAD, b, padVoice = false))
-        // Upright windows end above the controls, so those stay.
+        // Upright windows end above the controls, so those stay. Only the latch would lie on them.
         val window = BeaconState(1 shl 1)
-        listOf("stick", "key:JUMP", "key:CHAT", "latch", "mic").forEach { assertTrue("$it while fishing", WowTouchLayer.shown(it, SessionMode.TOUCH, window, padVoice = true, fishing = true)) }
+        listOf("stick", "key:JUMP", "key:CHAT", "mic").forEach { assertTrue("$it while fishing", WowTouchLayer.shown(it, SessionMode.TOUCH, window, padVoice = true, fishing = true)) }
+        assertFalse(WowTouchLayer.shown("latch", SessionMode.TOUCH, window, padVoice = true, fishing = true))
+        assertTrue(WowTouchLayer.shown("latch", SessionMode.TOUCH, b, padVoice = true, fishing = true))
         assertFalse(WowTouchLayer.shown("stick", SessionMode.TOUCH, window, padVoice = true))
         assertTrue(WowTouchLayer.shown("mic", SessionMode.DESKTOP, b, padVoice = false))
         assertFalse(WowTouchLayer.shown("mic", SessionMode.DESKTOP, BeaconState(1 shl 1), padVoice = true))

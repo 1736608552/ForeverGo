@@ -183,7 +183,7 @@ class TouchLayoutStoreTest {
         val rects = TouchLayoutStore.defaults().elements.filter { it.id != "key:USE" }.map(TouchLayoutStore::upright)
             .associate { it.id to TouchLayoutStore.bounds(it, h, w, density, SafeArea(34f, 100f)).map { px -> px / density } }
         val (width, height) = h / density to w / density
-        rects.forEach { (id, r) -> assertTrue("$id $r", r[0] >= 0 && r[1] >= height / 2 - 160 && r[2] <= width && r[3] <= height) }
+        rects.forEach { (id, r) -> assertTrue("$id $r", r[0] >= 0 && r[1] >= height / 2 - 180 && r[2] <= width && r[3] <= height) }
         assertEquals("the stick in the corner", listOf(0f, height), rects.getValue("stick").let { listOf(it[0], it[3]) })
         assertTrue("room for the ring", rects.getValue("stick")[2] >= 2 * TouchSpec.STICK_R_DP)
         val list = rects.toList()
@@ -193,6 +193,6 @@ class TouchLayoutStoreTest {
         }
         // The addon draws Jump and Chat at the same places.
         val lua = java.io.File("src/main/assets/wow/addons/ForeverGo_Touch/Fishing.lua").readText()
-        listOf("row = 252", "line = 454", "side = 8", "MIC = { \"BOTTOMLEFT\", 50, L.row }", "LATCH = { \"BOTTOMLEFT\", 3, L.line }", "JUMP = { \"BOTTOMRIGHT\", 168.5, 22 }").forEach { assertTrue(it, it in lua) }
+        listOf("row = 252", "line = 478", "side = 8", "MIC = { \"BOTTOMLEFT\", 50, L.row }", "LATCH = { \"BOTTOMLEFT\", 3, L.line }", "JUMP = { \"BOTTOMRIGHT\", 168.5, 22 }").forEach { assertTrue(it, it in lua) }
     }
 }
