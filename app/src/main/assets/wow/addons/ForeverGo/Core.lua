@@ -31,7 +31,7 @@
 --                               or ns.screenWanted (the phone was folded), or
 --                               ns.styleWritten (InputDeviceInterfaceStyle changed live). ns.UpdateReload() recomputes it.
 -- Messages: FWT_READY (saved variables loaded), FWT_SETTING(key), FWT_ENABLED(on) (a master changed or /ftui on|off),
--- FWT_SCREEN (UI scale or display size changed), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n).
+-- FWT_SCREEN (UI scale or display size changed, and settled), FWT_TURN (just before ns.Fishing() changes), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n).
 local addonName, ns = ...
 -- The app renders Settings.lua at launch and rewrites its heartbeat every 8 min while the game runs (TouchHeartbeat). The
 -- client re-reads it at every UI load (login, character switch, /reload). A heartbeat older than this, or none, means the app
@@ -326,12 +326,16 @@ function ns.Cutout() return ns.Dp(tonumber(screenInfo.cutout) or 0) end
 function ns.CutoutTop() return ns.Dp(tonumber(screenInfo.top) or 0) end
 
 -- The fishing mode's upright screen, up now. The app makes room for it at the game's start (Settings.lua `fishing`) and turns the phone.
-function ns.Fishing()
+-- It changes only with a settled size (settle below), right after FWT_TURN.
+local function isUpright()
 	if not app.fishing then return false end
 
 	local w, h = GetPhysicalScreenSize()
 	return h > w
 end
+local upright = isUpright()
+
+function ns.Fishing() return upright end
 
 local panelRight
 
@@ -447,16 +451,52 @@ end
 -- A UI load in the fishing mode: every module starts with the upright screen's measures.
 if ns.Fishing() then fitScreen() end
 
-for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
-	ns.Listen(event, function() fitScreen() ns.Fire("FWT_SCREEN") end)
+-- The client can report a new size in two steps: the picture's first, the UI's width later. A place worked out in between is off the
+-- screen, and one that was saved then took the Jump button away. So a new size counts once both have the same shape.
+local SETTLE_TICK, SETTLE_TRIES = 0.1, 20
+
+local function sizesAgree()
+	local w, h = GetPhysicalScreenSize()
+	local uw, uh = ns.Screen()
+
+	return w > 0 and h > 0 and uw > 0 and uh > 0 and math.abs(w / h / (uw / uh) - 1) < SHAPE_SLACK
 end
+
+-- For everything that saves a place it worked out from the screen.
+function ns.ScreenSettled() return sizesAgree() and (not screenInfo.follows or rightShape(screenInfo)) end
+
+local function adopt()
+	if sizesAgree() and isUpright() ~= upright then
+		ns.Fire("FWT_TURN")
+		upright = not upright
+	end
+
+	return fitScreen()
+end
+
+local tries, pending = 0, false
+local function settle()
+	if not sizesAgree() and tries < SETTLE_TRIES and C_Timer then
+		if pending then return end
+
+		tries, pending = tries + 1, true
+		return C_Timer.After(SETTLE_TICK, function() pending = false settle() end)
+	end
+
+	tries = 0
+	adopt()
+	ns.Fire("FWT_SCREEN")
+end
+
+for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do ns.Listen(event, settle) end
 
 function ns.ScreenChanged()
 	if not (UpdateWindow and C_Timer) then return end
 
 	UpdateWindow()
 	C_Timer.After(1.5, function()
-		if fitScreen() then return ns.Fire("FWT_SCREEN") end
+		if not sizesAgree() then return settle() end
+		if adopt() then return ns.Fire("FWT_SCREEN") end
 
 		-- The first fold ever: only the file has this screen, and only a reload reads it.
 		ns.AfterCombat("screen", function()

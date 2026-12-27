@@ -83,8 +83,8 @@ object BeaconV2 {
 
     /** Payload byte with the count of taps on the hub's Quick Options (BeaconReader). */
     const val MENU_TAPS = 9
-    /** The same for the fishing layout's own way out. */
-    const val LEAVE_TAPS = 10
+    /** The same for its Fishing mode. */
+    const val FISHING_TAPS = 10
     private const val BYTES = 18
     private const val SUMMED = 16
     private const val MAGIC = 0x47

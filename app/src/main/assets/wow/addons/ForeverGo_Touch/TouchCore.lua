@@ -167,10 +167,10 @@ end
 
 function ns.Dock()
 	local w, h = ns.Screen()
-	-- The whole width, over the buttons.
+	-- The whole width, over the stick, the wheel and the row above them.
 	if ns.Fishing() then
 		local right, top = w - MARGIN, ns.CutoutTop() + MARGIN
-		return { left = MARGIN, right = right, top = top, topWide = top, narrowRight = right, bottom = h - ns.Dp(ns.FISHING_DP.top) - MARGIN }
+		return { left = MARGIN, right = right, top = top, topWide = top, narrowRight = right, bottom = h - ns.Dp(ns.FISHING_DP.controls) }
 	end
 
 	local right = ns.WheelLeft() - MARGIN
@@ -184,6 +184,9 @@ function ns.Dock()
 	-- The left edge also clears the camera cutout, which sits mid-height on the left in landscape.
 	return { left = MARGIN + ns.Cutout(), right = right, top = MARGIN, topWide = topWide, narrowRight = narrowRight, bottom = h - MARGIN }
 end
+
+-- What a window leaves free at the bottom: on the fishing mode's screen the stick, the wheel and the row above them.
+function ns.SheetBottom() return ns.Dp(ns.Fishing() and ns.FISHING_DP.controls or GRID_B) end
 
 function ns.Fit(w, h, target)
 	local dock = ns.Dock()
@@ -204,14 +207,17 @@ end
 function ns.Elements() return elements end
 
 -- def.gridPlace: where the element always is with the grid on. The saved place is the wheel's and stays as it is.
-function ns.Fixed(def) return ns.char and ns.char.mode == "grid" and def.gridPlace or nil end
+function ns.Fixed(def) return ns.char and ns.char.mode == "grid" and not ns.Fishing() and def.gridPlace or nil end
 
 function ns.Place(id)
 	local def = byId[id]
 	if not def then return nil end
 
 	local saved = ns.char and ns.char.layout[id]
-	return copy(ns.Fixed(def) or type(saved) == "table" and saved or def.default)
+	local place = copy(ns.Fixed(def) or type(saved) == "table" and saved or def.default)
+
+	-- Files before Fishing.lua ask while they load; every element is placed again at login.
+	return ns.Fishing() and not def.blizz and ns.UprightPlace and ns.UprightPlace(def, place) or place
 end
 
 local function samePlace(a, b)
@@ -224,6 +230,8 @@ end
 
 function ns.SetPlace(id, place)
 	if not byId[id] or not ns.char then return end
+	-- What is saved is for the other screen.
+	if ns.Fishing() then return ns.Print(ns.FishingRefuses("a new place for " .. tostring(id))) end
 
 	if not samePlace(ns.char.layout[id], place) then ns.Dirty(true) end
 	ns.char.layout[id] = copy(place)
@@ -231,9 +239,6 @@ function ns.SetPlace(id, place)
 end
 
 local function applyPlace(def)
-	-- Our buttons are hidden and stay where they are: that is their place on the screen the player comes back to.
-	if ns.Fishing() and not def.blizz then return end
-
 	local place = ns.Place(def.id)
 	if def.apply then return def.apply(place) end
 
@@ -276,13 +281,13 @@ local function syncSecure()
 
 	local live = ns.Session()
 	secure:SetAttribute("session", live and 1 or 0)
-	if secure.SetShown then secure:SetShown(live and not ns.Fishing()) end
+	if secure.SetShown then secure:SetShown(live) end
 end
 
 -- Before Wheel.lua and Hud.lua build under this frame. FWT_READY repeats it once saved variables are normalized. A /reload in
 -- combat skips it: the protected frame can't be shown then, and FWT_READY's AfterCombat catches up.
 if not InCombatLockdown() then syncSecure() end
-for _, message in ipairs({ "FWT_READY", ns.app.fishing and "FWT_SCREEN" or nil }) do ns.Listen(message, function() ns.AfterCombat("session", syncSecure) end) end
+ns.Listen("FWT_READY", function() ns.AfterCombat("session", syncSecure) end)
 
 -- _onstate-editing (self = ns.Secure): "1" moves each descendant's "type" to "fwt-type", "0" moves it back unless something
 -- set a new type meanwhile. GetChildList in combat lists only protected frames, which are the ones with a type.

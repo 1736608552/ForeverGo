@@ -112,8 +112,9 @@ local wheelEl, hudEl = newFrame("wheelEl"), newFrame("hudEl")
 local elements = { { id = "wheel", frame = wheelEl }, { id = "mic", frame = hudEl } }
 local shownBags = {}
 local keys
-local ns = {
-	Fishing = function() return false end, CutoutTop = function() return 0 end,
+local ns
+ns = {
+	Fishing = function() return false end, CutoutTop = function() return 0 end, SheetBottom = function() return ns.Dp(10) end,
 	WINDOW_SCALE_MIN = 0.7,
 	Buttons = { latchEdges = function() if keys then return keys[1], keys[2] end end },
 	BagsShown = function() return shownBags end,

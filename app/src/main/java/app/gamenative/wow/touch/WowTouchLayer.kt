@@ -127,7 +127,7 @@ object WowTouchLayer {
         TouchSession.onQuickMenu?.invoke()
     }
 
-    /** The Use key also lies over the fishing button, so it is built for that when the player has it off: hidden everywhere else. */
+    /** The Use key also lies over the wheel's main button while that is Fishing, so it is built for that when the player has it off: hidden everywhere else. */
     private fun fishingKey(context: Context, p: Placed) =
         if (FishingMode.ready && p.id == "key:USE" && !TouchLayoutStore.enabled(context, p.id)) p.copy(visible = false) else p
 
@@ -179,19 +179,18 @@ object WowTouchLayer {
      * Which Android control shows. Pure, unit tested. No beacon = loading screen, login or character select (addons aren't
      * running there): only the cursor stays. Outside the touch session only the voice button may stay (Controller: its switch).
      * The cursor gesture layer stays in every mode: with a controller, taps still click the game UI (its drags never turn the camera).
-     * [fishing]: the addon shows its fishing layout, which has a place for the Use key only.
+     * [fishing]: the fishing mode's upright screen, where windows end above the controls.
      */
     fun shown(id: String, mode: SessionMode, beacon: BeaconState?, padVoice: Boolean, fishing: Boolean = false) = when {
         id == "cursor" -> true
         beacon == null -> false
-        fishing && id != "key:USE" -> false
         mode != SessionMode.TOUCH && id != "mic" -> false
         mode == SessionMode.PAD && !padVoice -> false
         // Panels and bags dock on the left, where the stick and the voice button sit.
-        id == "stick" || id == "mic" || id == "key:CHAT" -> !beacon.window && !beacon.edit
+        id == "stick" || id == "mic" || id == "key:CHAT" -> (fishing || !beacon.window) && !beacon.edit
         // In Edit Mode the addon's box for the latch takes the drag.
         id == "latch" -> !beacon.edit
-        id == "key:USE" -> beacon.interact && !beacon.window && !beacon.edit
+        id == "key:USE" -> beacon.interact && (fishing || !beacon.window) && !beacon.edit
         // The app's Jump rect lies over the addon's Jump box: in Edit Mode the tap must reach the game.
         id == "key:JUMP" -> !beacon.edit
         else -> true
@@ -264,7 +263,7 @@ object WowTouchLayer {
             layer.use = TouchSession.ui?.use
             layer.followScaling()
             controls.forEach { (id, view) ->
-                val visible = (fishing || (view.tag as? Placed)?.visible != false) && shown(id, mode, beacon, padVoice, fishing) && (id != "mic" || TouchLayoutStore.enabled(context, id))
+                val visible = (fishing && id == "key:USE" || (view.tag as? Placed)?.visible != false) && shown(id, mode, beacon, padVoice, fishing) && (id != "mic" || TouchLayoutStore.enabled(context, id))
                 view.visibility = if (visible && (id != "key:USE" || layer.use != null)) View.VISIBLE else View.GONE
             }
         }
@@ -328,12 +327,14 @@ object WowTouchLayer {
             return super.dispatchTouchEvent(ev).also { shield.visibility = INVISIBLE }
         }
 
+        private fun placed(child: View, w: Int, h: Int) = (child.tag as? Placed)?.let { if (FishingMode.on && h > w) TouchLayoutStore.upright(it) else it }
+
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val (w, h) = MeasureSpec.getSize(widthMeasureSpec) to MeasureSpec.getSize(heightMeasureSpec)
             setMeasuredDimension(w, h)
             fun exactly(px: Float) = MeasureSpec.makeMeasureSpec(px.toInt(), MeasureSpec.EXACTLY)
             children.forEach { child ->
-                val (cw, ch) = (child.tag as? Placed)?.let { TouchLayoutStore.sizePx(it.id, it.scale, w.toFloat(), h.toFloat(), density) } ?: (w.toFloat() to h.toFloat())
+                val (cw, ch) = placed(child, w, h)?.let { TouchLayoutStore.sizePx(it.id, it.scale, w.toFloat(), h.toFloat(), density) } ?: (w.toFloat() to h.toFloat())
                 child.measure(exactly(cw), exactly(ch))
             }
         }
@@ -355,7 +356,7 @@ object WowTouchLayer {
                     return@forEach child.layout((gl - 1).coerceAtLeast(0), gb - mh, gl + mw, (gb + 1).coerceAtMost(h))
                 }
                 if (child is OpenerButton) return@forEach child.place(w, h, safe)
-                val p = child.tag as? Placed
+                val p = placed(child, w, h)
                 if (p == null) return@forEach child.layout(0, 0, w, h)
                 if (p.id == "key:USE") {
                     val rect = use ?: return@forEach child.layout(0, 0, 0, 0)

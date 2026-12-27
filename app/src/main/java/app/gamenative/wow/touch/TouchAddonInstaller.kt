@@ -43,6 +43,7 @@ object TouchAddonInstaller {
             val wtf = File(gameRoot, "${product.flavorDir}/WTF")
             renameSavedVariables(File(wtf, "Account"))
             TouchKeySync.syncFromDisk(context, wtf)
+            bringBack(context)
             TouchSettingsSync.syncFromDisk(context, wtf)
             // Before Settings.lua, which carries the player's originals this snapshot took.
             val pads = InputDevice.getDeviceIds().count { ExternalController.isGameController(InputDevice.getDevice(it)) }
@@ -57,6 +58,14 @@ object TouchAddonInstaller {
         } catch (e: Exception) {
             Timber.w(e, "Touch addon sync failed")
         }
+    }
+
+    /** A control that was saved off the screen goes back to its standard place ([TouchLayoutStore.onScreen]). */
+    private fun bringBack(context: Context) {
+        val profile = TouchLayoutStore.profile()
+        val (saved, screen) = TouchLayoutStore.load(context, profile) to screenOf(context)
+        val fixed = TouchLayoutStore.onScreen(saved, screen.width.toFloat(), screen.height.toFloat(), screen.density)
+        if (fixed != saved) TouchLayoutStore.save(context, profile, fixed, bumpStamp = false)
     }
 
     /** The last Settings.lua written, and whether for touch. */

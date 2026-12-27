@@ -8,7 +8,7 @@ local KEYS = {
 	WHEEL_ON = "CTRL-SHIFT-[", WHEEL_OFF = "CTRL-SHIFT-]", OPEN_HUB = "CTRL-SHIFT-\\",
 	DEBUG_ON = "CTRL-SHIFT-=", DEBUG_OFF = "CTRL-SHIFT--", DEBUG_MARK = "CTRL-SHIFT-`", SCREEN = "CTRL-SHIFT-F5",
 }
--- SCREEN for a game with the fishing mode: a secure button also puts its layout in place of the buttons, or back (Fishing.lua).
+-- SCREEN for a game with the fishing mode: a secure button, which can move the buttons in a fight too (Fishing.lua).
 local FISHING_KEYS = { FISH_ON = "CTRL-SHIFT-F6", FISH_OFF = "CTRL-SHIFT-F7" }
 -- Desktop = session off like the pad, but mouse+keyboard interface style. Kind is already restored (Core) before this file runs.
 local function mkb() return ns.Session() or ns.SessionKind() == "desktop" end
@@ -160,7 +160,7 @@ ns.Listen("FWT_ENABLED", function(on)
 	if ns.Secure then
 		ns.AfterCombat("secure", function()
 			ns.Secure:SetAttribute("session", on and 1 or 0)
-			ns.Secure:SetShown(on and not ns.Fishing())
+			ns.Secure:SetShown(on)
 		end)
 	end
 	local live = styleReady

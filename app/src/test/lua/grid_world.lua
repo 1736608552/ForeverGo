@@ -323,9 +323,10 @@ local function condition(text)
 	for one in text:gmatch("[^,]+") do
 		local value = one:match("^@") and true or nil
 		if one == "exists" then value = world.target elseif one == "noexists" then value = not world.target
-		elseif one == "harm" then value = world.target elseif one == "combat" then value = world.combat
+		elseif one == "harm" then value = world.target elseif one == "combat" then value = world.combat elseif one == "nocombat" then value = not world.combat
 		elseif one == "pet" then value = world.pet elseif one == "vehicleui" then value = world.vehicle
-		elseif one == "channeling" then value = world.channeling or false
+		elseif one == "channeling" then value = not not world.channeling
+		elseif one:match("^channeling:") then value = world.channeling == one:match(":(.+)$")
 		elseif one:match("^bonusbar:") then value = world.bonus == tonumber(one:match("%d+"))
 		elseif value == nil then value = false end
 		if not value then return false end
@@ -363,6 +364,13 @@ function world.update() for f, list in pairs(drivers) do for state, rule in pair
 function RegisterStateDriver(f, state, rule)
 	assert(not world.combat, "state driver in combat")
 	assert(type(f) == "table" and type(state) == "string" and type(rule) == "string", "bad argument to RegisterStateDriver")
+	drivers[f] = drivers[f] or {}
+	drivers[f][state] = rule
+	drive(f, state, rule)
+end
+-- A snippet may do it in a fight too.
+local function restrictedDriver(f, state, rule)
+	assert(restricted and rawget(f, "protected"), "state driver from a snippet")
 	drivers[f] = drivers[f] or {}
 	drivers[f][state] = rule
 	drive(f, state, rule)
@@ -549,7 +557,8 @@ function ReloadUI() end
 for _, name in ipairs({ "MouselookStart", "MouselookStop", "JumpOrAscendStart", "AscendStop", "SetOverrideBindingClick", "ClearOverrideBindings", "CloseAllWindows" }) do _G[name] = noop end
 CANCEL, SAVE, UNDO = "Cancel", "Save", "Undo"
 SlashCmdList = {}
-C_Timer = { After = function(_, fn) fn() end, NewTimer = function() return { Cancel = noop } end }
+-- At once, or in world.timers when a spec wants to stand in between (world.later).
+C_Timer = { After = function(_, fn) if world.timers then world.timers[#world.timers + 1] = fn else fn() end end, NewTimer = function() return { Cancel = noop } end }
 C_Texture = { GetAtlasInfo = function() return { file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end }
 C_Spell = { GetSpellTexture = function(id) return "spell" .. tostring(id) end, GetSpellName = function(id) return "Spell " .. tostring(id) end, IsSpellUsable = function() return true, false end,
 	IsCurrentSpell = function() return false end, IsSpellInRange = noop, IsAutoRepeatSpell = function() return false end }
@@ -561,7 +570,7 @@ API = {
 	HasOverrideActionBar = function() return false end, GetOverrideBarIndex = function() return 14 end,
 	HasTempShapeshiftActionBar = function() return false end, GetTempShapeshiftBarIndex = function() return 13 end,
 	HasBonusActionBar = function() return world.bonus > 0 end, GetBonusBarIndex = function() return 6 + world.bonus end,
-	GetActionBarPage = function() return 1 end, IsModifiedClick = function() return world.modifier end, PlayerInCombat = function() return world.combat end,
+	RegisterStateDriver = restrictedDriver, GetActionBarPage = function() return 1 end, IsModifiedClick = function() return world.modifier end, PlayerInCombat = function() return world.combat end,
 }
 
 -- What the app sends: places of the wheel's controls on this phone.
@@ -587,7 +596,7 @@ function world.boot(spec)
 	-- pixels: the game's picture, when it draws fewer than the screen has.
 	world.pixels = spec.pixels or { screen.w, screen.h }
 	H = 768
-	W = H * screen.w / screen.h
+	W = H * world.pixels[1] / world.pixels[2]
 	UIParent = newFrame("Frame", "UIParent")
 	GameTooltip, UIErrorsFrame, WorldFrame = newFrame("GameTooltip", "GameTooltip"), newFrame("Frame", "UIErrorsFrame"), newFrame("Frame", "WorldFrame")
 	ForeverGoUI, ForeverGoDB, ForeverGoCharDB = nil, spec.db, spec.char
@@ -619,6 +628,22 @@ function world.boot(spec)
 	world.update()
 	world.check()
 	return ns
+end
+
+-- Runs what waits for a timer, and what that starts, up to a number of rounds.
+function world.later(rounds)
+	for _ = 1, rounds or 1 do
+		local due = world.timers
+		world.timers = {}
+		for _, fn in ipairs(due) do fn() end
+	end
+end
+-- The first half of a new size: the picture has it, the UI still its old width.
+function world.halfway(pw, ph)
+	world.pixels = { pw, ph }
+	world.ns.Fire("DISPLAY_SIZE_CHANGED")
+	world.update()
+	world.check()
 end
 
 -- Resizes the game's window, as when a foldable phone opens or closes.

@@ -138,6 +138,8 @@ do
 	local launchStick, w, h = app.rects.stick, 3120, 1440
 	local function run() local jobs = later later = {} for _, fn in ipairs(jobs) do fn() end end
 	GetPhysicalScreenSize = function() return w, h end
+	local oldWidth = UIParent.GetWidth
+	UIParent.GetWidth = function() return 768 * w / h end
 	UpdateWindow = function() updates = updates + 1 end
 	C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
 	screen.follows = true
@@ -181,7 +183,7 @@ do
 	assert(screen.w == 3120, "as launched for the rest of this spec")
 	screen.follows, ns.screenWanted = nil, nil
 	ns.UpdateReload()
-	C_Timer, UpdateWindow, GetPhysicalScreenSize = oldTimer, nil, nil
+	C_Timer, UpdateWindow, GetPhysicalScreenSize, UIParent.GetWidth = oldTimer, nil, nil, oldWidth
 end
 
 -- padStyle off: style left alone.

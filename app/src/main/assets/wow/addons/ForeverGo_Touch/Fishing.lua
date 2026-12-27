@@ -1,155 +1,247 @@
 local ns = ForeverGoUI
 if not (ns and ns.app and ns.app.fishing) then return end
--- The fishing mode's one-handed layout, for the game's screen upright (Core ns.Fishing). The app has the switch: it turns the phone and
--- sends FISH_ON or FISH_OFF (Control.lua) once the game's window has its new shape.
--- One big button. The app's Use view lies over it (Beacon.lua) and sends KEY once for each tap. A state driver binds KEY to a cast of
--- Fishing, or, while the player channels, to the game's own Interact with Target. So a tap is one action of the player's, and nothing here
--- casts, reels in, repeats or runs on a timer. Only whether the player channels is known, never the bobber, the splash or a bite.
--- A reel-in the game refuses ("too far") changes nothing: KEY follows the channel, so the next tap reels in again, or casts once it ended.
--- Everything of the wheel and the grid is under ns.Secure, which is hidden meanwhile and never moved: TouchCore, Buttons and GridButtons
--- leave its places alone while ns.Fishing(). Nothing of this is saved.
--- ns.Secure and ours change places in a restricted snippet, so the player gets the wheel back in combat too. The game's own frames
--- (Hud.lua) follow after combat.
-local KEY, FISHING = "CTRL-SHIFT-F8", 7620
--- dp of the upright screen, from its bottom edge. The chat's line is under the buttons (Hud.lua).
-local L = { fish = 112, small = 44, side = 18, bottom = 68, label = 6 }
-L.top = L.bottom + L.fish
+-- The fishing mode: the game on an upright screen (Core ns.Fishing), with the move stick at the bottom left, the whole spellwheel at the
+-- bottom right and Fishing on its main button while no target is picked. The app has the switch: it turns the phone and sends FISH_ON or
+-- FISH_OFF (Control.lua) once the game's window has its new shape.
+--
+-- The main button. Without a target, out of a fight, the app's Use view lies over it (Beacon.lua) and sends KEY once for each tap. A state
+-- driver binds KEY to a cast of Fishing, or, while Fishing is being channelled, to the game's own Interact with Target. So a tap is one
+-- action of the player's, and nothing here casts, reels in, repeats or runs on a timer. Only whether the player channels is known, never
+-- the bobber, the splash or a bite. A reel-in the game refuses ("too far") changes nothing: the next tap tries again, or casts once the
+-- line is in. With a target, in a fight, or without the profession, the main button is the wheel's own.
+--
+-- The places. Upright every button has a place of its own (ns.UprightPlace), and nothing about them is saved: TouchCore and Buttons refuse
+-- it. The way back is the normal one, a new layout from the saved places. A fight locks the buttons, so for that the places of the other
+-- screen are written down when it is left, and a restricted snippet puts them back at once. Going upright in a fight, the buttons only
+-- keep their size and take their upright places after it. The game's own frames and the Quest box (Hud.lua) follow after the fight too.
+local KEY, FISHING, ICON = "CTRL-SHIFT-F8", 7620, [[Interface\Icons\Trade_Fishing]]
+ns.FISHING_FIRST = "Leave the fishing mode first."
+
+local function log(text) if ns.debugOn then ns.Debug("fishing", text) end end
+-- For what is not possible upright: says so, and returns it as a refusal.
+function ns.FishingRefuses(what)
+	log("refused: " .. what)
+	return ns.FISHING_FIRST
+end
+
+-- dp from the bottom edge. The stick (TouchLayoutStore.upright) and the wheel reach up to 246, a row of small buttons lies over them,
+-- then the cast bar and the chat, then the custom buttons. controls: where windows end.
+local L = { controls = 298, row = 252, cast = 294, chat = 316, chatH = 132, line = 454, side = 8, wheel = 246, latch = 40 }
 ns.FISHING_DP = L
 
-local root = CreateFrame("Frame", "ForeverGoFishing", UIParent, "SecureHandlerStateTemplate")
-root:SetAllPoints(UIParent)
-root:SetFrameStrata("MEDIUM")
-root:Hide()
+-- The app's own controls are at these places too: TouchLayoutStore.upright.
+local KEYS = {
+	STICK = { "BOTTOMLEFT", 0, 0 }, CHAT = { "BOTTOMLEFT", L.side, L.row }, MIC = { "BOTTOMLEFT", 50, L.row }, LATCH = { "BOTTOMLEFT", 3, L.line },
+	JUMP = { "BOTTOMRIGHT", 168.5, 22 },
+}
 
-local Slot = ns.Slot
-local fish = CreateFrame("Button", "ForeverGoFishingCast", root, "SecureActionButtonTemplate")
-fish.icon = Slot.Skin(fish).icon
-fish.icon:SetTexture([[Interface\Icons\Trade_Fishing]])
-fish.label = fish:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-ns.Slotless.Release(fish)
+local function at(point, x, y, scale) return { point = point, x = x, y = y, scale = scale or 1 } end
 
+-- Custom buttons in rows over the chat, from the right, clear of the app's Shift, Ctrl and Alt.
+local function quickRows()
+	local grid, w = ns.Buttons.QuickGrid(), ns.Unit((ns.Screen()))
+	local pitch = grid.slot + grid.gap
+
+	return pitch, math.max(1, math.floor((w - L.side - L.latch) / pitch))
+end
+
+-- How high they are, dp.
+function ns.UprightQuick()
+	local n = ns.char and ns.char.mode ~= "grid" and ns.On("quickButtons") and ns.char.quick.n or 0
+	local pitch, columns = quickRows()
+
+	return math.ceil(n / columns) * pitch
+end
+
+local UPRIGHT = {
+	-- The player's own wheel, smaller when it is larger than its corner.
+	wheel = function(saved)
+		local size = ns.Wheel.Layout(ns.Wheel.GEO, function(v) return v end).box
+		return at("BOTTOMRIGHT", 0, 0, math.min(saved.scale or 1, L.wheel / size))
+	end,
+	stance = function()
+		local wide = #ns.Buttons.stanceForms() * 38
+		return at("BOTTOMRIGHT", L.side, L.row, math.min(1, (ns.Unit((ns.Screen())) - 110) / math.max(1, wide)))
+	end,
+	pet = function() return at("BOTTOMRIGHT", L.side, L.line + ns.UprightQuick(), 0.85) end,
+}
+
+-- def's place upright. saved: its place on the other screen, of which only whether it shows and its shape count.
+function ns.UprightPlace(def, saved)
+	local quick, key = def.id:match("^quick:(%d+)$"), def.id:match("^key:(.+)$")
+	local place
+	if quick then
+		local pitch, columns = quickRows()
+		local i = tonumber(quick) - 1
+		place = at("BOTTOMRIGHT", L.side + i % columns * pitch, L.line + math.floor(i / columns) * pitch)
+	elseif KEYS[key] then
+		place = at(KEYS[key][1], KEYS[key][2], KEYS[key][3], key == "STICK" and math.min(saved.scale or 1, 1) or saved.scale)
+	elseif UPRIGHT[def.id] then
+		place = UPRIGHT[def.id](saved)
+	else
+		-- Linked to the wheel: where they are without a move. The Quest box has no place of its own then either (Quests.lua).
+		place = {}
+		for k, v in pairs(def.default or {}) do place[k] = v end
+	end
+	place.visible, place.square = saved.visible, saved.square
+
+	return place
+end
+
+-- The way back in a fight ------------------------------------------------------------------------------------------------------
+local screen = CreateFrame("Frame", "ForeverGoFishingScreen", UIParent, "SecureFrameTemplate")
+screen:SetAllPoints(UIParent)
+
+local swap = CreateFrame("Button", "ForeverGoFishingSwap", UIParent, "SecureHandlerClickTemplate")
+swap:RegisterForClicks("AnyDown")
+swap:SetFrameRef("buttons", ns.Secure)
+swap:SetFrameRef("screen", screen)
+-- laid: the buttons are on their upright places. Then each frame's old one is in f<i>...: a size to have (w in UIParent units for a frame
+-- the grid sized, else what one of its units was) or its plain scale, a point, and the rule that shows it. Else they only got smaller.
+swap:SetAttribute("_onclick", [[
+	if not PlayerInCombat() then return end
+	local buttons, screen = self:GetFrameRef("buttons"), self:GetFrameRef("screen")
+	if button == "FISH_ON" then
+		buttons:SetScale(self:GetAttribute("ratio") or 1)
+		return
+	end
+	buttons:SetScale(self:GetAttribute("laid") and 1 or self:GetAttribute("back") or 1)
+	if not self:GetAttribute("laid") then return end
+	self:SetAttribute("laid", nil)
+	for i = 1, self:GetAttribute("n") do
+		local frame, key = self:GetFrameRef("f" .. i), "f" .. i
+		local scale, wide, point = self:GetAttribute(key .. "scale"), self:GetAttribute(key .. "w"), self:GetAttribute(key .. "point")
+		if wide then scale = wide / frame:GetWidth() elseif self:GetAttribute(key .. "dp") then scale = scale / self:GetAttribute("unit") end
+		if scale then frame:SetScale(scale) end
+		if point then
+			frame:ClearAllPoints()
+			frame:SetPoint(point, screen, self:GetAttribute(key .. "to"), self:GetAttribute(key .. "x") / scale, self:GetAttribute(key .. "y") / scale)
+		end
+		local rule = self:GetAttribute(key .. "rule")
+		if rule then RegisterStateDriver(frame, "visibility", rule) end
+	end
+]])
+swap:HookScript("PostClick", function() ns.ScreenChanged() end)
+
+-- One dp of the screen the places are for, as of its last layout.
+local unit
+
+local function record()
+	if not unit or ns.Fishing() or InCombatLockdown() then return end
+
+	local Wheel, grid, n = ns.Wheel, ns.Grid.On(), 0
+	local function keep(frame, rule)
+		n = n + 1
+		local key = "f" .. n
+		local function put(name, v) swap:SetAttribute(key .. name, v) end
+		local point, to, relPoint, x, y = frame:GetPoint(1)
+		local s = frame:GetScale()
+		-- Its own place on the screen: the rest hangs on another of these, and the grid only uses the header's scale.
+		local placed = to == UIParent and not (grid and frame == Wheel.header)
+		local sized = placed and grid and frame.fgOnGrid
+		swap:SetFrameRef(key, frame)
+		put("scale", not sized and (placed and s * unit or s) or nil)
+		put("dp", placed and not sized or nil)
+		put("w", sized and frame:GetWidth() * s or nil)
+		put("point", placed and point or nil)
+		put("to", placed and relPoint or nil)
+		put("x", placed and x * s or nil)
+		put("y", placed and y * s or nil)
+		put("rule", rule)
+	end
+	local off = not ns.On("wheel") and "hide" or nil
+	if grid then
+		keep(Wheel.header)
+		keep(Wheel.main, Wheel.main.fgRule)
+		keep(ns.Grid.Bar.header, ns.Grid.Bars() and "show" or "hide")
+		for _, row in ipairs({ Wheel.inner, Wheel.outer, unpack(Wheel.dots) }) do keep(row, "hide") end
+	end
+	for _, def in ipairs(ns.Elements()) do
+		local frame = def.frame
+		local held = not def.blizz and def.id ~= "quests" and not (grid and frame == Wheel.header)
+		if held then keep(frame, grid and frame.fgOnGrid and frame.fgRule or (frame == Wheel.header or def.id:find("^target:")) and off or nil) end
+	end
+	swap:SetAttribute("n", n)
+end
+
+-- Fishing on the main button -----------------------------------------------------------------------------------------------------
 -- KEY's cast. On the press only: the release of the tap that reeled in comes when KEY is bound here again, and must not cast.
 local cast = CreateFrame("Button", "ForeverGoFishingKey", UIParent, "SecureActionButtonTemplate")
 cast:RegisterForClicks("AnyDown")
 cast:SetAttribute("useOnKeyDown", true)
 cast:SetAttribute("type", "macro")
 
-local leave = CreateFrame("Button", "ForeverGoFishingLeave", root)
-leave.icon = Slot.Skin(leave).icon
-Slot.Empty(leave, true)
-leave.icon:SetTexture([[Interface\Buttons\UI-GroupLoot-Pass-Up]])
-leave:RegisterForClicks("LeftButtonUp")
--- The app turns the phone back, as it opens its Quick Menu for the gear's Quick Options.
-leave:SetScript("OnClick", ns.BeaconLeave)
-
-local gear = ns.Buttons.Cog("ForeverGoFishingGear", root)
-
-root:SetFrameRef("fish", fish)
+local root = CreateFrame("Frame", "ForeverGoFishing", UIParent, "SecureHandlerStateTemplate")
 root:SetAttribute("key", KEY)
+-- The app sends KEY for its Use view as long as the screen is upright, so without Fishing on the button it is what that view always is.
 root:SetAttribute("_onstate-line", [[
-	local fish = self:GetFrameRef("fish")
-	local spell, key = fish:GetAttribute("spell"), self:GetAttribute("key")
-	if newstate == "out" then
-		self:SetBinding(true, key, "INTERACTTARGET")
-	elseif spell then
-		self:SetBinding(true, key, "CLICK ForeverGoFishingKey:LeftButton")
-	else
-		self:ClearBinding(key)
-	end
-	fish:SetAttribute("type", newstate ~= "out" and spell and "macro" or nil)
+	self:SetBinding(true, self:GetAttribute("key"), newstate == "fish" and "CLICK ForeverGoFishingKey:LeftButton" or "INTERACTTARGET")
 ]])
 
--- The parent of our other boxes the layout has no room for (the quests: Quests.lua, Hud.lua). They keep their own places and shown state.
-local rest = CreateFrame("Frame", "ForeverGoFishingRest", UIParent, "SecureHandlerBaseTemplate")
-rest:SetAllPoints(UIParent)
-ns.FishingHides = rest
+local LINES = { fish = { icon = ICON, caption = "Fish" }, reel = { icon = ICON, caption = "Reel in" } }
+-- What the main button is instead of the wheel's own, or nil (Context.lua).
+function ns.FishingLine() return ns.Fishing() and LINES[root:GetAttribute("state-line")] or nil end
 
-local swap = CreateFrame("Button", "ForeverGoFishingSwap", UIParent, "SecureHandlerClickTemplate")
-swap:RegisterForClicks("AnyDown")
-swap:SetFrameRef("fishing", root)
-swap:SetFrameRef("buttons", ns.Secure)
-swap:SetFrameRef("rest", rest)
-swap:SetAttribute("_onclick", [[
-	local fishing, buttons, rest = self:GetFrameRef("fishing"), self:GetFrameRef("buttons"), self:GetFrameRef("rest")
-	local live = buttons:GetAttribute("session") == 1
-	if button == "FISH_ON" and live then
-		buttons:Hide()
-		rest:Hide()
-		fishing:Show()
-	else
-		fishing:Hide()
-		rest:Show()
-		if live then buttons:Show() end
-	end
-]])
-swap:HookScript("PostClick", function() ns.ScreenChanged() end)
+-- Interact with Target finds a bobber a long cast put far out. Only while a tap can reach for one: with a target or in a fight the wheel's
+-- main button would look that far too. Not changed in a fight.
+local function feel(line)
+	if InCombatLockdown() then return end
+
+	ns.FishingFeel(ns.Fishing() and ns.Session() and LINES[line] ~= nil)
+end
+root:HookScript("OnAttributeChanged", function(_, name, line)
+	if name ~= "state-line" then return end
+
+	feel(line)
+	ns.Context.Paint()
+	ns.BeaconRefresh()
+end)
+ns.Listen("PLAYER_REGEN_DISABLED", function()
+	if root:GetAttribute("state-line") == "fish" then feel() end
+	-- The buttons can only be written down now, and may have to come back before the fight ends.
+	record()
+end)
 
 local function known() return GetProfessions ~= nil and select(4, GetProfessions()) ~= nil end
 
-local function paint()
-	local out = root:GetAttribute("state-line") == "out"
-	fish.label:SetText(not fish:GetAttribute("spell") and "Learn Fishing first" or out and "Reel in" or "Fish")
-	fish.icon:SetDesaturated(not fish:GetAttribute("spell"))
-end
-root:HookScript("OnAttributeChanged", function(_, name) if name == "state-line" then paint() end end)
-
--- By name, which casts the highest rank the player has. Interact with Target takes a selected target before the bobber, so the cast
--- clears it, but not in a fight, where the player needs it.
+-- By name, which casts the highest rank the player has.
+local learned = false
 local function learn()
 	local spell = known() and C_Spell.GetSpellName(FISHING) or nil
-	if spell ~= fish:GetAttribute("spell") then
-		local macro = spell and "/cleartarget [nocombat]\n/cast " .. spell or nil
-		fish:SetAttribute("spell", spell)
-		fish:SetAttribute("macrotext", macro)
-		cast:SetAttribute("macrotext", macro)
-		root:SetAttribute("state-line", root:GetAttribute("state-line") or "in")
-	end
-	paint()
-end
+	if spell == learned then return end
 
--- Its own measures, not ns.Dp's: in combat the frames change places before the game has its new size, and can't be laid out any more.
-local function layout()
-	local screen = ns.app.screen
-	local unit = UIParent:GetHeight() * screen.density / math.max(screen.w, screen.h)
-	local function put(button, size, point, x, y, inset)
-		button:SetSize(size * unit, size * unit)
-		Slot.Size(button, size * unit, inset)
-		button:ClearAllPoints()
-		button:SetPoint(point, UIParent, point, x * unit, y * unit)
-	end
-	local middle = L.bottom + (L.fish - L.small) / 2
-	put(fish, L.fish, "BOTTOM", 0, L.bottom)
-	put(leave, L.small, "BOTTOMLEFT", L.side, middle, 0.22)
-	put(gear, L.small, "BOTTOMRIGHT", -L.side, middle, gear.iconInset)
-	fish.label:SetPoint("BOTTOM", fish, "TOP", 0, L.label * unit)
+	learned = spell
+	cast:SetAttribute("macrotext", spell and "/cast " .. spell or nil)
+	RegisterStateDriver(root, "line", spell and ("[@target,noexists,channeling:%s] reel; [@target,noexists,nocombat] fish; none"):format(spell) or "none")
 end
+learn()
 
 -- The UI was loaded in the mode, so the buttons were made with an upright screen's measures. Back from it they get a UI load of their own.
 local loadedUpright = ns.Fishing()
 
 local function sync()
-	local on = ns.Session() and ns.Fishing()
+	local w, h = GetPhysicalScreenSize()
+	ns.Secure:SetScale(1)
+	swap:SetAttribute("ratio", math.min(w, h) / math.max(w, h))
+	swap:SetAttribute("laid", ns.Fishing() and unit ~= nil or nil)
+	-- Laid out here only, by a UI load in the mode: they keep their size on the way out.
+	swap:SetAttribute("back", ns.Fishing() and not unit and math.max(w, h) / math.min(w, h) or nil)
+	if ns.Fishing() then swap:SetAttribute("unit", ns.Dp(1)) else unit = ns.Dp(1) end
 	if loadedUpright and not ns.Fishing() then
 		ns.screenWanted = true
 		ns.UpdateReload()
 	end
-	layout()
 	learn()
-	root:SetShown(on)
-	rest:SetShown(not on)
-	ns.FishingFeel(on)
+	feel(root:GetAttribute("state-line"))
+	ns.Context.Paint()
 	if ns.BeaconRefresh then ns.BeaconRefresh() end
 end
 
--- The button while it is there to tap: Beacon.lua, and the gear for the menu column (Buttons.lua).
-function ns.FishingButton() if root:IsShown() then return fish end end
-function ns.FishingGear() if root:IsShown() then return gear end end
-
--- FishingFeel's and the driver's: out of combat only, like all of it.
-RegisterStateDriver(root, "line", "[channeling] out; in")
-root:HookScript("OnShow", function() ns.BeaconRefresh() end)
-root:HookScript("OnHide", function() ns.BeaconRefresh() end)
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD" }) do
+ns.Listen("FWT_TURN", function()
+	log((ns.Fishing() and "leaving" or "entering") .. (InCombatLockdown() and ", in combat: the buttons follow after it" or ""))
+	record()
+end)
+for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
 	ns.Listen(event, function() ns.AfterCombat("fishing", sync) end)
 end
 for _, event in ipairs({ "SKILL_LINES_CHANGED", "SPELLS_CHANGED" }) do

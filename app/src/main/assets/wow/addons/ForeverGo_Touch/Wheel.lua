@@ -970,11 +970,14 @@ end
 -- The main button's spot while the grid is active, else nil (ns.GridSpot is the grid's, Grid.lua).
 local function gridSpot(id) return ns.GridSpot and ns.GridSpot(id) end
 
+-- Without the Action bars switch too on the fishing mode's screen: there is nothing else to fish with.
+local function wheelOn() return ns.On("wheel") or ns.Fishing() and ns.Session() end
+
 function Wheel.Shown()
 	local spot = gridSpot("wheel")
 	if spot then return spot.shown and main:IsShown() end
 
-	return ns.On("wheel") and (ns.Place("wheel") or {}).visible ~= false
+	return wheelOn() and (ns.Place("wheel") or {}).visible ~= false
 end
 
 -- Target Enemy (up-right), Target Friend (down-left): the crossbar's crosshair on the round slot. Clear (down-right):
@@ -1088,7 +1091,7 @@ function Wheel.HitAreas(geo, scale)
 end
 
 local function syncHits()
-	if gridSpot("wheel") or ns.Fishing() then return end
+	if gridSpot("wheel") then return end
 
 	local areas = Wheel.HitAreas(Wheel.GEO, wheelScale())
 	for _, a in ipairs(areas) do
@@ -1475,7 +1478,7 @@ local function syncDrivers()
 	if gridSpot("wheel") then return end
 
 	local place = ns.Place("wheel") or {}
-	if ns.On("wheel") and place.visible ~= false then
+	if wheelOn() and place.visible ~= false then
 		UnregisterStateDriver(header, "visibility")
 		header:Show()
 	else
@@ -1543,6 +1546,7 @@ ns.Element({
 -- combat (Core defers FWT_LAYOUT applies) and its linked buttons follow.
 function Wheel.SetGeo(partial)
 	if not ns.char then return false, "not loaded" end
+	if ns.Fishing() then return false, ns.FishingRefuses("the wheel's shape") end
 
 	local cfg = Wheel.GetGeo()
 	for key, v in pairs(partial or {}) do cfg[key] = v end

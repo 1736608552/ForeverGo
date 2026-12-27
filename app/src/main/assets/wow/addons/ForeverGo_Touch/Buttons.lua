@@ -197,7 +197,8 @@ local function applyQuick(i, place)
 
 	sizeSlot(button, ns.Dp(api.QuickGrid().slot))
 	anchor(button, place)
-	button:SetShown(ns.On("wheel") and ns.On("quickButtons") and i <= quickCount() and place.visible ~= false)
+	-- With the grid the buttons hold its own actions, which have no place on the fishing mode's screen.
+	button:SetShown(not (ns.Fishing() and ns.char.mode == "grid") and ns.On("wheel") and ns.On("quickButtons") and i <= quickCount() and place.visible ~= false)
 end
 
 local function registerQuick(i)
@@ -224,7 +225,9 @@ end
 function api.SwitchLayout()
 	for i, button in ipairs(quick) do
 		local grid = gridSpot(quickId(i))
-		if grid or button.fgOnGrid then
+		if button.fgOnGrid and ns.Fishing() then
+			applyQuick(i, { visible = false })
+		elseif grid or button.fgOnGrid then
 			ns.Slotless.Set(button, quickList()[i])
 			if grid or not quickRegistered[i] then applyQuick(i, { visible = false }) end
 		end
@@ -264,7 +267,7 @@ end
 
 -- Inverse of a quick-to-wheel move. Put each later entry back at its previous number and preserve its screen position.
 function api.RestoreQuick(i, entry, place)
-	if i < 1 or i > quickCount() + 1 or not place then return false end
+	if i < 1 or i > quickCount() + 1 or not place or ns.Fishing() then return false end
 	local last = ns.AddQuick()
 	if not last then return false end
 	for j = last, i, -1 do
@@ -293,7 +296,7 @@ function ns.RemoveQuick(i)
 	end
 
 	local n = quickCount()
-	if not ns.char or type(i) ~= "number" or i < 1 or i > n or InCombatLockdown() then return false end
+	if not ns.char or type(i) ~= "number" or i < 1 or i > n or InCombatLockdown() or ns.Fishing() then return false end
 
 	local list = quickList()
 	for j = i, n - 1 do
@@ -514,8 +517,8 @@ ns.Element({
 
 -- Shared round-button helpers -----------------------------------------------------------------------------------------
 
-local function roundButton(name, setIcon, template, parent)
-	local button = CreateFrame("Button", name, parent or ns.Secure, template)
+local function roundButton(name, setIcon, template)
+	local button = CreateFrame("Button", name, ns.Secure, template)
 	button.icon = Slot.Skin(button).icon
 	setIcon(button.icon)
 
@@ -660,7 +663,7 @@ api.bags = bags
 --   Game Menu: ForeverGoGameMenu (below).
 --   Spellbook: no secure action; PostClick opens our touch spellbook (ns.Book, Spellbook.lua). Blizzard's stays on its key.
 --   ForeverGo (the crest): no secure action; PostClick opens the settings hub (ns.Hub.Open, its last page).
---   Quick Options: no secure action; PostClick tells the app through the beacon (ns.BeaconMenu).
+--   Quick Options: no secure action; PostClick tells the app through the beacon (ns.BeaconMenu). Fishing mode: the same (ns.BeaconFishing).
 local EXTRAS = {
 	collections = { id = "collections", frame = "Collections", name = "Collections", icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
 	shop = { id = "shop", frame = "Shop", name = "Shop", icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
@@ -672,9 +675,11 @@ local CREST = [[Interface\AddOns\ForeverGo\Crest]]
 local FOREVERGO = { id = "forevergo", frame = "ForeverGo", name = "ForeverGo", icon = CREST, names = {} }
 -- The app's Quick Menu, over the game.
 local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = "Quick Options", icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
-local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS }
+-- The app turns the phone, as with its Quick Menu's tile. Only with the setting on, which is the app's too.
+local FISHING = { id = "fishing", frame = "Fishing", name = "Fishing mode", icon = [[Interface\Icons\Trade_Fishing]], names = {} }
+local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, fishing = ns.app.fishing and FISHING or nil }
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
-local NO_BINDING = { forevergo = true, quickoptions = true, spellbook = true }
+local NO_BINDING = { forevergo = true, quickoptions = true, fishing = true, spellbook = true }
 for i = 1, #PANELS do specs[PANELS[i].id] = PANELS[i] end
 local LABELS = { map = "World Map", lfg = "Group Finder" }
 -- dp. top = distance under the top safe edge, bottom = distance over the cog, label = room for the names left of the slot,
@@ -685,6 +690,7 @@ local RAIL = {
 	scrim = 0.45, fade = 0.73, strata = "DIALOG", level = 20,
 }
 local RAIL_IDS = { "gamemenu", "forevergo", "quickoptions", "character", "spellbook", "professions", "talents", "map", "quest", "achievements", "social", "lfg", "guide", "collections", "shop" }
+if ns.app.fishing then table.insert(RAIL_IDS, 4, "fishing") end
 local HIDE_SNIPPET = "control:Hide()"
 local ENTRY_LEVEL = RAIL.level + 5
 
@@ -1017,6 +1023,7 @@ local function makeEntry(spec)
 		mirror(false)
 		if spec.id == "forevergo" and ns.Hub then ns.Hub.Open() end
 		if spec.id == "quickoptions" then ns.BeaconMenu() end
+		if spec.id == "fishing" then ns.BeaconFishing() end
 		if spec.id == "spellbook" and ns.Book then ns.Book.Open() end
 	end)
 
@@ -1039,6 +1046,10 @@ local function layoutRail()
 			railEntries[id] = railEntries[id] or makeEntry(spec)
 			if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end
 			if id == "character" then paintIcon(railEntries[id].icon, spec) end
+			if id == "fishing" then
+				railEntries[id].text:SetText(spec.name .. (ns.Fishing() and ": on" or ""))
+				Slot.Selected(railEntries[id], ns.Fishing())
+			end
 			shownIds[#shownIds + 1] = id
 		else
 			if railEntries[id] then railEntries[id]:Hide() end
@@ -1047,13 +1058,9 @@ local function layoutRail()
 	if _G.GameMenuFrame then pcall(gameMenu.SetFrameRef, gameMenu, "gamemenu", GameMenuFrame) end
 
 	local g, dp = ns.Grid(), ns.Dp
-	local place, cog = ns.Place("menu"), ns.FishingGear and ns.FishingGear()
-	local side = cog and cog:GetHeight() or dp(MENU_DP) * (place.scale or 1)
-	local cogTop = cog and g.h - cog:GetTop() or select(2, api.placeRect(place, side, side))
-	if api.railCover then
-		api.railCover:SetAllPoints(cog or menu)
-		api.railCover:SetAttribute("clickbutton", cog or menu)
-	end
+	local place = ns.Place("menu")
+	local side = dp(MENU_DP) * (place.scale or 1)
+	local cogTop = select(2, api.placeRect(place, side, side))
 	local top, low = g.T + dp(RAIL.top), g.h - g.B
 	local bottom, under = math.min(low, cogTop - dp(RAIL.bottom)), math.max(top, cogTop + side + dp(RAIL.bottom))
 	-- With the cog in the upper half there is more room under it.
@@ -1121,39 +1128,27 @@ end
 -- A hold, the app's right click as on the pet portrait, closes the rail and opens the game menu. The right button is also down
 -- during a two-finger turn that starts here: registered for drag, that one sends no click.
 local wasOpen, held
-local function opensRail(cog)
-	cog:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	cog:RegisterForDrag("RightButton")
-	cog:SetFrameRef("rail", rail)
-	cog:SetFrameRef("game", gameMenu)
-	cog:SetAttribute("_onclick", [[
-		local rail = self:GetFrameRef("rail")
-		if rail:IsShown() then rail:Hide() end
-		if button == "RightButton" then self:GetFrameRef("game"):RunAttribute("_onclick") end
-	]])
-	cog:SetScript("PreClick", function() wasOpen = rail:IsShown() end)
-	cog:HookScript("PostClick", function(_, mouse)
-		local stray = held
-		held = mouse == "RightButton"
-		if held then return tellCombat() end
-		if stray then return end
-		if wasOpen then return mirror(false) end
+menu:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+menu:RegisterForDrag("RightButton")
+menu:SetFrameRef("rail", rail)
+menu:SetFrameRef("game", gameMenu)
+menu:SetAttribute("_onclick", [[
+	local rail = self:GetFrameRef("rail")
+	if rail:IsShown() then rail:Hide() end
+	if button == "RightButton" then self:GetFrameRef("game"):RunAttribute("_onclick") end
+]])
+menu:SetScript("PreClick", function() wasOpen = rail:IsShown() end)
+menu:HookScript("PostClick", function(_, mouse)
+	local stray = held
+	held = mouse == "RightButton"
+	if held then return tellCombat() end
+	if stray then return end
+	if wasOpen then return mirror(false) end
 
-		openRail()
-	end)
-	-- A held finger that moves on becomes a left drag (GestureReducer.heldDrag): let go still on the cog, it clicks it. Not a tap.
-	cog:HookScript("OnLeave", function() held = false end)
-end
-opensRail(menu)
-
--- A second cog for the fishing layout.
-function api.Cog(name, parent)
-	local cog = roundButton(name, function() end, "SecureHandlerClickTemplate", parent)
-	paintGlyph(cog, MENU_ATLAS, MENU_FILE, MENU_INSET)
-	opensRail(cog)
-
-	return cog
-end
+	openRail()
+end)
+-- A held finger that moves on becomes a left drag (GestureReducer.heldDrag): let go still on the cog, it clicks it. Not a tap.
+menu:HookScript("OnLeave", function() held = false end)
 
 -- The tap-outside catcher lies over the cog while the rail is open: this passes the cog its taps and holds.
 local cover = CreateFrame("Button", nil, rail, "SecureActionButtonTemplate")
@@ -1163,7 +1158,6 @@ cover:RegisterForDrag("RightButton")
 cover:SetAttribute("useOnKeyDown", false)
 cover:SetAttribute("type", "click")
 cover:SetAttribute("clickbutton", menu)
-api.railCover = cover
 
 ns.Listen("FWT_MENU", function(open)
 	if open ~= true and open ~= false then return end
@@ -1281,7 +1275,7 @@ local function screenMoved()
 end
 
 function api.keyDrift(key, place)
-	if not (keysSynced and place.link) or screenMoved() or (ns.EditMode and ns.EditMode.IsOpen()) then return end
+	if not (keysSynced and place.link and ns.ScreenSettled()) or ns.Fishing() or screenMoved() or (ns.EditMode and ns.EditMode.IsOpen()) then return end
 
 	local want = api.keyScreen(key, place)
 	local pending = api.pendingKeys()
@@ -1333,7 +1327,7 @@ for _, entry in ipairs(type(appKeys) == "table" and appKeys or {}) do
 			minScale = tonumber(entry.minScale) or 0.7, maxScale = tonumber(entry.maxScale) or 1.2,
 			option = entry.key == "STICK" and { key = "stickLock", label = "Lock stick" } or nil,
 			apply = function(place) applyKey(key, place) end, onSave = function(place)
-				if not (place.link and screenMoved()) then api.saveKey(entry.key, api.keyScreen(key, place)) end
+				if not (place.link and (screenMoved() or not ns.ScreenSettled())) then api.saveKey(entry.key, api.keyScreen(key, place)) end
 			end,
 		})
 		keyFrames[#keyFrames + 1] = key
@@ -1413,7 +1407,7 @@ end
 
 -- The phone was folded: the app's places again, for the new screen. The stick zone, a share of it, has another size too.
 local function syncKeysForScreen()
-	if ns.Fishing() or not ns.char or keysSynced and not screenMoved() then return end
+	if ns.Fishing() or not ns.char or not ns.ScreenSettled() or keysSynced and not screenMoved() then return end
 
 	for _, key in ipairs(keyFrames) do
 		key.size = tonumber(key.entry.size) or key.size

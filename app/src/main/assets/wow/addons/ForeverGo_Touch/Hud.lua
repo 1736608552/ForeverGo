@@ -34,6 +34,10 @@ local BUFF_ROWS, DEBUFF_ROWS = 2, 1
 -- BuffFrame.lua BUFF_TOOLTIP_DISPLAY_TIME / BUFF_TOOLTIP_QUEUE_SIZE.
 local AURA_TIP_TIME, AURA_TIP_QUEUE = 4, 3
 local MINIMAP_DP, CHAT_H_DP = 96, 48
+-- The fishing mode's upright screen: the minimap there, and the group frames' share of their size, whose units are twice as large there.
+local MINIMAP_UP_DP, GROUP_UP = 134, 0.6
+-- Blizzard's rows of auras under the target frame.
+local TARGET_AURAS_DP = 36
 -- The minimap's art (zone bar, clock, round map and its buttons) sits this far from the right and top screen edges.
 local MINIMAP_EDGE_R_DP, MINIMAP_EDGE_T_DP = 4, 2
 -- On the wheel, chat ends this far left of the Jump button wherever our Edit Mode put it.
@@ -168,18 +172,19 @@ local function minimapArt(s)
 	local cr, ct, cs = cluster:GetRight(), cluster:GetTop(), cluster:GetEffectiveScale()
 	if not (cr and ct and cs and cs > 0) then return nil end
 
-	local r, t, l
+	local r, t, l, b
 	for _, child in ipairs({ cluster:GetChildren() }) do
 		local cl, cb, cw, ch
 		if child:IsShown() then cl, cb, cw, ch = child:GetRect() end
 		if cl and cw > 0 and ch > 0 then
 			local k = child:GetEffectiveScale() / cs
 			r, t, l = math.max(r or -math.huge, (cl + cw) * k), math.max(t or -math.huge, (cb + ch) * k), math.min(l or math.huge, cl * k)
+			b = math.min(b or math.huge, cb * k)
 		end
 	end
 	if not r then return nil end
 
-	return { dr = (cr - r) * s, dt = (ct - t) * s, w = (r - l) * s }
+	return { dr = (cr - r) * s, dt = (ct - t) * s, w = (r - l) * s, h = (t - b) * s }
 end
 
 -- Screen rects in UIParent units, top-left origin. Left column: player, the Group | Quests tabs, then the quest tracker or the
@@ -207,49 +212,49 @@ local function chatEnd(g, chatLeft, chatH)
 	return chatRight
 end
 
--- The fishing layout's upright screen: the frames of the left column under each other, minimap and auras top right, the cast bar and the
--- loot window over the buttons (Fishing.lua), the chat under them. The player's moves are for the other screen.
-local function fishingRects(g)
+-- The fishing mode's upright screen: player, target under it, then the quests or the group on the left, minimap and auras on the right, and
+-- over the buttons (Fishing.lua) the cast bar, the chat and the custom buttons. The player's moves are for the other screen.
+local function uprightRects(g)
+	local U = ns.FISHING_DP
 	local gap, pw, ph = g.gap, ns.Dp(PLAYER_W_DP), ns.Dp(PLAYER_W_DP) * UNIT_H / UNIT_W
 	local player = box(g.L, g.T, pw, ph)
-	local mini = ns.Dp(MINIMAP_DP)
+	local mini, right = ns.Dp(MINIMAP_UP_DP), g.w - ns.Dp(MINIMAP_EDGE_R_DP)
 	local mw = _G.Minimap and _G.Minimap.GetWidth and _G.Minimap:GetWidth()
 	local art = type(mw) == "number" and mw > 0 and minimapArt(mini / mw)
-	local minimap = box(g.w - g.R - mini, g.T, mini, mini)
-	if art then minimap.frameR, minimap.frameT = minimap.r + art.dr, minimap.t - art.dt end
-	local auraR = g.w - g.R
-	local auraW = auraR - player.r - gap
-	local buff = auraBox(_G.BuffFrame, BUFF_PER_ROW, BUFF_MAX, BUFF_ROWS, auraR, minimap.b + gap, auraW)
-	local debuff = auraBox(_G.DebuffFrame, DEBUFF_PER_ROW, DEBUFF_MAX, DEBUFF_ROWS, auraR, buff.b + gap, auraW)
-	-- The pet frame hangs under the player's.
+	local minimap = box(right - mini, g.T, mini, mini)
+	if art then minimap.frameR, minimap.frameT, minimap.artL = minimap.r + art.dr, minimap.t - art.dt, minimap.r - art.w end
+	local auraT, auraW = minimap.t + math.max(mini, art and art.h or 0) + gap, right - player.r - gap
+	local buff = auraBox(_G.BuffFrame, BUFF_PER_ROW, BUFF_MAX, BUFF_ROWS, right, auraT, auraW)
+	local debuff = auraBox(_G.DebuffFrame, DEBUFF_PER_ROW, DEBUFF_MAX, DEBUFF_ROWS, right, buff.b + gap, auraW)
+	-- The pet frame hangs under the player's, and only then the target makes room for it.
 	local pet = box(player.l, player.b, ns.Dp(PET_W_DP), ns.Dp(PET_W_DP) / 2)
 	local playerNW, petNW = frameSize("PlayerFrame"), _G.PetFrame and _G.PetFrame.GetWidth and _G.PetFrame:GetWidth() or 0
 	if playerNW > 0 and petNW > 0 then pet.scale = pet.w * _G.PlayerFrame:GetWidth() / (petNW * pw) end
-	local target = box(g.L, pet.b + gap, pw, ph)
-	local focus = box(g.L, target.b + gap, pw, ph)
-	local tabs = box(g.L, focus.b + gap, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP))
-	local columnTop = tabs.t
-	local top = g.h - ns.Dp(ns.FISHING_DP.top + 24)
-	local tracker = box(g.L, columnTop, ns.Dp(TRACKER_W_DP), math.max(ns.Dp(40), top - g.h * 0.2 - columnTop))
+	local target = box(g.L, (UnitExists("pet") and pet or player).b + gap, pw, ph)
+	local focus = box(g.L, target.b + ns.Dp(TARGET_AURAS_DP), pw, ph)
+	local tabs = box(g.L, UnitExists("focus") and focus.b + gap or focus.t, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP))
+	local columnTop = IsInGroup and IsInGroup() and tabs.b + gap or tabs.t
+	local chat = box(gap, g.h - ns.Dp(U.chat + U.chatH), g.w - 2 * gap, ns.Dp(U.chatH))
+	local low = g.h - ns.Dp(U.line + ns.UprightQuick())
+	local tracker = box(g.L, columnTop, ns.Dp(TRACKER_W_DP), math.max(ns.Dp(40), low - gap - columnTop))
 	local party = box(g.L, columnTop, tracker.w, tracker.h)
-	party.scale = ns.HudGroupScale() / 100
-	local chatH = ns.Dp(CHAT_H_DP)
+	party.scale = ns.HudGroupScale() / 100 * GROUP_UP
 	local castW, castH = frameSize("PlayerCastingBarFrame")
-	local cast = box((g.w - castW) / 2, top - gap - castH, castW, castH)
+	local cast = box((g.w - castW) / 2, g.h - ns.Dp(U.cast) - castH, castW, castH)
 	local lootW, lootH = frameSize("LootFrame")
 	local vw, vh = frameSize("MainMenuBarVehicleLeaveButton")
 
 	return {
 		player = player, pet = pet, target = target, focus = focus, tabs = tabs, tracker = tracker, party = party,
-		minimap = minimap, buff = buff, debuff = debuff, cast = cast, tipB = cast.t - gap, stickTop = top,
-		xp = box(0, 0, g.w, ns.Dp(XP_H_DP)), chat = box(g.L, g.h - g.B - chatH, g.w - g.L - g.R, chatH),
-		loot = box((g.w - lootW) / 2, math.max(g.T, cast.t - gap - lootH), lootW, lootH), vehicle = box(g.L, top - vh, vw, vh),
+		minimap = minimap, buff = buff, debuff = debuff, cast = cast, tipB = low - gap, stickTop = g.h - ns.Dp(U.row),
+		xp = box(0, 0, g.w, ns.Dp(XP_H_DP)), chat = chat,
+		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(110), g.h - ns.Dp(U.row) - vh, vw, vh),
 	}
 end
 
 function ns.HudRects()
 	local g = ns.Grid()
-	if ns.Fishing() then return fishingRects(g) end
+	if ns.Fishing() then return uprightRects(g) end
 
 	local pw, ph = ns.Dp(PLAYER_W_DP), ns.Dp(PLAYER_W_DP) * UNIT_H / UNIT_W
 	local player = box(playerLeft(g), unitTop(g), pw, ph)
@@ -348,7 +353,7 @@ local function syncMainBar()
 	if not (ns.db and not editModeOpen()) then return end
 
 	local hide = ns.On("hud") and ns.On("hudHideBars")
-	-- They would lie on the fishing button.
+	-- They would lie on the fishing mode's wheel.
 	park(MAIN_BARS, hide and (ns.On("wheel") or ns.Fishing()))
 	park(OWN_BARS, hide)
 end
@@ -399,6 +404,8 @@ ns.Listen("PLAYER_SPECIALIZATION_CHANGED", request)
 ns.Listen("FWT_ENABLED", request)
 ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or key == "wheel" or key:find("^hud") then request() end end)
 ns.Listen("FWT_SCREEN", request)
+-- Upright the frames make room for a pet and a focus only while there is one.
+for _, event in ipairs(ns.app.fishing and { "UNIT_PET", "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end
 ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and name:lower() == "inputdeviceinterfacestyle" then request() end end)
 
 -- BagsBar and MicroMenuContainer stay parked on a hidden frame while the HUD is on; the Menu sheet and the Bags button replace
@@ -795,7 +802,7 @@ end
 local function ensureTrackerClip()
 	if trackerClip or not CreateFrame then return trackerClip end
 
-	trackerClip = CreateFrame("ScrollFrame", "ForeverywhereTouchTrackerClip", ns.FishingHides or UIParent)
+	trackerClip = CreateFrame("ScrollFrame", "ForeverywhereTouchTrackerClip", UIParent)
 	if trackerClip.EnableMouse then trackerClip:EnableMouse(true) end
 	if trackerClip.EnableMouseWheel then trackerClip:EnableMouseWheel(true) end
 	-- A click still reaches the quest button; the drag below only starts after DRAG_SLOP.
@@ -841,9 +848,6 @@ end
 local function placeTracker(rect)
 	local frame = ObjectiveTrackerFrame
 	local on = ns.On("hud") and ns.On("hudTracker") and not editModeOpen()
-	-- The fishing layout has no quests. Our box is hidden by its parent (Fishing.lua) and stays where it is, for the way back in combat.
-	if on and ns.Fishing() then return parkTracker(frame) end
-
 	local own = on and ns.Quests and ns.On("questBox") and ns.Quests.Rect(rect)
 	-- Visible off in our Edit Mode hides the box and keeps Blizzard's tracker parked: the quests go away, not the box's style.
 	local boxed = own and own.h > 0
@@ -1360,9 +1364,7 @@ local function paintTabs()
 
 	local tab, grouped = ns.HudTab()
 	local on = ns.On("hud") and ns.On("hudUnitFrames") and not editModeOpen()
-	-- Without the quests there is nothing to switch.
-	if ns.Fishing() then tab = "group" end
-	tabBar:SetShown(on and grouped and not ns.Fishing())
+	tabBar:SetShown(on and grouped)
 	for id, button in pairs(tabButtons) do
 		local active = id == tab
 		button.back:SetColorTexture(active and 0.35 or 0, active and 0.25 or 0, active and 0.05 or 0, active and 0.9 or 0.55)

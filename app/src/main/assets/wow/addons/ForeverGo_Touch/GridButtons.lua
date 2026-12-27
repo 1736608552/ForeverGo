@@ -424,6 +424,7 @@ ns.Listen("FWT_SETTING", function(key) if key == "wheel" and Grid.On() then Grid
 function Grid.SetMode(mode)
 	if not ns.char then return false, "not loaded" end
 	if InCombatLockdown() then return false, "Switch after combat." end
+	if ns.Fishing() then return false, ns.FishingRefuses("wheel or grid") end
 	if mode == "grid" and not Grid.Data() then
 		local grid, info = Grid.Upgrade(ns.char.grid), 0
 		if not grid then grid, info = Grid.FromWheel() end
@@ -441,7 +442,7 @@ end
 -- A character on the wheel needs nothing here.
 ns.Listen("FWT_READY", function() if Grid.On() then Grid.Apply() end end)
 -- Another screen: places can move.
-local function check() if Grid.On() and not ns.Fishing() and Grid.Live() ~= applied then Grid.Apply() end end
+local function check() if (Grid.On() and Grid.Live() or nil) ~= applied then Grid.Apply() end end
 for _, event in ipairs({ "FWT_SCREEN", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, check) end
 -- "Target only" buttons show while editing.
 ns.Listen("FWT_EDIT", function() if Grid.On() then Grid.Apply() end end)

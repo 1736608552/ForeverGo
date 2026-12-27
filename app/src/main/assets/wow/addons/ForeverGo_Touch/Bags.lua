@@ -54,8 +54,8 @@ local function layout()
 
 		local W, H = ns.Screen()
 		local onLeft = ns.bagsLeft
-		local saved = not onLeft and ns.char and ns.char.bagPos
-		local top, bottom, gutter = ns.Dp(10), ns.Dp(10), ns.Dp(16)
+		local saved = not onLeft and not ns.Fishing() and ns.char and ns.char.bagPos
+		local top, bottom, gutter = ns.Dp(10) + ns.CutoutTop(), ns.SheetBottom(), ns.Dp(16)
 		local w, h = first:GetWidth(), first:GetHeight()
 		-- 37-unit slot, at most 40 dp, times bagScale inside that cap. The sheet takes at most 46% of the width
 		-- (10 columns at 44 dp covered the player frame), the full height, and clears a left sheet.
@@ -121,7 +121,7 @@ local function cursor()
 end
 
 local function dragStep()
-	if not press or ns.bagsLeft or InCombatLockdown() then return end
+	if not press or ns.bagsLeft or ns.Fishing() or InCombatLockdown() then return end
 
 	local x, y = cursor()
 	local dx, dy = x - press.x, y - press.y

@@ -6,11 +6,15 @@ if not (ns and ns.app) then return end
 local PADDING = 8
 -- Android's keyboard covers the bottom ~42% of a phone in landscape: while typing, the chat sits at the top centre.
 local LIFT_Y = 40
+-- Upright it covers the lower 45%: under the unit frames and the minimap, and still over it.
+local LIFT_UPRIGHT = 190
 local openHeight, folded, typing, home
 
 local function editModeOpen() return EditModeManagerFrame and (EditModeManagerFrame.editModeActive or (EditModeManagerFrame.IsShown and EditModeManagerFrame:IsShown())) end
 
 local function foldedHeight()
+	if ns.Fishing() then return ns.Dp(ns.FISHING_DP.chatH) end
+
 	local _, size = ChatFrame1:GetFont()
 	return ns.Get("chatPreviewLines") * (size or 14) + PADDING
 end
@@ -29,7 +33,7 @@ local function lift(on)
 	if on then
 		home = { ChatFrame1:GetPoint(1) }
 		ns.Raw(ChatFrame1, "ClearAllPoints")
-		ns.Raw(ChatFrame1, "SetPoint", "TOP", UIParent, "TOP", 0, -ns.Dp(LIFT_Y))
+		ns.Raw(ChatFrame1, "SetPoint", "TOP", UIParent, "TOP", 0, -ns.Dp(ns.Fishing() and LIFT_UPRIGHT or LIFT_Y))
 	else
 		ns.Raw(ChatFrame1, "ClearAllPoints")
 		ns.Raw(ChatFrame1, "SetPoint", unpack(home))

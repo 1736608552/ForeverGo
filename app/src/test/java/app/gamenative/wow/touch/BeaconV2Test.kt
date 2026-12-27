@@ -197,12 +197,12 @@ class BeaconV2Test {
         assertFalse(opens(strip(2, seq = 3, flags = 1), 516))
     }
 
-    @Test fun theFishingLayoutsWayOutIsCountedOnItsOwn() {
-        assertFalse(opens(strip(3), 0) || BeaconReader.takeLeaveTap())
+    @Test fun theGearsFishingModeIsCountedOnItsOwn() {
+        assertFalse(opens(strip(3), 0) || BeaconReader.takeFishingTap())
         val left = strip(3, seq = 1, leave = 1)
         assertFalse("not the Quick Menu", opens(left, 16))
-        assertTrue(BeaconReader.takeLeaveTap())
-        assertFalse(opens(left, 32) || BeaconReader.takeLeaveTap())
+        assertTrue(BeaconReader.takeFishingTap())
+        assertFalse(opens(left, 32) || BeaconReader.takeFishingTap())
     }
 
     @Test fun aTornFrameNeitherOpensNorLosesATap() {

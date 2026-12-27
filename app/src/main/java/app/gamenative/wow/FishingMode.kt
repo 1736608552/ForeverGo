@@ -9,8 +9,8 @@ import app.gamenative.PrefManager
 import app.gamenative.events.AndroidEvent
 
 /**
- * The game upright, with the addon's one-handed fishing layout. The setting makes room for that screen when the game starts
- * ([GameScreen]); the Quick Menu's tile then turns the mode on and off while it runs. It is never saved: each game starts without it.
+ * The game upright, with Fishing on the wheel's main button. The setting makes room for that screen when the game starts
+ * ([GameScreen]); the Quick Menu's tile and the gear menu's entry then turn the mode on and off while it runs. It is never saved: each game starts without it.
  * Main thread, but for [ready].
  */
 object FishingMode {

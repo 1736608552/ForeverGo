@@ -48,7 +48,7 @@ enum class MouseButton { LEFT, RIGHT }
 
 private fun cs(key: XKeycode) = Chord(listOf(XKeycode.KEY_CTRL_L, XKeycode.KEY_SHIFT_L), key)
 
-/** What the Use view sends over the fishing layout's button (Fishing.lua). */
+/** What the Use view sends over the wheel's main button in the fishing mode (Fishing.lua). */
 val FISH_CHORD = cs(XKeycode.KEY_F8)
 
 object TouchSpec {

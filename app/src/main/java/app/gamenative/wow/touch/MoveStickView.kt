@@ -12,6 +12,7 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import app.gamenative.wow.FishingMode
 import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.max
@@ -32,11 +33,13 @@ class MoveStickView(
 ) : View(context) {
     private val density = resources.displayMetrics.density
     // The layout scale lives on the tag, so a zone resized in the addon's Edit Mode resizes the stick without a new view.
-    private val scale get() = (tag as? Placed)?.scale ?: 1f
+    private val scale get() = ((tag as? Placed)?.scale ?: 1f).let { if (FishingMode.on) min(it, 1f) else it }
     private val radius get() = TouchSpec.STICK_R_DP * density * scale
     private val tapTravel = TouchSpec.TAP_MAX_TRAVEL_DP * density
     private val knobR get() = radius * TouchSpec.STICK_KNOB_FRAC
     private val travel get() = radius - knobR
+    // The upright screen's zone is so narrow that its share would cut the ring off.
+    private val restX get() = width * TouchSpec.STICK_REST_X_FRAC.let { if (FishingMode.on) max(it, (radius + 6 * density) / max(width, 1)) else it }
     private val badgeR get() = TouchSpec.AUTORUN_BADGE_R_DP * density * scale
     private val badgeDist = TouchSpec.AUTORUN_BADGE_DIST
     private val gold = intArrayOf(TouchSpec.STICK_GOLD_HI, TouchSpec.STICK_GOLD_MID, TouchSpec.STICK_GOLD_LO, TouchSpec.STICK_GOLD_MID, TouchSpec.STICK_GOLD_HI)
@@ -101,7 +104,7 @@ class MoveStickView(
                 downX = event.x; downY = event.y; fingerX = downX; fingerY = downY
                 downTime = event.eventTime
                 maxTravel = 0f; pressedAny = false; held = false; stick = Stick(0f, 0f, 0f); showLock = false; armed = false; tilted = false
-                StickMath.origin(locked(), downX, downY, width * TouchSpec.STICK_REST_X_FRAC, height * TouchSpec.STICK_REST_Y_FRAC).let { (x, y) -> originX = x; originY = y }
+                StickMath.origin(locked(), downX, downY, restX, height * TouchSpec.STICK_REST_Y_FRAC).let { (x, y) -> originX = x; originY = y }
                 engaged = 1f
                 if (holdClick) postDelayed(hold, TouchSpec.HOLD_RIGHT_CLICK_MS.toLong())
                 // Locked, the finger is already off the fixed centre: it drives from the first frame.
@@ -179,7 +182,7 @@ class MoveStickView(
         val animating = (!active && engaged > 0f) || lockVis != lockTarget || armedAmt != armedTarget
         lastFrame = if (animating) now else 0L
 
-        val (restX, restY) = width * TouchSpec.STICK_REST_X_FRAC to height * TouchSpec.STICK_REST_Y_FRAC
+        val restY = height * TouchSpec.STICK_REST_Y_FRAC
         val cx = restX + (originX - restX) * engaged
         val cy = restY + (originY - restY) * engaged
         val alpha = TouchSpec.STICK_REST_ALPHA + (1f - TouchSpec.STICK_REST_ALPHA) * engaged

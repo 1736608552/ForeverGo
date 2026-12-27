@@ -214,7 +214,7 @@ for _, pair in ipairs(TOGGLE_ATLASES) do
 	if not api.art.toggle and hasAtlas(pair[1]) and hasAtlas(pair[2]) then api.art.toggle = pair end
 end
 
-local box = CreateFrame("Frame", "ForeverywhereTouchQuests", ns.FishingHides or UIParent)
+local box = CreateFrame("Frame", "ForeverywhereTouchQuests", UIParent)
 box:Hide()
 api.frame = box
 local header = CreateFrame("Button", nil, box)

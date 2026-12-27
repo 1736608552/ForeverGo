@@ -64,7 +64,7 @@ object TouchSettingsLua {
         val keys = runCatching { TouchLayoutStore.load(context, profile).elements.filter { it.id in TouchLayoutStore.SYNCED.values && TouchLayoutStore.enabled(context, it.id) } }.getOrNull() ?: emptyList()
         val beat = TouchHeartbeat.now()
         val folds = if (screen.follows) TouchScreens.others(context, screen) else emptyList()
-        // The app shows no controls of its own there but the fishing button's, which the addon places.
+        // The addon knows where the app's controls are there (Fishing.lua KEYS), and its windows end above them.
         val upright = if (FishingMode.ready) (listOf(screen) + folds).map { OtherScreen(it.upright(), emptyMap()) } else emptyList()
         val pads = InputDevice.getDeviceIds().count { ExternalController.isGameController(InputDevice.getDevice(it)) }
         return render(

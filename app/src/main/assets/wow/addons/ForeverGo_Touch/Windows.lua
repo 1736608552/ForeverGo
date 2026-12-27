@@ -342,7 +342,7 @@ ns.LeftInset = leftInset
 
 -- Phone grid, UIParent units. T and B are the 10 dp sheet insets.
 local function sheetInsets()
-	return leftInset(), ns.Dp(10) + ns.CutoutTop(), ns.Dp(10)
+	return leftInset(), ns.Dp(10) + ns.CutoutTop(), ns.SheetBottom()
 end
 
 -- The player's share (Window scale) of fit, the largest scale that fits; never above it, whatever was saved. Also the share that came
@@ -411,8 +411,8 @@ local function dockPanel(name)
 	local W, H = ns.Screen()
 	local left, top, bottom = sheetInsets()
 	local union = unionWidth(name, w)
-	-- Height fills the sheet. The union (a side panel included) stays within 60% of the width, never under the floor.
-	local s = math.max(FLOOR_SCALE, math.min((H - top - bottom) / unionHeight(name, h), 0.6 * W / union))
+	-- Height fills the sheet. The union (a side panel included) stays within 60% of the width (upright all of it), never under the floor.
+	local s = math.max(FLOOR_SCALE, math.min((H - top - bottom) / unionHeight(name, h), (ns.Fishing() and 1 or 0.6) * W / union))
 	-- The window, its open letter and its open popup have to end on the screen, even if that takes them under the floor.
 	s = math.min(s, (W - left) / math.max(union, letterWidth(name) or 0, popupWidth(name) or 0))
 	-- Same top-left dock: a short list there stays above the move stick zone (bottom-left 42% of the height). Its rows are sized for
