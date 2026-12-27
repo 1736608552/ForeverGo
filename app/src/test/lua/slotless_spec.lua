@@ -25,6 +25,7 @@ local function frame(kind)
 end
 CreateFrame = function(kind, _, _, template) local f = frame(kind) f.template = template return f end
 InCombatLockdown = function() return combat end
+GetTime = function() return 50 end
 GetCursorInfo = function() if cursor then return cursor[1], cursor[2], cursor[3], cursor[4] end end
 ClearCursor = function() cursor = nil end
 UIErrorsFrame = { AddMessage = function(_, m) errors[#errors + 1] = m end }
@@ -211,6 +212,58 @@ do
 	FindBaseSpellByID = nil eq(casts(), 1238640) casts() eq(#lines, 3) eq(lines[3], "button W nil no API for the spell a talent replaced")
 	ns.debugOn, ns.Debug = nil, nil
 	C_Spell.GetSpellName, C_Spell.GetBaseSpell, C_Spell.GetSpellSubtext = names, nil, nil
+	S.Set(b, POTION)
+end
+
+-- More spells like Ghost Wolf (#54): what the button holds must be something the game casts.
+do
+	local names, book = C_Spell.GetSpellName, C_SpellBook
+	local NAMES = { [1238640] = "Ghost Wolf", [2645] = "Ghost Wolf", [5782] = "Fear", [403828] = "Menace", [1752] = "Sinister Strike", [1757] = "Sinister Strike",
+		[1240193] = "Slam", [1310196] = "Slam", [1464] = "Slam", [1310197] = "Slam", [5487] = "Bear Form", [9634] = "Dire Bear Form", [688] = "Summon Imp" }
+	local BASE = { [1238640] = 2645, [403828] = 5782, [1310196] = 1240193, [1310197] = 1464 }
+	local RANKS = { [5782] = "Rank 1", [1752] = "Rank 1", [1757] = "Rank 2", [1240193] = "Rank 1", [1310196] = "Rank 1", [1464] = "Rank 2", [1310197] = "Rank 2" }
+	local talent, known, byName = true, {}, {}
+	C_Spell.GetSpellName = function(id) return NAMES[id] or names(id) end
+	C_Spell.GetBaseSpell = function(id) return talent and BASE[id] or id end
+	C_Spell.GetOverrideSpell = function(id) for now, base in pairs(BASE) do if talent and base == id then return now end end return id end
+	C_Spell.GetSpellSubtext = function(id) return RANKS[id] or "" end
+	C_Spell.GetSpellInfo = function(name) return byName[name] and { spellID = byName[name] } or nil end
+	C_SpellBook = { IsSpellKnownOrInSpellBook = function(id, bank) return known[id] == (bank or 0) end }
+	local function casts(id) return S.Attributes({ kind = "spell", id = id }).spell end
+
+	-- A swap to a spell with another name and rank text is still a swap.
+	known[5782] = 0 eq(casts(403828), 5782, "Menace casts through Fear")
+
+	-- A new rank takes the old one's place: the button moves along, out of combat, and what it shows with it.
+	known[1752] = 0 byName["Sinister Strike"] = 1752
+	local strike = { kind = "spell", id = 1752 }
+	S.Set(b, strike) eq(b.attrs.spell, 1752, "the known rank")
+	known[1752], known[1757], byName["Sinister Strike"] = nil, 0, 1757
+	combat = true ns.Fire("SPELLS_CHANGED") eq(b.attrs.spell, 1752, "not in combat")
+	combat = false jobs["slotless:spells"]() eq(b.attrs.spell, 1757, "the rank that replaced it") eq(b.icon.texture, "spell1757") eq(strike.id, 1752, "the entry stays")
+	known[1752] = 0 eq(casts(1752), 1752, "a lower rank the player still knows stays that rank")
+	-- Trained while a talent swaps both ranks: the new rank's trained spell.
+	known[1464], byName.Slam = 0, 1310197 eq(casts(1310196), 1464, "Slam with Improved Slam")
+	known[9634] = 0 eq(casts(5487), 9634, "Bear Form becomes Dire Bear Form")
+	known[688] = 1 byName["Summon Imp"] = 1757 eq(casts(688), 688, "a spell the pet knows is left alone")
+	known[688] = nil byName["Summon Imp"] = nil eq(casts(688), 688, "unlearned: nothing to put in its place")
+
+	-- What a button shows is what it casts now: the talent's version while there is one, a Max spell's newest rank.
+	known[2645] = 0
+	local wolf = { kind = "spell", id = 1238640 }
+	S.Set(b, wolf) eq(b.icon.texture, "spell1238640") eq(S.SpellOf(wolf), 1238640)
+	talent = false ns.Fire("SPELLS_CHANGED") eq(b.attrs.spell, 2645) eq(b.icon.texture, "spell2645", "the talent is gone") eq(S.SpellOf(wolf), 2645)
+	eq(S.SpellOf({ kind = "spell", id = 1752, name = "Sinister Strike", max = true }), 1757, "Max")
+	C_Spell.GetSpellName, C_SpellBook = names, book
+	C_Spell.GetBaseSpell, C_Spell.GetOverrideSpell, C_Spell.GetSpellSubtext, C_Spell.GetSpellInfo = nil, nil, nil, nil
+
+	-- A toy in the Toy Box is in no bag, and still usable.
+	local count = C_Item.GetItemCount
+	C_Item.GetItemCount = function() return 0 end
+	S.Set(b, { kind = "item", id = 1973 }) eq(b.icon.colour[1], 0.4, "an item that is gone is grey")
+	PlayerHasToy = function(id) return id == 1973 end
+	S.Update(b) eq(b.icon.colour[1], 1, "a toy is not")
+	C_Item.GetItemCount, PlayerHasToy = count, nil
 	S.Set(b, POTION)
 end
 
