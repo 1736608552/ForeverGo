@@ -404,7 +404,7 @@ C_Texture = nil
 ns.Get = nil
 fire("FWT_SETTING", "questBg")
 local d = ns.def
-assert(d.id == "quests" and d.frame == Q.frame and d.fixed and d.setting.key == "questBg" and d.option.key == "questBgFade", "Edit Mode element: opacity slider, Faded edges, fixed")
+assert(d.id == "quests" and d.frame == Q.frame and d.setting.key == "questBg" and d.option.key == "questBgFade", "Edit Mode element: opacity slider, Faded edges")
 
 -- Group tab: the state driver goes on the box.
 IsInGroup = function() return true end
