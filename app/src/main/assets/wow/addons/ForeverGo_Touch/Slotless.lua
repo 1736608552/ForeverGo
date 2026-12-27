@@ -634,7 +634,8 @@ function S.Make(name, parent, onSet, action)
 		S.Update(self)
 		if not self.fgDropped then return end
 
-		self.fgDropped = nil
+		-- For the Debug Log: this click ran nothing.
+		self.fgDropped, self.fgIdleAt = nil, GetTime()
 		if not InCombatLockdown() then self:SetAttribute("type", S.Attributes(self.fgEntry).type) end
 	end)
 	-- Our own enter and leave, replacing ActionButtonTemplate's (Blizzard's tooltip at touch-down): the press look only.

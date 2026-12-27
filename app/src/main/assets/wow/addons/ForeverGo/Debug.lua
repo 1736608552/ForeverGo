@@ -294,6 +294,29 @@ local function onMouse(what, button)
 	log("input", ("%s %s on %s"):format(plain(button), what, on))
 end
 
+-- What the game does when a spell or an item ran, or was refused. A press that none of these follow was ignored: the game says
+-- nothing when a button casts an ID it does not take (Ghost Wolf, #54). A cast it takes always starts with UNIT_SPELLCAST_SENT,
+-- so the global cooldown (secret in combat) isn't asked.
+local ANSWERS, ANSWER_WAIT, answeredAt = {}, 1, 0
+for event in ([[UNIT_SPELLCAST_SENT UNIT_SPELLCAST_START UNIT_SPELLCAST_CHANNEL_START UNIT_SPELLCAST_SUCCEEDED UNIT_SPELLCAST_FAILED
+	UNIT_SPELLCAST_FAILED_QUIET UNIT_SPELLCAST_INTERRUPTED UNIT_SPELLCAST_RETICLE_TARGET CURRENT_SPELL_CAST_CHANGED UI_ERROR_MESSAGE
+	START_AUTOREPEAT_SPELL STOP_AUTOREPEAT_SPELL PLAYER_ENTER_COMBAT PLAYER_LEAVE_COMBAT UPDATE_SHAPESHIFT_FORM
+	PLAYER_MOUNT_DISPLAY_CHANGED PLAYER_EQUIPMENT_CHANGED EQUIP_BIND_CONFIRM USE_BIND_CONFIRM BAG_UPDATE_DELAYED LOOT_OPENED
+	TRADE_SKILL_SHOW ITEM_TEXT_BEGIN QUEST_DETAIL]]):gmatch("%S+") do ANSWERS[event] = true end
+
+-- The spell or item a press ran, by its number: a name is never logged.
+local function expectAnswer(button, kind, action)
+	if (kind ~= "spell" and kind ~= "item") or action == nil or button.fgIdleAt == GetTime() then return end
+
+	local entry = button.fgEntry
+	local id = type(action) == "number" and action or entry and entry.kind == kind and entry.id
+	local press, at = ("%s: %s %s"):format(lastPress, kind, type(id) == "number" and id or "without a number"), GetTime()
+	C_Timer.After(ANSWER_WAIT, quiet(function()
+		-- An event of the click itself comes before this press is noted, at the same time.
+		if ns.debugOn and answeredAt < at then log("button", press .. " ran, the game did nothing", "W", true) end
+	end))
+end
+
 -- Our own buttons also get pressed by a key or a pad, without the mouse. What a press casts or targets is private.
 -- ForeverGo_Touch hooks it on (ns.HookButtons): the core hooks nothing.
 local function onClick(button, mouse, down)
@@ -306,6 +329,7 @@ local function onClick(button, mouse, down)
 	local kind = call(button.GetAttribute, button, "type")
 	local action = kind and call(button.GetAttribute, button, kind)
 	if kind then log("button", ("%s runs %s %s, combat %s"):format(lastPress, plain(kind), type(action) == "number" and action or "", plain(InCombatLockdown())), "I", true) end
+	expectAnswer(button, kind, action)
 end
 
 local function where()
@@ -508,7 +532,9 @@ local chained
 local function start()
 	ns.debugOn = true
 	if strip then strip:Show() else build() end
-	for event in pairs(EVENTS) do
+	local events = {}
+	for _, list in ipairs({ EVENTS, ANSWERS }) do for event in pairs(list) do events[event] = true end end
+	for event in pairs(events) do
 		if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event) then pcall(event:find("^UNIT_") and listener.RegisterUnitEvent or listener.RegisterEvent, listener, event, "player") end
 	end
 	listener:SetScript("OnUpdate", quiet(sample))
@@ -539,6 +565,9 @@ ns.SetDebug = quiet(function(on)
 end)
 
 listener:SetScript("OnEvent", function(_, event, ...)
+	if ANSWERS[event] then answeredAt = GetTime() end
+	if not EVENTS[event] then return end
+
 	local ok, part, text, level, private = pcall(EVENTS[event], ...)
 	if not ok then return log("log", event .. ": " .. plain(part), "W") end
 	if part then log(part, text, level, private) end
