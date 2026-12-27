@@ -7,4 +7,5 @@
     <string name="fw_fishing_ask">Ativar o modo pesca?</string>
     <string name="fw_fishing_understand">Entendo o risco</string>
     <string name="fw_fishing_turn_on">Ativar</string>
+    <string name="fw_fishing_bite">Vibrar na fisgada</string>
 </resources>

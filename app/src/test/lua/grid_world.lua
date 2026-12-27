@@ -607,11 +607,12 @@ function world.boot(spec)
 	if spec.frames then spec.frames() end
 	world.ns = ns
 	C_AddOns = { LoadAddOn = function(name)
-		assert(name == "ForeverGo_Touch")
-		for _, file in ipairs(spec.files or world.FILES) do
-			local chunk = loadfile(TOUCH .. file .. ".lua")
+		assert(name == "ForeverGo_Touch" or name == "ForeverGo_Fishing" and spec.fishing)
+		local touch = name == "ForeverGo_Touch"
+		for _, file in ipairs(touch and (spec.files or world.FILES) or { "Button", "Bite" }) do
+			local chunk = loadfile((touch and TOUCH or TOUCH:gsub("Touch", "Fishing")) .. file .. ".lua")
 			if chunk then
-				local ok, err = xpcall(chunk, debug.traceback, "ForeverGo_Touch", {})
+				local ok, err = xpcall(chunk, debug.traceback, name, {})
 				if not ok and not spec.broken then io.stderr:write(err, "\n") os.exit(1) end
 			else error(file) end
 		end

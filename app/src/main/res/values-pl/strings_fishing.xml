@@ -7,4 +7,5 @@
     <string name="fw_fishing_ask">Włączyć tryb wędkowania?</string>
     <string name="fw_fishing_understand">Rozumiem ryzyko</string>
     <string name="fw_fishing_turn_on">Włącz</string>
+    <string name="fw_fishing_bite">Wibruj przy braniu</string>
 </resources>

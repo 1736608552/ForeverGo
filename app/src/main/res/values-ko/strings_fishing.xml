@@ -7,4 +7,5 @@
     <string name="fw_fishing_ask">낚시 모드를 켤까요?</string>
     <string name="fw_fishing_understand">위험을 이해합니다</string>
     <string name="fw_fishing_turn_on">켜기</string>
+    <string name="fw_fishing_bite">입질 시 진동</string>
 </resources>

@@ -438,6 +438,39 @@ for _, fight in ipairs({ false, true }) do
 end
 CHAT_FRAMES, ChatFrame1, ChatFrame3, GeneralDockManager = nil, nil, nil, nil
 
+-- A bite: one bit from when the addon noticed it until the line is in, only on the player's own line, upright, with the switch on.
+for _, on in ipairs({ true, false }) do
+	boot(wheelChar(), true)
+	world.resize(1360, 628)
+	ns.app.fishingBite = on or nil
+	local function bit() return math.floor(ns.BeaconV2.Payload()[1] / 32) % 2 == 1 end
+	local function none(what)
+		ns.FishingBite()
+		assert(not bit(), what)
+	end
+	none("landscape")
+	turn(true)
+	none("no line out")
+	channel("Hearthstone")
+	none("another channel")
+	channel(FISHING)
+	assert(not bit(), "a line alone is no bite")
+	local bound, before = text(world.bindings), saved()
+	did = {}
+	ns.FishingBite()
+	assert(bit() == on, "the bite")
+	ns.FishingBite()
+	assert(bit() == on and #did == 0 and text(world.bindings) == bound and saved() == before, "and nothing but the bit")
+	channel(false)
+	assert(not bit(), "the line is in")
+	channel(FISHING)
+	assert(not bit(), "a new line starts without")
+	ns.FishingBite()
+	turn(false)
+	channel(false)
+	assert(not bit(), "back in landscape")
+end
+
 -- A character that can't fish: the main button is always the wheel's own.
 boot(wheelChar(), true)
 profession = nil
@@ -469,8 +502,12 @@ boot(wheelChar(), nil)
 world.click(world.named.ForeverywhereTouchMenu)
 assert(ns.railOpen and not rail(), "no entry without the setting")
 
--- Nothing in the file runs on a timer or looks at the bobber, the sound or the loot.
-local source = assert(io.open("app/src/main/assets/wow/addons/ForeverGo_Touch/Fishing.lua")):read("a"):gsub("%-%-[^\n]*", "")
-for _, word in ipairs({ "OnUpdate", "C_Timer", "NewTicker", "softinteract", "SOUND", "UNIT_SPELLCAST", "LOOT", "Click%(" }) do assert(not source:find(word), word) end
+-- The buttons run on no timer and don't look at the bobber, the sound or the loot. What notices a bite can press nothing and hears no sound.
+local function forbid(file, words)
+	local source = assert(io.open("app/src/main/assets/wow/addons/" .. file)):read("a"):gsub("%-%-[^\n]*", "")
+	for _, word in ipairs(words) do assert(not source:find(word), file .. ": " .. word) end
+end
+for _, file in ipairs({ "ForeverGo_Touch/Fishing.lua", "ForeverGo_Fishing/Button.lua" }) do forbid(file, { "OnUpdate", "C_Timer", "NewTicker", "softinteract", "SOUND", "UNIT_SPELLCAST", "LOOT", "Click%(" }) end
+forbid("ForeverGo_Fishing/Bite.lua", { "SOUND", "PlaySound", "Click", "Binding", "macro", "Secure", "SetAttribute", "InteractUnit", "C_Timer" })
 
 io.write("fishing_spec ok\n")

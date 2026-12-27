@@ -9,6 +9,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.HapticFeedbackConstants
 import android.view.View
+import app.gamenative.wow.FishingMode
 
 /** A control's own haptic tick: performHapticFeedback needs no VIBRATE permission. Off with Settings, Touch controls, Haptics. */
 fun View.tick(type: Int) {
@@ -29,10 +30,12 @@ class TouchHaptics(private val context: Context) {
     private val vibrator = context.getSystemService(Vibrator::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private var previous: BeaconState? = null
+    private var previousUi: BeaconUi? = null
     private var unsubscribe: (() -> Unit)? = null
 
     fun start() {
         previous = TouchSession.beacon
+        previousUi = TouchSession.ui
         unsubscribe = TouchSession.listen { onBeacon() }
     }
 
@@ -48,6 +51,10 @@ class TouchHaptics(private val context: Context) {
         val pressed = flipped(previous, next) { it.press }
         val failed = flipped(previous, next) { it.error }
         previous = next
+        val bite = bitten(previousUi, TouchSession.ui)
+        previousUi = TouchSession.ui
+        // The addon says so (ForeverGo_Fishing/Bite.lua). One vibration, and nothing is sent to the game.
+        if (bite && FishingMode.vibrates(context) && TouchSettings.bool(context, TouchOption.HAPTICS)) play(Buzz.HEAVY_CLICK)
         view?.let { v ->
             if (pressed && SystemClock.uptimeMillis() - lastTickMs > ECHO_MS) v.post { v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }
             if (failed) repeat(2) { i -> v.postDelayed({ v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }, i * ERROR_GAP_MS) }
@@ -77,6 +84,8 @@ class TouchHaptics(private val context: Context) {
 
         /** Bit 22 flips on a touch press of one of the addon's buttons, bit 23 on a failed cast or a red error. */
         fun flipped(prev: BeaconState?, next: BeaconState?, bit: (BeaconState) -> Boolean) = prev != null && next != null && next.session && bit(next) != bit(prev)
+
+        fun bitten(prev: BeaconUi?, next: BeaconUi?) = prev != null && next != null && next.bite && !prev.bite
 
         /** No haptics on the first sample or outside a session: there is nothing to compare against. */
         fun buzzesFor(prev: BeaconState?, next: BeaconState?): List<Buzz> {

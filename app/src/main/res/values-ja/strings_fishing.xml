@@ -7,4 +7,5 @@
     <string name="fw_fishing_ask">釣りモードをオンにしますか？</string>
     <string name="fw_fishing_understand">リスクを理解しました</string>
     <string name="fw_fishing_turn_on">オンにする</string>
+    <string name="fw_fishing_bite">当たりで振動</string>
 </resources>

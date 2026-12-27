@@ -45,6 +45,7 @@ data class AppSettingsFile(
     val debug: Boolean = false,
     val others: List<OtherScreen> = emptyList(),
     val fishing: Boolean = false,
+    val fishingBite: Boolean = false,
 )
 
 /** Renders the addon's Settings.lua (v = 4, hub design 3.3) exactly as Core.lua reads it. Pure text, so it is unit tested without Android. */
@@ -79,6 +80,7 @@ object TouchSettingsLua {
                 debug = DebugLog.isEnabled(context),
                 others = folds.map { OtherScreen(it, rectsOf(context, it)) } + upright,
                 fishing = FishingMode.ready,
+                fishingBite = FishingMode.vibrates(context),
             ),
         )
     }
@@ -100,6 +102,7 @@ object TouchSettingsLua {
         sb.appendLine("\ttouch = $touch,")
         if (debug) sb.appendLine("\tdebug = true,")
         if (fishing) sb.appendLine("\tfishing = true,")
+        if (fishing && fishingBite) sb.appendLine("\tfishingBite = true,")
         sb.appendLine("\tkeysStamp = $keysStamp,")
         sb.appendLine("\tappValues = {")
         sb.appendLine("\t\ttouch = $touch,")

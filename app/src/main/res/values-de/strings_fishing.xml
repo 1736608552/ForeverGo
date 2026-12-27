@@ -7,4 +7,5 @@
     <string name="fw_fishing_ask">Angelmodus einschalten?</string>
     <string name="fw_fishing_understand">Ich verstehe das Risiko</string>
     <string name="fw_fishing_turn_on">Einschalten</string>
+    <string name="fw_fishing_bite">Bei Biss vibrieren</string>
 </resources>

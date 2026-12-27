@@ -16,6 +16,7 @@ import app.gamenative.events.AndroidEvent
 object FishingMode {
     private const val PREFS = "wow_settings"
     private const val KEY = "fishingMode"
+    private const val BITE_KEY = "fishingBite"
 
     /** The running game was started with room for the upright screen. */
     @Volatile var ready = false
@@ -29,6 +30,11 @@ object FishingMode {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, wanted).apply()
         if (!wanted) set(false)
     }
+
+    /** On a bite the addon noticed. The addon hears of a change at the next start of the game, the vibration itself stops at once. */
+    fun vibrates(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(BITE_KEY, true)
+
+    fun setVibrates(context: Context, value: Boolean) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(BITE_KEY, value).apply()
 
     fun gameStarts(context: Context) { ready = wanted(context) && GameScreen.canResize(context) }
 

@@ -34,6 +34,9 @@ class TouchScreensTest {
         assertFalse("nothing of it without the setting", TouchSettingsLua.render(file).contains("fishing"))
         val text = TouchSettingsLua.render(file.copy(fishing = true, others = listOf(OtherScreen(closed.upright(), emptyMap()))))
         assertTrue(text, text.contains("\tfishing = true,\n"))
+        assertFalse("the switch is off", text.contains("fishingBite"))
+        assertTrue(TouchSettingsLua.render(file.copy(fishing = true, fishingBite = true)).contains("\tfishingBite = true,\n"))
+        assertFalse("nothing of it without the setting", TouchSettingsLua.render(file.copy(fishingBite = true)).contains("fishing"))
         assertTrue(text, text.contains("\t\t{ w = 1080, h = 2520, density = 2.625, heightIn = 5.978, cutout = 0, top = 38.857, rects = {  } },"))
     }
 

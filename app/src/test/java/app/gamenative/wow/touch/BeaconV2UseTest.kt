@@ -8,6 +8,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BeaconV2UseTest {
+    @Test fun aBiteVibratesOnceUntilTheLineIsIn() {
+        fun ui(flags: Int) = BeaconUi.of(ByteArray(12).also { it[0] = flags.toByte() })
+        val (line, bite) = ui(8) to ui(8 or 32)
+        assertTrue(TouchHaptics.bitten(line, bite))
+        assertFalse("the bit stays", TouchHaptics.bitten(bite, bite))
+        assertFalse(TouchHaptics.bitten(bite, line))
+        assertFalse("nothing to compare with", TouchHaptics.bitten(null, bite))
+        assertFalse(TouchHaptics.bitten(line, ui(8 or 16)))
+    }
+
     @Test fun liveUseTracksWheelAndKeepsKeyboardPriority() {
         val bytes = byteArrayOf(4, 64, 0, 32, 0, -64, 0, -32, 0)
         val ui = BeaconUi.of(bytes)
