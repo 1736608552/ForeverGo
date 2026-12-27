@@ -571,15 +571,15 @@ local ui = {
 	Button = function(l, fn, o) return row("button", l, o, fn) end,
 }
 page.spec.build(page, ui)
-local want = "Edit the HUD,Edit Mode,,Global,Quick button size,Quick button gap,+ Quick button,Reset whole layout"
+local want = "Edit the HUD,Edit Mode,,Reset menu order,Global,Quick button size,Quick button gap,+ Quick button,Reset whole layout"
 assert(table.concat(labels, ",") == want, table.concat(labels, ","))
 assert(rows[3].opts.desc == "Move, scale or hide any touch button. Tap one on screen to change just that one.", "grey hint under Edit Mode")
 for _, r in ipairs(rows) do assert(not (r.opts.desc or ""):find("Tap an element"), "no red element hint") end
-local size, gap = rows[5].opts, rows[6].opts
+local size, gap = rows[6].opts, rows[7].opts
 assert(size.step == 1 and gap.step == 1 and size.min == 26 and size.max == 44 and size.unit == " dp", "1 dp steps")
 size.set(33)
 assert(grid.slot == 33 and size.get() == 33, "size reaches Buttons.SetQuickGrid")
-rows[7].fn()
+rows[8].fn()
 assert(added == 1, "+ Quick button adds one")
 closedBefore = hub.closed
 rows[2].fn()
@@ -588,7 +588,7 @@ EM.Exit()
 layout.left = { point = "TOPLEFT", x = 1, y = 1, scale = 1, visible = true }
 local hudResets = 0
 ns.HudReset = function() hudResets = hudResets + 1 end
-rows[8].fn()
+rows[9].fn()
 assert(popupText == "Reset every touch button to its default place, size and visibility?" and layout.left == nil, "Reset whole layout asks, then resets")
 assert(hudResets == 1, "and reseeds the active Mobile Touch layout")
 print("editmode_spec ok")

@@ -763,11 +763,10 @@ do
 	eq(run(true), false, "no Show of an unprotected frame in combat")
 end
 
--- Labels are always there (no hold-to-show): the name to the button's left, right-justified, and the icon sits in the round slot.
+-- Labels are always there (a hold moves the entry, menuorder_spec.lua): the name to the button's left, right-justified, and the icon sits in the round slot.
 for id, button in pairs(api.railEntries) do
 	local pt = button.text.points[1]
 	eq(pt[1], "RIGHT") eq(pt[2], button) eq(pt[3], "LEFT") assert(pt[4] < 0, id .. " label left of the slot")
-	assert(not (button.scripts and button.scripts.OnMouseDown), id .. " no hold-to-show tooltip")
 	assert(slotOf(button) and slotOf(button).icon == button.icon and (slotOf(button).empty == false or id == "quickoptions"), id .. " icon inside the ns.Slot circle")
 	assert(type(button.icon.atlas) ~= "string", id .. " not a micro-menu atlas")
 end

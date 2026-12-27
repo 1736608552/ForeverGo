@@ -647,6 +647,7 @@ api.bags = bags
 -- Scrolling: a vertical drag on the column scrolls it (polled in OnUpdate like Quests.lua's list); a short tap still activates the
 -- button under the finger, a drag of more than RAIL.slop dp scrolls instead and disables the buttons until the finger is up, so
 -- the release does not activate. Out of combat only, which is fine: the rail closes in combat.
+-- Order: hold an entry, then drag it up or down (ns.char.menuOrder, "Order" below); without one, RAIL_IDS.
 -- Combat: the rail lives under a secure parent with the state driver "[combat] hide; show", so it vanishes the moment combat
 -- starts. PLAYER_REGEN_DISABLED marks it closed (ns.railOpen false); the rail frame is hidden after combat (ns.AfterCombat) so it
 -- does not reappear when the driver shows its parent again. Opening is out of combat only, and so is the tap-outside catcher.
@@ -677,13 +678,45 @@ local NO_BINDING = { forevergo = true, quickoptions = true, spellbook = true }
 for i = 1, #PANELS do specs[PANELS[i].id] = PANELS[i] end
 local LABELS = { map = "World Map", lfg = "Group Finder" }
 -- dp. top = distance under the top safe edge, bottom = distance over the cog, label = room for the names left of the slot,
--- slop = drag distance that turns a tap into a scroll, bar = scrollbar width, minThumb = its shortest thumb.
+-- slop = drag distance that turns a tap into a scroll, bar = scrollbar width, minThumb = its shortest thumb, edge = how near the
+-- column's ends a dragged entry scrolls it, speed = dp a second right at the end.
 local RAIL = {
-	size = 40, gap = 6, top = 6, bottom = 6, labelGap = 8, label = 150, slop = 8, bar = 4, minThumb = 24,
+	size = 40, gap = 6, top = 6, bottom = 6, labelGap = 8, label = 150, slop = 8, bar = 4, minThumb = 24, edge = 40, speed = 400, dim = 0.5,
 	scrim = 0.45, fade = 0.73, strata = "DIALOG", level = 20,
 }
 local RAIL_IDS = { "gamemenu", "forevergo", "quickoptions", "character", "spellbook", "professions", "talents", "map", "quest", "achievements", "social", "lfg", "guide", "collections", "shop" }
 local HIDE_SNIPPET = "control:Hide()"
+local ENTRY_LEVEL = RAIL.level + 5
+
+-- Order ----------------------------------------------------------------------------------------------------------------------
+-- ns.char.menuOrder: every entry's id in the player's order, also those not shown now; nil is the default order. Per character, as
+-- the cog's own place. Read through railOrder only: an id this version does not have is skipped, and one the saved order does not have
+-- (a later version's) stands right after the entry it follows by default.
+local function indexOf(list, id) for i = 1, #list do if list[i] == id then return i end end end
+
+local function railOrder()
+	local saved = ns.char and ns.char.menuOrder
+	local order = {}
+	for _, id in ipairs(type(saved) == "table" and saved or {}) do
+		if specs[id] and not indexOf(order, id) then order[#order + 1] = id end
+	end
+	for i, id in ipairs(RAIL_IDS) do
+		if not indexOf(order, id) then table.insert(order, (indexOf(order, RAIL_IDS[i - 1]) or 0) + 1, id) end
+	end
+
+	return order
+end
+
+local function isDefault(order) return table.concat(order, " ") == table.concat(RAIL_IDS, " ") end
+
+local function saveOrder(order)
+	ns.char.menuOrder = order and not isDefault(order) and order or nil
+	ns.Dirty(true)
+	ns.Fire("FWT_MENU_ORDER")
+end
+
+function api.MenuReordered() return not isDefault(railOrder()) end
+function api.ResetMenuOrder() saveOrder(nil) end
 
 -- The one way into the game menu: the rail's entry and the "Game menu" action (GoActions.lua) click this, a hold on the cog runs
 -- its snippet. MainMenuMicroButton's OnClick returns unless self:IsMouseOver(), never true for a click passed on from a button or a
@@ -788,6 +821,8 @@ function api.RailScrollTo(y)
 end
 
 local drag, moved = nil, false
+-- The entries on the column now, top to bottom (ids).
+local shownIds = {}
 
 local function setEntriesEnabled(on)
 	for _, button in pairs(railEntries) do button:SetEnabled(on) end
@@ -813,11 +848,103 @@ function api.RailTrack(down, over, y)
 	api.RailScrollTo(drag.from + (y - drag.y))
 end
 
-scroll:SetScript("OnUpdate", function()
+-- Hold, then drag, moves an entry. The hold is the app's right click on a still finger (GestureReducer.kt, as for the quick buttons);
+-- a finger that moves on after it presses the left button, one that lifts leaves the entry (the app parks the cursor). A tap or a swipe
+-- has no right click, so it can't start this. Polled like the scroll, own code only: the entries are disabled from the hold on, so
+-- letting go never activates one.
+-- lift: id, x and y = where it was held, from = its place, top = its distance under the column's top, grab = the finger's under its own
+-- top, on = being dragged.
+local lift
+
+local function cursor()
+	local x, y = GetCursorPosition()
+	local scale = UIParent:GetEffectiveScale()
+	return x / scale, y / scale
+end
+
+local function placeEntries()
+	local step = ns.Dp(RAIL.size + RAIL.gap)
+	for i, id in ipairs(shownIds) do
+		local button = railEntries[id]
+		button:ClearAllPoints()
+		button:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -(lift and lift.id == id and lift.top or (i - 1) * step))
+	end
+end
+
+-- Lets go without a change. In combat the buttons are locked: the next layoutRail sets them right.
+local function endLift()
+	if not lift then return end
+
+	local button = railEntries[lift.id]
+	lift = nil
+	-- A disabled button may miss the release that ends its pressed look.
+	Slot.Press(button, false)
+	for _, entry in pairs(railEntries) do entry:SetAlpha(1) end
 	if InCombatLockdown() then return end
 
-	local _, y = GetCursorPosition()
-	api.RailTrack(IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false, scroll:IsMouseOver(), y / UIParent:GetEffectiveScale())
+	button:SetFrameLevel(ENTRY_LEVEL)
+	setEntriesEnabled(true)
+end
+
+local function startLift(id)
+	if InCombatLockdown() or moved then return end
+
+	endLift()
+	local x, y = cursor()
+	local from = indexOf(shownIds, id)
+	local top = (from - 1) * ns.Dp(RAIL.size + RAIL.gap)
+	lift = { id = id, x = x, y = y, from = from, top = top, grab = scroll:GetTop() - y + (scroll:GetVerticalScroll() or 0) - top }
+	for other, entry in pairs(railEntries) do entry:SetAlpha(other == id and 1 or RAIL.dim) end
+	railEntries[id]:SetFrameLevel(ENTRY_LEVEL + 5)
+	setEntriesEnabled(false)
+end
+
+-- Entries that are not shown keep their place in the saved order.
+local function dropLift()
+	local id, from = lift.id, lift.from
+	local at = indexOf(shownIds, id)
+	endLift()
+	placeEntries()
+	if at == from then return end
+
+	local order, after = railOrder(), shownIds[at + 1]
+	table.remove(order, indexOf(order, id))
+	table.insert(order, after and indexOf(order, after) or indexOf(order, shownIds[at - 1]) + 1, id)
+	saveOrder(order)
+end
+
+-- One poll while an entry is held: down = left button down, x and y = the cursor in UIParent units.
+local function trackLift(down, x, y, elapsed)
+	local dp = ns.Dp
+	if not down then
+		if lift.on then return dropLift() end
+		if math.max(math.abs(x - lift.x), math.abs(y - lift.y)) > dp(RAIL.slop) then endLift() end
+		return
+	end
+
+	lift.on = true
+	-- At an end the column scrolls, but not against the finger: an entry picked up there can be dragged away from it.
+	local high, edge = scroll:GetTop(), dp(RAIL.edge)
+	local low = high - railRoom()
+	local up, sink = y > lift.y and (y - high) / edge + 1 or 0, y < lift.y and (low - y) / edge + 1 or 0
+	local pull = math.max(0, math.min(1, sink)) - math.max(0, math.min(1, up))
+	if pull ~= 0 then api.RailScrollTo((scroll:GetVerticalScroll() or 0) + pull * dp(RAIL.speed) * elapsed) end
+
+	local step = dp(RAIL.size + RAIL.gap)
+	lift.top = math.max(0, math.min(high - y + (scroll:GetVerticalScroll() or 0) - lift.grab, (#shownIds - 1) * step))
+	local to = math.floor(lift.top / step + 0.5) + 1
+	table.insert(shownIds, to, table.remove(shownIds, indexOf(shownIds, lift.id)))
+	placeEntries()
+end
+
+scroll:SetScript("OnUpdate", function(_, elapsed)
+	if InCombatLockdown() then return end
+
+	local down = IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false
+	local x, y = cursor()
+	if lift then return trackLift(down, x, y, elapsed) end
+
+	api.RailTrack(down, scroll:IsMouseOver(), y)
 end)
 
 -- Mirrors the rail's state: ns.railOpen/menuOpen and FWT_MENU for the HUD.
@@ -835,6 +962,7 @@ rail:SetScript("OnShow", function()
 	scrimFrame:Show()
 end)
 rail:SetScript("OnHide", function()
+	endLift()
 	outside:Hide()
 	scrimFrame:Hide()
 	mirror(false)
@@ -846,6 +974,7 @@ outside:SetScript("OnClick", function()
 	mirror(false)
 end)
 ns.Listen("PLAYER_REGEN_DISABLED", function()
+	endLift()
 	outside:Hide()
 	scrimFrame:Hide()
 	mirror(false)
@@ -867,7 +996,7 @@ end
 local function makeEntry(spec)
 	local button = CreateFrame("Button", "ForeverywhereTouchRail" .. spec.frame, child, "SecureActionButtonTemplate")
 	button:SetFrameStrata(RAIL.strata)
-	button:SetFrameLevel(RAIL.level + 5)
+	button:SetFrameLevel(ENTRY_LEVEL)
 	button.icon = Slot.Skin(button).icon
 	Slot.Empty(button, spec.glyph ~= nil)
 	button.iconInset = spec.glyph
@@ -881,6 +1010,7 @@ local function makeEntry(spec)
 	local gold = _G.NORMAL_FONT_COLOR
 	if gold and gold.GetRGB then button.text:SetTextColor(gold:GetRGB()) end
 	onRelease(button)
+	button:HookScript("OnMouseDown", function(_, mouse) if mouse == "RightButton" then startLift(spec.id) end end)
 	SecureHandlerWrapScript(button, "OnClick", rail, "return nil, true", HIDE_SNIPPET)
 	button:HookScript("PostClick", function()
 		mirror(false)
@@ -900,14 +1030,15 @@ end
 
 -- Creates what is missing and places every entry. Out of combat only (secure buttons).
 local function layoutRail()
-	local list = {}
-	for _, id in ipairs(RAIL_IDS) do
+	endLift()
+	shownIds = {}
+	for _, id in ipairs(railOrder()) do
 		local spec = specs[id]
 		if not EXTRAS[id] or exists(spec.names) then
 			railEntries[id] = railEntries[id] or makeEntry(spec)
 			if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end
 			if id == "character" then paintIcon(railEntries[id].icon, spec) end
-			list[#list + 1] = railEntries[id]
+			shownIds[#shownIds + 1] = id
 		else
 			if railEntries[id] then railEntries[id]:Hide() end
 		end
@@ -926,15 +1057,16 @@ local function layoutRail()
 	scroll:SetSize(width, bottom - top)
 	scroll:ClearAllPoints()
 	scroll:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -g.R, -top)
-	child:SetSize(width, #list * step - dp(RAIL.gap))
+	child:SetSize(width, #shownIds * step - dp(RAIL.gap))
 	strip:SetWidth(dp(RAIL.bar))
 	strip:ClearAllPoints()
 	strip:SetPoint("TOPLEFT", scroll, "TOPRIGHT", dp(2), 0)
-	for i, button in ipairs(list) do
+	placeEntries()
+	for _, id in ipairs(shownIds) do
+		local button = railEntries[id]
 		button:SetSize(d, d)
+		button:SetFrameLevel(ENTRY_LEVEL)
 		Slot.Size(button, d, button.iconInset)
-		button:ClearAllPoints()
-		button:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -(i - 1) * step)
 		button.text:ClearAllPoints()
 		button.text:SetPoint("RIGHT", button, "LEFT", -dp(RAIL.labelGap), 0)
 		button:Show()
