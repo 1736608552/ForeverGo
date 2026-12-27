@@ -1424,14 +1424,16 @@ local function loadSets()
 end
 
 -- The set on show is on its buttons already (Slotless.lua); this is for the next page turn.
-ns.Listen("FWT_MACROS", function()
+local function rewrite(kind)
 	for set = 1, OWN_SETS do
 		for i = 1, SLOTS do
 			local entry = Wheel.Entry(set, i)
-			if entry and entry.kind == "macro" then writeAttrs(set, i, entry) end
+			if entry and entry.kind == kind then writeAttrs(set, i, entry) end
 		end
 	end
-end)
+end
+ns.Listen("FWT_MACROS", function() rewrite("macro") end)
+ns.Listen("FWT_SPELLS", function() rewrite("spell") end)
 
 local restored
 

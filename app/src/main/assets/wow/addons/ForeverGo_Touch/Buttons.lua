@@ -1403,7 +1403,7 @@ local function applyAction(id)
 	local base, icon = own[id], button.icon
 	button:SetAttribute("type", cfg and cfg.kind or base.type)
 	button:SetAttribute("clickbutton", not cfg and base.clickbutton or nil)
-	button:SetAttribute("spell", cfg and ns.Slotless.Castable(cfg.spell, cfg.name) or nil)
+	button:SetAttribute("spell", cfg and ns.Slotless.Castable(cfg) or nil)
 	button:SetAttribute("macro", cfg and cfg.macro and ns.Slotless.Macro(cfg) or nil)
 	button:SetAttribute("macrotext", not cfg and base.macrotext or nil)
 	if cfg then
@@ -1439,6 +1439,13 @@ ns.Listen("FWT_MACROS", function()
 	for id, button in pairs(CUSTOM) do
 		local cfg = buttonConfig()[id]
 		if cfg and cfg.kind == "macro" then button:SetAttribute("macro", ns.Slotless.Macro(cfg)) end
+	end
+end)
+
+ns.Listen("FWT_SPELLS", function()
+	for id, button in pairs(CUSTOM) do
+		local cfg = buttonConfig()[id]
+		if cfg and cfg.kind == "spell" then button:SetAttribute("spell", ns.Slotless.Castable(cfg)) end
 	end
 end)
 
