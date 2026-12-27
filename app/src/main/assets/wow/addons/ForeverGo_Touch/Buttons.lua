@@ -1606,6 +1606,8 @@ local function applyAction(id)
 	ns.Fire("FWT_LAYOUT", id)
 end
 
+for id, button in pairs(CUSTOM) do button:HookScript("PostClick", function() ns.Slotless.TellGone(button, buttonConfig()[id]) end) end
+
 -- cfg nil puts the button's own action back.
 function api.SetButtonAction(id, cfg)
 	if not (CUSTOM[id] and ns.char) then return false end
