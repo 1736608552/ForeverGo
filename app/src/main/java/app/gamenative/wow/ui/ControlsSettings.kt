@@ -58,6 +58,8 @@ import app.gamenative.wow.touch.TouchSpec
 import app.gamenative.wow.touch.UiMode
 import app.gamenative.wow.ui.components.FwButton
 import app.gamenative.wow.ui.components.FwButtonKind
+import app.gamenative.wow.ui.components.FwCheckbox
+import app.gamenative.wow.ui.components.FwDialog
 import app.gamenative.wow.ui.components.FwGroup
 import app.gamenative.wow.ui.components.FwIcons
 import app.gamenative.wow.ui.components.FwNavRow
@@ -79,10 +81,24 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     var mode by remember { mutableStateOf(TouchSettings.uiMode(context)) }
     var vibration by remember { mutableStateOf(TouchSettings.bool(context, TouchOption.HAPTICS)) }
     var fishing by remember { mutableStateOf(FishingMode.wanted(context)) }
+    var asking by remember { mutableStateOf(false) }
     val gestures = remember { GESTURES.count { TouchSettings.bool(context, it) } }
 
     val twoColumns = !isOneColumn()
     val tall = if (twoColumns) Modifier.heightIn(min = 64.dp) else Modifier
+
+    if (asking) {
+        FishingOptIn(
+            onOn = {
+                asking = false
+                fishing = true
+                FishingMode.setWanted(context, true)
+                // Room for the upright screen is made when the game starts.
+                NextPlay.pending = true
+            },
+            onCancel = { asking = false },
+        )
+    }
 
     // The label is nearer to its cards than the cards are to the rest.
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,17 +179,24 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
             FwSwitchRow(
                 stringResource(R.string.fw_fishing_mode),
                 fishing,
-                {
-                    fishing = it
-                    FishingMode.setWanted(context, it)
-                    // Room for the upright screen is made when the game starts.
-                    if (it) NextPlay.pending = true
-                },
+                { on -> if (on) asking = true else { fishing = false; FishingMode.setWanted(context, false) } },
                 tall,
                 tip = stringResource(R.string.fw_fishing_mode_tip),
                 icon = FwIcons.Fishing,
             )
         }
+    }
+}
+
+/** Asked each time the fishing mode is switched on: the warning, then a second step with a box to tick. */
+@Composable
+private fun FishingOptIn(onOn: () -> Unit, onCancel: () -> Unit) {
+    var warned by remember { mutableStateOf(false) }
+    var understood by remember { mutableStateOf(false) }
+    if (!warned) return FwDialog(stringResource(R.string.fw_fishing_mode), stringResource(R.string.fw_fishing_warning), stringResource(R.string.fw_continue), { warned = true }, onCancel)
+
+    FwDialog(stringResource(R.string.fw_fishing_ask), null, stringResource(R.string.fw_fishing_turn_on), onOn, onCancel, confirmEnabled = understood) {
+        FwCheckbox(stringResource(R.string.fw_fishing_understand), understood, { understood = it }, maxLines = 3)
     }
 }
 

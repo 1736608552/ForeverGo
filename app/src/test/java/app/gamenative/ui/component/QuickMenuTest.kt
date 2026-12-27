@@ -528,6 +528,14 @@ open class QuickMenuTest {
 
     @Test fun theFishingTileFitsInRussian() = assertFishingTileFits("ru")
 
+    @Test fun theFishingTileFitsInFrench() = assertFishingTileFits("fr")
+
+    @Test fun theFishingTileFitsInItalian() = assertFishingTileFits("it")
+
+    @Test fun theFishingTileFitsInPolish() = assertFishingTileFits("pl")
+
+    @Test fun theFishingTileFitsInUkrainian() = assertFishingTileFits("uk")
+
     @Test fun theFishingTileFitsUpright() = assertFishingTileFits("w384dp-h832dp-port")
 
     @Test fun theFishingTileFitsANarrowUprightScreen() = assertFishingTileFits("w360dp-h640dp-port")
