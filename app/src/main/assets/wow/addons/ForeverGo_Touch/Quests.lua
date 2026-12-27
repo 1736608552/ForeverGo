@@ -699,10 +699,25 @@ function api.OnUpdate()
 end
 box:SetScript("OnUpdate", api.OnUpdate)
 
+-- Up to addon 0.6.0 Visible off was saved but the box stayed on the screen. An update hides nothing: such a place, one without v, is
+-- visible again. The same in an unfinished draft and in the layouts other characters can copy.
+local PLACE_V = 2
+local function showOld(layout)
+	local place = type(layout) == "table" and layout.quests
+	if type(place) == "table" and place.visible == false and not place.v then place.visible = true end
+end
+
+ns.Listen("FWT_READY", function()
+	showOld(ns.char.layout)
+	local draft, layouts = ns.char.draft, ns.db.layouts
+	if type(draft) == "table" then showOld(draft.layout) showOld(draft.base) end
+	for _, entry in pairs(type(layouts) == "table" and layouts or {}) do if type(entry) == "table" then showOld(entry.layout) end end
+end)
+
 -- Our Edit Mode: a drag, Visible, the background's opacity (the panel's slider) and its faded edges. Until the first drag the box
 -- is in the left column in place of the party frames and has the column's height. It does not scale.
 api.def = ns.Element({
-	id = "quests", name = "Quest box", frame = box, default = {},
+	id = "quests", name = "Quest box", frame = box, default = {}, v = PLACE_V,
 	note = function(place) return hasPlace(place) and "Stays where you put it." or "Follows the left column until moved." end,
 	height = function() return ns.HudRects().tracker.h end,
 	setting = { key = "questBg", label = "Background" }, option = { key = "questBgFade", label = "Faded edges" },

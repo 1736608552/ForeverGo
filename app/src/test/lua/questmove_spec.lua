@@ -221,4 +221,54 @@ old.layout = { quests = { point = "CENTER", x = 40, y = 30 } }
 boot(old)
 inColumn("a leftover place")
 
+-- Visible off from before this version never hid the box: it is visible again, once, also in a draft and in the layouts to copy.
+local function hidden() return { quests = { visible = false }, ["blz:chat"] = { visible = false } } end
+local past = newChar()
+past.buttonPlaces, past.layout, past.draft = 4, hidden(), { layout = hidden(), base = hidden(), t = 1 }
+boot(past, nil, { layouts = { ["Realm-Other"] = { name = "Other", realm = "Realm", layout = hidden() } } })
+assert(box:IsShown(), "an old Visible off: still on the screen")
+inColumn("an old Visible off")
+for name, layout in pairs({ saved = ns.char.layout, draft = ns.char.draft.layout, base = ns.char.draft.base, copy = ns.db.layouts["Realm-Other"].layout }) do
+	assert(dump(layout.quests) == "{visible=true}" and dump(layout["blz:chat"]) == "{visible=false}", name .. ": only the quest box, only visible")
+end
+local once = dump(ns.char)
+boot(ns.char, nil, ns.db)
+assert(dump(ns.char) == once and box:IsShown(), "a second load changes nothing")
+EM.Enter()
+EM.SetVisible("quests", false)
+EM.Save()
+EM.Exit()
+for i = 1, 2 do
+	boot(ns.char, nil, ns.db)
+	assert(not box:IsShown() and ns.char.layout.quests.visible == false, "Visible off from now on stays off, reload " .. i)
+end
+assert(ns.db.layouts["Realm-Me"].layout.quests.visible == false, "and in the layout to copy")
+
+-- Unfinished work with the new Visible off is still off when it is resumed after a reload.
+boot(newChar())
+EM.Enter()
+EM.SetVisible("quests", false)
+EM.Exit()
+assert(box:IsShown(), "not saved: shown")
+boot(ns.char, nil, ns.db)
+EM.Enter()
+assert(not box:IsShown(), "the draft is resumed")
+EM.Discard()
+
+-- Without that old setting this version's login writes exactly what a login without the quest box's code writes.
+for name, layout in pairs({ none = {}, visible = { quests = { visible = true } }, other = { ["blz:chat"] = { visible = false } } }) do
+	local function saved(files)
+		local char, all = newChar(), world.FILES
+		char.layout = {}
+		for id, place in pairs(layout) do char.layout[id] = { visible = place.visible } end
+		world.FILES = files or all
+		ns = world.boot({ char = char, db = { layouts = { ["Realm-Other"] = { layout = { quests = { visible = true } } } } } })
+		world.FILES = all
+		return dump(ns.char) .. dump(ns.db)
+	end
+	local without = {}
+	for _, file in ipairs(world.FILES) do if file ~= "Quests" then without[#without + 1] = file end end
+	assert(saved() == saved(without), name .. ": saved data untouched")
+end
+
 print("questmove_spec ok")
