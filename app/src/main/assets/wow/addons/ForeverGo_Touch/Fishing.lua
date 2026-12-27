@@ -52,18 +52,26 @@ root:SetAttribute("_onstate-line", [[
 	fish:SetAttribute("type", newstate ~= "out" and spell and "spell" or nil)
 ]])
 
+-- The parent of our other boxes the layout has no room for (the quests: Quests.lua, Hud.lua). They keep their own places and shown state.
+local rest = CreateFrame("Frame", "ForeverGoFishingRest", UIParent, "SecureHandlerBaseTemplate")
+rest:SetAllPoints(UIParent)
+ns.FishingHides = rest
+
 local swap = CreateFrame("Button", "ForeverGoFishingSwap", UIParent, "SecureHandlerClickTemplate")
 swap:RegisterForClicks("AnyDown")
 swap:SetFrameRef("fishing", root)
 swap:SetFrameRef("buttons", ns.Secure)
+swap:SetFrameRef("rest", rest)
 swap:SetAttribute("_onclick", [[
-	local fishing, buttons = self:GetFrameRef("fishing"), self:GetFrameRef("buttons")
+	local fishing, buttons, rest = self:GetFrameRef("fishing"), self:GetFrameRef("buttons"), self:GetFrameRef("rest")
 	local live = buttons:GetAttribute("session") == 1
 	if button == "FISH_ON" and live then
 		buttons:Hide()
+		rest:Hide()
 		fishing:Show()
 	else
 		fishing:Hide()
+		rest:Show()
 		if live then buttons:Show() end
 	end
 ]])
@@ -117,6 +125,7 @@ local function sync()
 	layout()
 	learn()
 	root:SetShown(on)
+	rest:SetShown(not on)
 	ns.FishingFeel(on)
 	if ns.BeaconRefresh then ns.BeaconRefresh() end
 end

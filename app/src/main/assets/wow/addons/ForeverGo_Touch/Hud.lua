@@ -228,8 +228,7 @@ local function fishingRects(g)
 	local target = box(g.L, pet.b + gap, pw, ph)
 	local focus = box(g.L, target.b + gap, pw, ph)
 	local tabs = box(g.L, focus.b + gap, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP))
-	local grouped = IsInGroup and IsInGroup()
-	local columnTop = grouped and tabs.b + gap or tabs.t
+	local columnTop = tabs.t
 	local top = g.h - ns.Dp(ns.FISHING_DP.top + 24)
 	local tracker = box(g.L, columnTop, ns.Dp(TRACKER_W_DP), math.max(ns.Dp(40), top - g.h * 0.2 - columnTop))
 	local party = box(g.L, columnTop, tracker.w, tracker.h)
@@ -796,7 +795,7 @@ end
 local function ensureTrackerClip()
 	if trackerClip or not CreateFrame then return trackerClip end
 
-	trackerClip = CreateFrame("ScrollFrame", "ForeverywhereTouchTrackerClip", UIParent)
+	trackerClip = CreateFrame("ScrollFrame", "ForeverywhereTouchTrackerClip", ns.FishingHides or UIParent)
 	if trackerClip.EnableMouse then trackerClip:EnableMouse(true) end
 	if trackerClip.EnableMouseWheel then trackerClip:EnableMouseWheel(true) end
 	-- A click still reaches the quest button; the drag below only starts after DRAG_SLOP.
@@ -842,6 +841,9 @@ end
 local function placeTracker(rect)
 	local frame = ObjectiveTrackerFrame
 	local on = ns.On("hud") and ns.On("hudTracker") and not editModeOpen()
+	-- The fishing layout has no quests. Our box is hidden by its parent (Fishing.lua) and stays where it is, for the way back in combat.
+	if on and ns.Fishing() then return parkTracker(frame) end
+
 	local own = on and ns.Quests and ns.On("questBox") and ns.Quests.Rect(rect)
 	-- Visible off in our Edit Mode hides the box and keeps Blizzard's tracker parked: the quests go away, not the box's style.
 	local boxed = own and own.h > 0
@@ -1358,7 +1360,9 @@ local function paintTabs()
 
 	local tab, grouped = ns.HudTab()
 	local on = ns.On("hud") and ns.On("hudUnitFrames") and not editModeOpen()
-	tabBar:SetShown(on and grouped)
+	-- Without the quests there is nothing to switch.
+	if ns.Fishing() then tab = "group" end
+	tabBar:SetShown(on and grouped and not ns.Fishing())
 	for id, button in pairs(tabButtons) do
 		local active = id == tab
 		button.back:SetColorTexture(active and 0.35 or 0, active and 0.25 or 0, active and 0.05 or 0, active and 0.9 or 0.55)

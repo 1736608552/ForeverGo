@@ -3,6 +3,16 @@
 -- frame of the wheel and the grid as it was afterwards, in a fight too.
 dofile("app/src/test/lua/guard.lua")
 local world = dofile("app/src/test/lua/grid_world.lua")
+table.insert(world.FILES, "Quests")
+
+-- A quest with an item: its secure button locks the box in a fight, as in the game.
+C_QuestLog = {
+	GetNumQuestWatches = function() return 1 end, GetQuestIDForQuestWatchIndex = function() return 11 end, GetLogIndexForQuestID = function(id) return id end,
+	GetInfo = function(id) return { title = "Boars", level = 5, questID = id } end, GetQuestObjectives = function() return { { text = "3/8 Boar slain" } } end,
+	IsComplete = function() return false end,
+}
+GetQuestLogSpecialItemInfo = function() return "|Hitem:555|h[Rod]|h", 134400, 1, false end
+GetQuestLogSpecialItemCooldown = function() return 0, 0, 1 end
 
 -- Galaxy S26: 2340x1080, the game 1360x628 of it, and the same phone upright.
 local function flat() return { w = 2340, h = 1080, density = 2.8125, heightIn = 2.7, cutout = 34, follows = true } end
@@ -179,6 +189,52 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	boot(mine, true, nil, account)
 	assert(saved() == plain, what .. ": a UI load in the mode leaves nothing of it")
 end
+
+-- The Quest box, in the left column, moved by the player and hidden in Edit Mode: gone in the mode, and as it was after it, in a fight too.
+local QUESTS = "ForeverywhereTouchQuests"
+for what, place in pairs({ column = false, moved = { point = "TOPLEFT", x = 300, y = -120, h = 90 }, hidden = { visible = false, v = 2 } }) do
+	local char = wheelChar()
+	char.layout.quests = place or nil
+	boot(char, true)
+	world.resize(1360, 628)
+	local before = saved()
+	local function spot() return text({ world.rect(world.named[QUESTS]) }) end
+	local at, visible = spot(), what ~= "hidden"
+	local function back(msg) assert(shown(QUESTS) == visible and spot() == at and saved() == before, what .. ": the quests are back " .. msg) end
+	back("at the start")
+	if what == "moved" then assert(math.abs(world.rect(world.named[QUESTS]) - ns.Dp(300)) < 1, "at the player's place") end
+	turn(true)
+	assert(not shown(QUESTS), what .. ": no quests in the mode")
+	-- News from the game while it is hidden.
+	world.fire("QUEST_LOG_UPDATE")
+	ns.HudChrome()
+	assert(not shown(QUESTS), what .. ": still none")
+	turn(false)
+	back("afterwards")
+	turn(true)
+	world.fight(true)
+	turn(false)
+	back("in the fight")
+	turn(true)
+	assert(not shown(QUESTS), what .. ": gone in the fight")
+	world.fight(false)
+	turn(false)
+	back("after the fight")
+end
+
+-- In a group the mode shows the party, also with the quests picked, and leaves the pick alone.
+local grouping = IsInGroup
+IsInGroup = function() return true end
+boot(wheelChar(), true)
+ns.char.hudTab = "quests"
+ns.HudChrome()
+local tabs = ns.HudTabs.frame()
+assert(shown(QUESTS) and tabs:IsVisible())
+turn(true)
+assert(not shown(QUESTS) and not tabs:IsVisible() and ns.char.hudTab == "quests")
+turn(false)
+assert(shown(QUESTS) and tabs:IsVisible() and ns.char.hudTab == "quests")
+IsInGroup = grouping
 
 -- A character that can't fish.
 boot(wheelChar(), true)
