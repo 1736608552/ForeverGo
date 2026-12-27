@@ -173,6 +173,47 @@ do
 	S.Set(b, POTION)
 end
 
+-- Issue #54. Improved Ghost Wolf puts 1238640 in Ghost Wolf's (2645) place and the spellbook lists 1238640. The game ignores that
+-- one cast by ID, so the button casts the spell it replaced. Another rank is never taken for one.
+do
+	local names, talent = C_Spell.GetSpellName, true
+	C_Spell.GetSpellName = function(id) return (id == 2645 or id == 1238640) and "Ghost Wolf" or names(id) end
+	C_Spell.GetBaseSpell = function(id) return talent and id == 1238640 and 2645 or id == 6547 and 772 or id end
+	C_Spell.GetSpellSubtext = function(id) return ({ [772] = "Rank 1", [6547] = "Rank 2" })[id] or "" end
+	local wolf = S.FromBook({ spell = 1238640, name = "Ghost Wolf" })
+	assert(S.Set(b, wolf)) eq(b.attrs.type, "spell") eq(b.attrs.spell, 2645, "casts the replaced spell")
+	eq(b.icon.texture, "spell1238640", "shows the talent's") eq(wolf.id, 1238640) eq(S.Key(wolf), "id:1238640", "still marked as placed")
+	eq(S.Attributes({ kind = "spell", id = 6547 }).spell, 6547, "a rank by its own ID")
+	eq(S.Attributes({ kind = "spell", id = 2645 }).spell, 2645, "the trained spell as it is")
+	talent = false eq(S.Attributes(wolf).spell, 2645, "still casts after the talent is gone")
+
+	-- Saved by an older version, and the client learns of the talent after the button was set: right from then on, not in combat.
+	local old, before = { kind = "spell", id = 1238640 }, dirty
+	S.Set(b, old) eq(b.attrs.spell, 1238640)
+	talent = true combat = true ns.Fire("SPELLS_CHANGED") eq(b.attrs.spell, 1238640, "waits for combat to end")
+	combat = false jobs["slotless:spells"]() eq(b.attrs.spell, 2645) eq(old.base, 2645) eq(dirty, before + 1, "saved")
+	ns.Fire("SPELLS_CHANGED") eq(dirty, before + 1, "once")
+
+	-- Without C_Spell.GetBaseSpell: C_SpellBook's function, then the old global.
+	local find = C_Spell.GetBaseSpell
+	local function casts() return S.Attributes({ kind = "spell", id = 1238640 }).spell end
+	C_Spell.GetBaseSpell, C_SpellBook = nil, { FindBaseSpellByID = find } eq(casts(), 2645, "C_SpellBook")
+	C_SpellBook, FindBaseSpellByID = nil, find eq(casts(), 2645, "the global")
+	eq(S.Attributes({ kind = "spell", id = 6547 }).spell, 6547, "a rank by its own ID there too")
+
+	-- The Debug Log: nothing while it is off, then each line once.
+	local lines = {}
+	ns.Debug = function(part, text, level, private) lines[#lines + 1] = table.concat({ part, level, tostring(private), text }, " ") end
+	casts() eq(#lines, 0, "logging is off")
+	ns.debugOn = true casts() casts() eq(#lines, 1, "once") eq(lines[1], "button I true spell 1238640 casts as 2645")
+	talent = false S.Attributes(wolf) eq(lines[2], "button I true spell 1238640 casts as 2645, remembered")
+	S.Attributes(REND_1) eq(#lines, 2, "nothing for a spell cast as it is")
+	FindBaseSpellByID = nil eq(casts(), 1238640) casts() eq(#lines, 3) eq(lines[3], "button W nil no API for the spell a talent replaced")
+	ns.debugOn, ns.Debug = nil, nil
+	C_Spell.GetSpellName, C_Spell.GetBaseSpell, C_Spell.GetSpellSubtext = names, nil, nil
+	S.Set(b, POTION)
+end
+
 -- Book entries: spell, rank, item, macro, Go action (its character macro).
 eq(S.FromBook({ spell = 6547, name = "Rend", max = true }).max, true)
 eq(S.FromBook({ spell = 772, name = "Rend" }).max, nil)

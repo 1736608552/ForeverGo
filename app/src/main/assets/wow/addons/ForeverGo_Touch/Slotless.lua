@@ -184,11 +184,42 @@ local function spellOf(entry)
 end
 S.SpellOf = spellOf
 
--- What a "spell" attribute holds to cast spell id: the ID, but a mount's name (name: the stored one, if the client has none yet).
--- The game ignores a mount cast by ID.
-function S.Castable(id, name)
-	local mount = id and call(C_MountJournal and C_MountJournal.GetMountFromSpell, id)
-	return mount and (spellName(id) or name) or id
+-- The Debug Log, each line once per session. Spell lines are private: Debug.lua keeps them out of the picture.
+local noted = {}
+local function note(text, level, private)
+	if not ns.debugOn or noted[text] then return end
+
+	noted[text] = true
+	ns.Debug("button", text, level, private)
+end
+
+-- The spell a talent put id in place of, or nil: Improved Ghost Wolf swaps Ghost Wolf (2645) for 1238640, and the spellbook then
+-- lists 1238640. Another rank is never its base: each rank casts by its own ID.
+local function baseSpell(id)
+	local find = C_Spell and C_Spell.GetBaseSpell or api(C_SpellBook, "FindBaseSpellByID")
+	if not find then return note("no API for the spell a talent replaced", "W") end
+
+	local base, rank = find(id), api(C_Spell, "GetSpellSubtext")
+	if base and base ~= id and call(rank, base) == call(rank, id) then return base end
+end
+
+-- What a "spell" attribute holds to cast an entry's spell (a fixed button's config, Buttons.lua, holds the ID as spell): the ID,
+-- but a mount's name (the stored one, if the client has none yet), and for a talent's version of a spell the spell it replaced.
+-- The game ignores a mount or a talent's version cast by ID, without an error. The replaced spell casts whichever version is
+-- active, so the entry keeps it (base) for when the talent is gone and the client no longer tells.
+function S.Castable(entry)
+	local id = entry.id or entry.spell
+	if not id then return nil end
+	if call(C_MountJournal and C_MountJournal.GetMountFromSpell, id) then return spellName(id) or entry.name or id end
+
+	local base = baseSpell(id)
+	if base and base ~= entry.base then
+		entry.base = base
+		ns.Dirty(true)
+	end
+	if entry.base then note(("spell %s casts as %s%s"):format(id, entry.base, base and "" or ", remembered"), "I", true) end
+
+	return entry.base or id
 end
 
 -- The entry for a mount of the journal: its spell.
@@ -202,7 +233,7 @@ function S.Attributes(entry)
 	if not entry then return {} end
 
 	local kind, id = entry.kind, entry.id
-	if kind == "spell" then return { type = "spell", spell = entry.max and entry.name or S.Castable(id, entry.name) } end
+	if kind == "spell" then return { type = "spell", spell = entry.max and entry.name or S.Castable(entry) } end
 	if kind == "item" then return { type = "item", item = "item:" .. id } end
 	if kind == "macro" then return { type = "macro", macro = S.Macro(entry) } end
 	if kind == "action" then return { type = "action", action = id } end
@@ -756,6 +787,16 @@ end
 for _, event in ipairs({ "UPDATE_MACROS", "PLAYER_ENTERING_WORLD" }) do
 	ns.Listen(event, function() ns.AfterCombat("slotless:macros", syncMacros) end)
 end
+
+-- At login the client may not know yet what a talent replaced. FWT_SPELLS: as FWT_MACROS.
+local function syncSpells()
+	for _, button in ipairs(S.buttons) do
+		local entry = button.fgEntry
+		if entry and entry.kind == "spell" then button:SetAttribute("spell", S.Attributes(entry).spell) end
+	end
+	ns.Fire("FWT_SPELLS")
+end
+ns.Listen("SPELLS_CHANGED", function() ns.AfterCombat("slotless:spells", syncSpells) end)
 
 local EVENTS = { "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "BAG_UPDATE", "UPDATE_MACROS",
 	"PLAYER_TARGET_CHANGED", "CURRENT_SPELL_CAST_CHANGED", "ACTIONBAR_UPDATE_STATE", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED",

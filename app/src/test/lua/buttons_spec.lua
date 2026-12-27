@@ -1254,7 +1254,18 @@ C_MountJournal = { GetMountFromSpell = function(id) return id == 18990 and 7 or 
 api.SetButtonAction("bags", { kind = "spell", spell = 18990, name = "Brown Kodo", icon = "kodo" })
 eq(bagsBtn.attrs.type, "spell") eq(bagsBtn.attrs.spell, "spell18990", "the client's name") eq(ns.char.buttons.bags.spell, 18990, "stored by ID")
 api.SetButtonAction("bags", nil) eq(bagsBtn.attrs.spell, nil)
--- The same on a quick button, however the mount got there; the random mount is a macro like every Go action.
+-- A talent's version of a spell goes by the spell it replaced (issue #54), also when the client knows it only later.
+do
+	local old = C_Spell
+	C_Spell = setmetatable({}, { __index = old })
+	api.SetButtonAction("bags", { kind = "spell", spell = 1238640, name = "Ghost Wolf", icon = "wolf" }) eq(bagsBtn.attrs.spell, 1238640)
+	C_Spell.GetBaseSpell = function(id) return id == 1238640 and 2645 or id end
+	C_Spell.GetSpellSubtext = function() return "" end
+	ns.Fire("FWT_SPELLS") eq(bagsBtn.attrs.spell, 2645) eq(ns.char.buttons.bags.spell, 1238640, "stored as picked")
+	C_Spell = old
+	api.SetButtonAction("bags", nil)
+end
+-- A mount on a quick button, however it got there; the random mount is a macro like every Go action.
 do
 	local S, stub, old = real.Slotless, ns.Slotless.Set, ns.char.quick
 	ns.Slotless.Set = function(b, entry)

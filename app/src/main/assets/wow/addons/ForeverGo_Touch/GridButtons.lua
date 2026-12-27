@@ -290,11 +290,13 @@ function Bar.SetEntry(set, i, entry)
 	return true
 end
 
-ns.Listen("FWT_MACROS", function()
+local function rewrite(kind)
 	for s, list in pairs(Grid.Data() and sets() or {}) do
-		for n, entry in pairs(list) do if entry.kind == "macro" then writeAttrs(s, n, entry) end end
+		for n, entry in pairs(list) do if entry.kind == kind then writeAttrs(s, n, entry) end end
 	end
-end)
+end
+ns.Listen("FWT_MACROS", function() rewrite("macro") end)
+ns.Listen("FWT_SPELLS", function() rewrite("spell") end)
 
 -- Page turns --------------------------------------------------------------------------------------------------------------------
 
