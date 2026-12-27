@@ -461,4 +461,73 @@ do
 	account[1].name = "FG:Sit" changed() eq(S.MacroEntry("FG:Sit", 1).body, nil)
 	S.Pickup(old) eq(cursor[2], 2, "picked up by index") cursor = nil
 end
+
+-- What a button held is gone: a tap says so once, in the game's red text, and changes nothing. What only can't be used now is
+-- the game's to say.
+do
+	local FIELDS = { "C_SpellBook", "C_MountJournal", "C_Timer", "GetNumMacros", "GetMacroInfo", "PlayerHasToy", "GetTime" }
+	local saved, timers, clock, reply = {}, {}, 100, nil
+	for _, name in ipairs(FIELDS) do saved[name] = _G[name] end
+	local spells, counts, worn, toys, list, collected = { [772] = true }, { [929] = 1 }, {}, {}, { "Mine", "FG:Sit" }, true
+	GetTime = function() return clock end
+	C_Timer = { After = function(wait, fn) assert(wait <= 0.1, "no noticeable delay") timers[#timers + 1] = fn end }
+	C_SpellBook = { IsSpellKnownOrInSpellBook = function(id, bank) return not bank and spells[id] or false end }
+	C_MountJournal = {
+		GetMountFromSpell = function(id) return id == 18990 and 7 or nil end,
+		GetMountInfoByID = function() return "Brown Kodo", 18990, 1, false, true, 1, false, false, nil, false, collected end,
+	}
+	local itemCount = C_Item.GetItemCount
+	C_Item.GetItemCount, C_Item.IsEquippedItem = function(id) return counts[id] or 0 end, function(id) return worn[id] or false end
+	PlayerHasToy = function(id) return toys[id] or false end
+	GetNumMacros = function() return #list, 0 end
+	GetMacroInfo = function(i) for n, name in ipairs(list) do if i == n or i == name then return name, "icon", "/sit" end end end
+
+	-- One whole tap: the game's answer (reply) comes in the click. Returns the messages it brought.
+	local function tap(button)
+		errors, timers, clock = {}, {}, clock + 5
+		button.scripts.PreClick(button, "LeftButton")
+		if reply then ns.Fire(reply, "player") end
+		button.scripts.PostClick(button, "LeftButton")
+		for _, fn in ipairs(timers) do fn() end
+		return table.concat(errors, "|")
+	end
+	local function copy(t) local out = {} for k, v in pairs(t) do out[k] = v end return out end
+	local function same(a, was, what)
+		for k, v in pairs(a) do eq(v, was[k], what .. " " .. tostring(k)) end
+		for k in pairs(was) do assert(a[k] ~= nil, what .. " lost " .. tostring(k)) end
+	end
+	local SPELL, ITEM, MACRO = "You no longer have this spell", "You no longer have this item", "You no longer have this macro"
+	local rend, max = { kind = "spell", id = 772, name = "Rend" }, { kind = "spell", id = 772, name = "Rend", max = true }
+	local potion, mine, go = { kind = "item", id = 929 }, { kind = "macro", id = "Mine" }, { kind = "macro", id = "FG:Sit" }
+	local kodo = { kind = "spell", id = 18990, name = "Brown Kodo" }
+	local cases = { { rend, SPELL }, { max, SPELL }, { potion, ITEM }, { mine, MACRO }, { go, MACRO }, { kodo, "You no longer have this mount" } }
+	ns.Fire("UPDATE_MACROS")
+	for _, case in ipairs(cases) do
+		S.Set(b, case[1]) eq(tap(b), "", "still there")
+		usable, noMana, inRange = false, true, false eq(tap(b), "", "only unusable now") usable, noMana, inRange = true, false, true
+	end
+	spells, counts, list, collected = {}, {}, {}, false
+	ns.Fire("UPDATE_MACROS") ns.Fire("SPELLS_CHANGED")
+	for _, case in ipairs(cases) do
+		local entry, text = case[1], case[2]
+		S.Set(b, entry)
+		local attrs, data, before = copy(b.attrs), copy(entry), dirty
+		eq(tap(b), text, "once") eq(tap(b), text, "each tap")
+		combat = true eq(tap(b), text, "in combat") combat = false
+		-- The game spoke itself, or cast it after all.
+		reply = "UI_ERROR_MESSAGE" eq(tap(b), "", "the game's own message only") reply = "UNIT_SPELLCAST_SENT" eq(tap(b), "", "it was cast") reply = nil
+		same(b.attrs, attrs, "attribute") same(entry, data, "entry") eq(dirty, before, "nothing saved") eq(S.Get(b), entry) eq(b.shown, true)
+		-- Edit Mode clears "type": the tap ran nothing.
+		b.attrs.type = nil eq(tap(b), "", "Edit Mode") b.attrs.type = attrs.type
+	end
+	S.Set(b, potion)
+	worn[929] = true eq(tap(b), "", "equipped") worn[929] = nil
+	toys[929] = true eq(tap(b), "", "a toy") toys[929] = nil
+	cursor = { "item", 930 } eq(tap(b), "", "a tap that drops something") eq(stored.id, 930) cursor = nil
+	S.Clear(b) eq(tap(b), "", "an empty button")
+	S.Set(b, { kind = "action", id = 157 }) eq(tap(b), "", "the game's own slot")
+	C_SpellBook = nil ns.Fire("SPELLS_CHANGED") S.Set(b, rend) eq(tap(b), "", "a client that can't tell")
+	C_Item.GetItemCount, C_Item.IsEquippedItem = itemCount, nil
+	for _, name in ipairs(FIELDS) do _G[name] = saved[name] end
+end
 print("slotless_spec ok")

@@ -319,6 +319,7 @@ do
 	ForeverGoUI = real
 	assert(loadfile(TOUCH .. "Slotless.lua"))("ForeverGo", real)
 	ns.Slotless.FromSlot, ns.Slotless.BarsLoaded, ns.Slotless.Release, ns.Slotless.HoldTip = real.Slotless.FromSlot, real.Slotless.BarsLoaded, real.Slotless.Release, real.Slotless.HoldTip
+	ns.Slotless.TellGone = real.Slotless.TellGone
 	ns.Slotless.Macro, ns.Slotless.MacroEntry, ns.Slotless.Castable = real.Slotless.Macro, real.Slotless.MacroEntry, real.Slotless.Castable
 end
 local chunk = assert(loadfile(TOUCH .. "Buttons.lua"))
@@ -1231,6 +1232,22 @@ do
 	ns.Fire("FWT_SPELLS") eq(bagsBtn.attrs.spell, 2645) eq(ns.char.buttons.bags.spell, 1238640, "stored as picked")
 	C_Spell = old
 	api.SetButtonAction("bags", nil)
+end
+-- A tap on a fixed button whose spell is gone says so; its own action never does.
+do
+	local told, tell = {}, real.Slotless.TellGone
+	ns.Slotless.TellGone = function(button, entry) told[#told + 1] = { button, entry } return tell(button, entry) end
+	local oldBook, oldTimer, oldErrors, oldTime, texts, clock = C_SpellBook, C_Timer, UIErrorsFrame, GetTime, {}, 100
+	C_SpellBook = { IsSpellKnownOrInSpellBook = function(id) return id == 133 end }
+	C_Timer, UIErrorsFrame = { After = function(_, fn) fn() end }, { AddMessage = function(_, text) texts[#texts + 1] = text end }
+	GetTime = function() return clock end
+	bagsBtn.scripts.PostClick(bagsBtn, "LeftButton") eq(#told, 1) eq(told[1][2], nil, "its own action")
+	api.SetButtonAction("bags", { kind = "spell", spell = 133, name = "Fireball", icon = "fire" }) bagsBtn.scripts.PostClick(bagsBtn, "LeftButton") eq(#texts, 0, "known")
+	api.SetButtonAction("bags", { kind = "spell", spell = 134, name = "Gone", icon = "fire" }) bagsBtn.scripts.PostClick(bagsBtn, "LeftButton")
+	eq(#texts, 1) eq(texts[1], "You no longer have this spell")
+	enemy.scripts.PostClick(enemy, "LeftButton") eq(told[#told][1], enemy, "the target buttons too")
+	api.SetButtonAction("bags", nil)
+	C_SpellBook, C_Timer, UIErrorsFrame, GetTime, ns.Slotless.TellGone = oldBook, oldTimer, oldErrors, oldTime, tell
 end
 -- A mount on a quick button, however it got there; the random mount is a macro like every Go action.
 do

@@ -176,16 +176,20 @@ end
 -- What a tap on a spell entry casts now: the version a talent or a form gives of what the button holds, for a Max spell the
 -- highest known rank. The stored ID can be a version the player no longer has: grey, or with another form's icon.
 local casts = setmetatable({}, { __mode = "k" })
+local function castOf(entry)
+	if not casts[entry] then
+		local cast = entry.max and spellNamed(entry.name) or S.Castable(entry)
+		casts[entry] = type(cast) == "number" and cast or entry.id or entry.spell
+	end
+
+	return casts[entry]
+end
+
 local function shownSpell(entry)
 	local find = C_Spell and C_Spell.GetOverrideSpell
 	if not find then return entry.id end
 
-	if not casts[entry] then
-		local cast = entry.max and spellNamed(entry.name) or S.Castable(entry)
-		casts[entry] = type(cast) == "number" and cast or entry.id
-	end
-
-	return find(casts[entry]) or casts[entry]
+	return find(castOf(entry)) or castOf(entry)
 end
 
 -- The spell an entry casts (a macro's current spell), for icons, cooldowns, glows and casts.
@@ -223,13 +227,19 @@ local function baseSpell(id)
 	if base and base ~= id and (spellName(base) ~= spellName(id) or call(rank, base) == call(rank, id)) then return base end
 end
 
+-- The player's or the pet's; true while the client can't tell.
+local PET = 1
+local function known(id)
+	local has = C_SpellBook and C_SpellBook.IsSpellKnownOrInSpellBook
+	return not has or has(id) or has(id, PET)
+end
+
 -- The spell to cast for one the client no longer knows: the one it knows under that name now. A new rank of most warrior, rogue
 -- and druid abilities and of a profession takes the old one's place. The game changes its own action bars then, not our buttons.
 -- NEWER: Bear Form becomes Dire Bear Form, the only one of them in the game's data (1.60.1) that also changes its name.
-local PET, NEWER = 1, { [5487] = 9634 }
+local NEWER = { [5487] = 9634 }
 local function knownRank(id)
-	local known = C_SpellBook and C_SpellBook.IsSpellKnownOrInSpellBook
-	if not known or known(id) or known(id, PET) then return id end
+	if known(id) then return id end
 
 	local now = NEWER[id] or spellNamed(spellName(id))
 	now = now and baseSpell(now) or now
@@ -257,6 +267,43 @@ function S.Castable(entry)
 
 	return knownRank(entry.base or id)
 end
+
+-- A tap on something the player no longer has: the game mostly says nothing, so we do, in its red text. What only can't be used
+-- now (mana, cooldown, range, form) is the game's to say. A refusal comes with the click itself; within ANSWER_WAIT its own red
+-- message, or a cast after all, keeps ours away.
+local ANSWER_WAIT, answeredAt = 0.1, 0
+local GONE = {
+	spell = "You no longer have this spell", mount = "You no longer have this mount",
+	item = "You no longer have this item", macro = "You no longer have this macro",
+}
+
+-- What is gone for good, as a key of GONE; nil while the client can't tell.
+local function goneKind(entry)
+	local kind, id = entry.kind, entry.id
+	if kind == "spell" then
+		local cast, journal = castOf(entry), C_MountJournal
+		local mount = call(journal and journal.GetMountFromSpell, cast)
+		if mount then return select(11, journal.GetMountInfoByID(mount)) == false and "mount" or nil end
+
+		return not known(cast) and "spell" or nil
+	end
+	if kind == "item" then
+		local count, worn = call(api(C_Item, "GetItemCount"), id), call(api(C_Item, "IsEquippedItem"), id)
+		return not secret(count, worn) and count == 0 and not worn and not call(PlayerHasToy, id) and "item" or nil
+	end
+	if kind == "macro" and GetNumMacros then return not (S.Macro(entry) and named(id or entry.macro)[1]) and "macro" or nil end
+end
+
+-- After a tap on button, which ran entry (a fixed button's config too). No "type": the tap ran nothing (Edit Mode).
+function S.TellGone(button, entry)
+	local what = entry and button:GetAttribute("type") and goneKind(entry)
+	if not what then return end
+
+	local at = GetTime()
+	C_Timer.After(ANSWER_WAIT, function() if answeredAt < at then UIErrorsFrame:AddMessage(GONE[what], 1, 0.1, 0.1) end end)
+end
+ns.Listen("UI_ERROR_MESSAGE", function() answeredAt = GetTime() end)
+ns.Listen("UNIT_SPELLCAST_SENT", function(unit) if not secret(unit) and unit == "player" then answeredAt = GetTime() end end)
 
 -- The entry for a mount of the journal: its spell.
 local function mountEntry(mountID)
@@ -632,7 +679,7 @@ function S.Make(name, parent, onSet, action)
 	end)
 	button:HookScript("PostClick", function(self)
 		S.Update(self)
-		if not self.fgDropped then return end
+		if not self.fgDropped then return S.TellGone(self, self.fgEntry) end
 
 		-- For the Debug Log: this click ran nothing.
 		self.fgDropped, self.fgIdleAt = nil, GetTime()
