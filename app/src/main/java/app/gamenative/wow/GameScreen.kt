@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.view.SurfaceHolder
 import app.gamenative.BuildConfig
 import app.gamenative.PluviaApp
+import app.gamenative.R
+import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.ui.screen.wow.fitScreenSize
 import app.gamenative.ui.screen.wow.largestScreenSize
 import app.gamenative.wow.debug.DevLog
@@ -48,6 +50,9 @@ class ScreenPlan(private val fitted: String, private val upright: () -> Boolean 
 
     fun onFailed(size: String) { failed = size }
 
+    /** The player asks again, by the fishing mode's switch. */
+    fun retry() { failed = null }
+
     /** The size to ask for, or null when [current] is right, the game isn't up yet, or that size was refused for this surface. */
     fun next(current: String): String? {
         if (!started) return null
@@ -57,26 +62,29 @@ class ScreenPlan(private val fitted: String, private val upright: () -> Boolean 
 
 /**
  * Keeps the game's screen in the shape of the phone's while it runs, on phones that fold and for [FishingMode]. The client reads
- * the monitor's size once, at its start, and never draws past it; so Wine starts with room for every shape ([largestScreenSize]), and a small Windows program
- * gives the game's window the size that fits: at the start it waits for that window, later it runs after each fold. The picture,
+ * the monitor's size once, at its start, and never draws past it; so Wine starts with room for every shape ([largestScreenSize]),
+ * and a small Windows program gives the game's window the size that fits: at the start it waits for that window, later it runs after each fold. The picture,
  * touch and beacon follow the game's window (WindowManager.onScreenResized). When a size is refused the game keeps its last one,
- * with bars.
+ * with bars; an upright one also ends the fishing mode.
  */
 class GameScreen internal constructor(
     private val context: Context,
     private val xServer: XServer,
     fitted: String,
     private val worker: Executor = background,
-    // Tests put their own in place of the Windows program: the size and the seconds it may wait for the game.
-    private val program: ((String, Int) -> Unit)? = null,
+    // Tests put their own in place of the Windows program: the size and the seconds it may wait for the game, and its report.
+    private val program: ((String, Int) -> String)? = null,
 ) : WindowManager.OnWindowModificationListener {
     private val main = Handler(Looper.getMainLooper())
     private val plan = ScreenPlan(fitted) { FishingMode.on }
     // The size the addon knows: Settings.lua was written for the one of the launch.
     private var told = fitted
     private var running = false
-    private var early = false
+    // The size asked for before the game is up, until its report is logged.
+    private var early: String? = null
     private val step = Runnable { step() }
+    // What the tests' program said.
+    private var said: String? = null
 
     override fun onMapWindow(window: Window) = look(window)
 
@@ -112,14 +120,18 @@ class GameScreen internal constructor(
      * [step] looks at the result once the game is up, and asks again if it came to nothing.
      */
     private fun beforeGame() {
-        if (early) return
-        early = true
+        if (early != null) return
         val size = plan.first()
+        early = size
         worker.execute { runCatching { start(size, WAIT_S) }.onFailure { Timber.w(it, "Screen size $size not prepared") } }
     }
 
     private fun step() {
         if (running) return
+        early?.takeIf { it.isNotEmpty() }?.let { size ->
+            early = ""
+            worker.execute { log("screen program $size at the start: ${report(size)}") }
+        }
         val current = xServer.screenInfo.toString()
         val size = plan.next(current) ?: return tell(current)
         running = true
@@ -128,11 +140,19 @@ class GameScreen internal constructor(
             main.post {
                 running = false
                 log("screen $size ${if (done) "set" else "refused, stays ${xServer.screenInfo}"}")
-                if (done) tell(size) else plan.onFailed(size)
+                if (done) tell(size) else refused(size)
                 // The phone may have been folded again meanwhile.
                 schedule(SETTLE_MS)
             }
         }
+    }
+
+    /** An upright phone with a game that isn't is no use: back to landscape, where the game still is. */
+    private fun refused(size: String) {
+        plan.onFailed(size)
+        if (!FishingMode.on || !upright(size)) return
+        FishingMode.set(false)
+        SnackbarManager.show(context.getString(R.string.fw_fishing_mode_refused))
     }
 
     /** The addon takes [size] over, with that screen's measures. */
@@ -146,18 +166,37 @@ class GameScreen internal constructor(
     }
 
     private fun ask(size: String): Boolean {
-        val said = start(size)
+        val output = start(size)
         val until = SystemClock.uptimeMillis() + FOLLOW_MS
-        while (xServer.screenInfo.toString() != size && SystemClock.uptimeMillis() < until) Thread.sleep(100)
+        var said = report(size)
+        while (xServer.screenInfo.toString() != size && !failed(said) && SystemClock.uptimeMillis() < until) {
+            Thread.sleep(100)
+            said = report(size)
+        }
+        log("screen program $size: $said${if (said == NO_REPORT) ", Wine said: ${output.trim().takeLast(300)}" else ""}")
+        val current = xServer.screenInfo.toString()
+        // Wine may have taken it and only the game not: its monitor goes back to what the game shows.
+        if (current != size) start(current)
 
-        return (xServer.screenInfo.toString() == size).also { if (!it) Timber.w("Screen size $size: ${said.takeLast(300)}") }
+        return current == size
     }
+
+    /** What the program wrote about [size] so far, on one line. */
+    private fun report(size: String) = said ?: runCatching { File(folder(), "$size.txt").readText().trim().replace("\n", "; ") }.getOrDefault("").ifEmpty { NO_REPORT }
+
+    private fun failed(report: String) = report.substringAfterLast("exit ", "0") != "0"
+
+    private fun folder() = launcher()?.container?.rootDir?.let { File(it, ".wine/drive_c/$FOLDER") }
+
+    private fun launcher() = PluviaApp.xEnvironment?.getComponent(BionicProgramLauncherComponent::class.java)
 
     /** Runs the program on the game's own desktop, like taskkill in GameCloser. Wine's explorer doesn't wait for it to end. */
     private fun start(size: String, wait: Int = 0): String {
-        program?.let { it(size, wait); return "" }
-        val launcher = PluviaApp.xEnvironment?.getComponent(BionicProgramLauncherComponent::class.java) ?: return ""
-        val folder = File(launcher.container?.rootDir ?: return "", ".wine/drive_c/$FOLDER").apply { mkdirs() }
+        program?.let { said = it(size, wait); return "" }
+        val launcher = launcher() ?: return ""
+        val folder = folder()?.apply { mkdirs() } ?: return ""
+        // The last one's.
+        File(folder, "$size.txt").delete()
         context.assets.open(ASSET).use { input -> File(folder, ASSET).outputStream().use { input.copyTo(it) } }
         val sizes = size.replace('x', ' ') + if (wait > 0) " $wait" else ""
 
@@ -172,6 +211,7 @@ class GameScreen internal constructor(
     companion object {
         private const val ASSET = "wow-screen-size.exe"
         private const val FOLDER = "wow-session"
+        private const val NO_REPORT = "no report"
         private const val START_MS = 4000L
         private const val SETTLE_MS = 700L
         private const val TIMEOUT_S = 15
@@ -194,10 +234,17 @@ class GameScreen internal constructor(
         }
 
         /** The game draws an upright screen now. */
-        val upright get() = current?.xServer?.screenInfo?.let { it.height > it.width } == true
+        val upright get() = current?.xServer?.screenInfo?.let { upright(it.toString()) } == true
+
+        private fun upright(size: String) = size.split("x").let { (width, height) -> height.toInt() > width.toInt() }
 
         /** The fishing mode changed. A phone held upright already brings no new surface for it. */
-        fun check() { current?.schedule(SETTLE_MS) }
+        fun check() {
+            current?.run {
+                plan.retry()
+                schedule(SETTLE_MS)
+            }
+        }
 
         /** Before Wine starts: the size asked for in the last run must not be this one's. */
         fun forget(context: Context, userReg: File) {

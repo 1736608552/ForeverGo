@@ -57,6 +57,10 @@ class ScreenPlanTest {
         assertNull("a phone held upright without it, as before", plan.next(fitted))
         fishing = true
         assertEquals("the same pixels, turned", "628x1466", plan.next(fitted))
+        plan.onFailed("628x1466")
+        assertNull("refused", plan.next(fitted))
+        plan.retry()
+        assertEquals("the player's next try", "628x1466", plan.next(fitted))
         plan.onSurface(1968, 2184)
         assertEquals("910x1010", plan.next(fitted))
         plan.onSurface(2520, 1080)

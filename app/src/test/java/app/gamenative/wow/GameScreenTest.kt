@@ -1,6 +1,10 @@
 package app.gamenative.wow
 
 import android.os.Looper
+import app.gamenative.PluviaApp
+import app.gamenative.PrefManager
+import app.gamenative.events.AndroidEvent
+import app.gamenative.ui.util.SnackbarManager
 import com.winlator.WindowResizeTest
 import com.winlator.xconnector.XInputStream
 import com.winlator.xserver.Bitmask
@@ -14,7 +18,12 @@ import com.winlator.xserver.XServer
 import io.mockk.every
 import io.mockk.mockk
 import java.time.Duration
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,16 +42,22 @@ class GameScreenTest {
     private val asked = mutableListOf<Pair<String, Int>>()
     private var game: Window? = null
     private var waiting: String? = null
+    private val refuses = mutableSetOf<String>()
 
     private val gameScreen: GameScreen
 
     init {
+        PrefManager.init(RuntimeEnvironment.getApplication())
         set(xServer, "screenInfo", screen)
         set(xServer, "windowManager", windows)
         windows.setScreenFollowsGame(true)
         gameScreen = GameScreen(RuntimeEnvironment.getApplication(), xServer, "1466x628", { it.run() }) { size, wait ->
             asked += size to wait
-            if (wait > 0) waiting = size else resize(size)
+            when {
+                size in refuses -> "ask for ${size.replace('x', ' ')}: -2\nexit 4"
+                wait > 0 -> "".also { waiting = size }
+                else -> "exit 0".also { resize(size) }
+            }
         }
         windows.addOnWindowModificationListener(gameScreen)
     }
@@ -91,6 +106,58 @@ class GameScreenTest {
         resize("1526x972")
         pass(10)
         assertEquals("asked again", "1466x628" to 0, asked[1])
+    }
+
+    private fun fishing(on: Boolean) = FishingMode::class.java.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, on)
+
+    @After
+    fun tearDown() {
+        FishingMode.set(false)
+        fishing(false)
+    }
+
+    private fun play() {
+        launch()
+        resize(waiting!!)
+        windows.mapWindow(game!!)
+        pass(10)
+        fishing(true)
+    }
+
+    @Test
+    fun theFishingModeTurnsTheGameUpright() {
+        play()
+        FishingMode.set(true)
+        gameScreen.onSurface(1080, 2520)
+        pass(2)
+        assertEquals("628x1466", screen.toString())
+        FishingMode.set(false)
+        gameScreen.onSurface(2520, 1080)
+        pass(2)
+        assertEquals("1466x628", screen.toString())
+    }
+
+    @Test
+    fun aGameThatCannotTurnBringsThePhoneBack() {
+        play()
+        refuses += "628x1466"
+        val orientations = mutableListOf<Boolean>()
+        val listener: (AndroidEvent.SetAllowedOrientation) -> Unit = { orientations += FishingMode.on }
+        PluviaApp.events.on<AndroidEvent.SetAllowedOrientation, Unit>(listener)
+        repeat(2) { n ->
+            FishingMode.set(true)
+            gameScreen.onSurface(1080, 2520)
+            pass(2)
+            assertFalse("the tile is off again", FishingMode.on)
+            assertEquals("turned upright and back", listOf(true, false), orientations.takeLast(2))
+            gameScreen.onSurface(2520, 1080)
+            pass(2)
+            assertEquals("the game is as it was", "1466x628", screen.toString())
+            assertEquals("Wine's monitor goes back too", "1466x628" to 0, asked.last())
+            assertEquals("asked once for each tap", n + 1, asked.count { it.first == "628x1466" })
+            assertEquals("The game couldn't turn upright", runBlocking { withTimeout(1000) { SnackbarManager.messages.first() } })
+        }
+        PluviaApp.events.off<AndroidEvent.SetAllowedOrientation, Unit>(listener)
     }
 
     @Test
