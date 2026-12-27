@@ -193,6 +193,23 @@ do
 	talent = true combat = true ns.Fire("SPELLS_CHANGED") eq(b.attrs.spell, 1238640, "waits for combat to end")
 	combat = false jobs["slotless:spells"]() eq(b.attrs.spell, 2645) eq(old.base, 2645) eq(dirty, before + 1, "saved")
 	ns.Fire("SPELLS_CHANGED") eq(dirty, before + 1, "once")
+
+	-- Without C_Spell.GetBaseSpell: C_SpellBook's function, then the old global.
+	local find = C_Spell.GetBaseSpell
+	local function casts() return S.Attributes({ kind = "spell", id = 1238640 }).spell end
+	C_Spell.GetBaseSpell, C_SpellBook = nil, { FindBaseSpellByID = find } eq(casts(), 2645, "C_SpellBook")
+	C_SpellBook, FindBaseSpellByID = nil, find eq(casts(), 2645, "the global")
+	eq(S.Attributes({ kind = "spell", id = 6547 }).spell, 6547, "a rank by its own ID there too")
+
+	-- The Debug Log: nothing while it is off, then each line once.
+	local lines = {}
+	ns.Debug = function(part, text, level, private) lines[#lines + 1] = table.concat({ part, level, tostring(private), text }, " ") end
+	casts() eq(#lines, 0, "logging is off")
+	ns.debugOn = true casts() casts() eq(#lines, 1, "once") eq(lines[1], "button I true spell 1238640 casts as 2645")
+	talent = false S.Attributes(wolf) eq(lines[2], "button I true spell 1238640 casts as 2645, remembered")
+	S.Attributes(REND_1) eq(#lines, 2, "nothing for a spell cast as it is")
+	FindBaseSpellByID = nil eq(casts(), 1238640) casts() eq(#lines, 3) eq(lines[3], "button W nil no API for the spell a talent replaced")
+	ns.debugOn, ns.Debug = nil, nil
 	C_Spell.GetSpellName, C_Spell.GetBaseSpell, C_Spell.GetSpellSubtext = names, nil, nil
 	S.Set(b, POTION)
 end

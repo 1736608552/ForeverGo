@@ -184,10 +184,22 @@ local function spellOf(entry)
 end
 S.SpellOf = spellOf
 
+-- The Debug Log, each line once per session. Spell lines are private: Debug.lua keeps them out of the picture.
+local noted = {}
+local function note(text, level, private)
+	if not ns.debugOn or noted[text] then return end
+
+	noted[text] = true
+	ns.Debug("button", text, level, private)
+end
+
 -- The spell a talent put id in place of, or nil: Improved Ghost Wolf swaps Ghost Wolf (2645) for 1238640, and the spellbook then
 -- lists 1238640. Another rank is never its base: each rank casts by its own ID.
 local function baseSpell(id)
-	local base, rank = call(C_Spell and C_Spell.GetBaseSpell, id), api(C_Spell, "GetSpellSubtext")
+	local find = C_Spell and C_Spell.GetBaseSpell or api(C_SpellBook, "FindBaseSpellByID")
+	if not find then return note("no API for the spell a talent replaced", "W") end
+
+	local base, rank = find(id), api(C_Spell, "GetSpellSubtext")
 	if base and base ~= id and call(rank, base) == call(rank, id) then return base end
 end
 
@@ -205,6 +217,7 @@ function S.Castable(entry)
 		entry.base = base
 		ns.Dirty(true)
 	end
+	if entry.base then note(("spell %s casts as %s%s"):format(id, entry.base, base and "" or ", remembered"), "I", true) end
 
 	return entry.base or id
 end
