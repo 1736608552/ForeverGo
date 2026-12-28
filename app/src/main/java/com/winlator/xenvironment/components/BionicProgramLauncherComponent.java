@@ -366,6 +366,9 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         if (wowHostname != null) envVars.put(MachineIdentity.ENV_HOSTNAME, wowHostname);
         envVars.put("EVSHIM_WINE", 1);
         envVars.put("EVSHIM_SHM_NAME", "controller-shm0");
+        // Some handhelds let Wine read /dev/input too, and the built-in pad would count twice. This looks for js* nodes only,
+        // which Android does not have; the virtual pad stays.
+        envVars.put("SDL_LINUX_JOYSTICK_CLASSIC", "1");
 
         if (container != null && container.isFasterExternalLoading()) {
             String ffpGameDir = null;
