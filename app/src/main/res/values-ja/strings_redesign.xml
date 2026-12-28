@@ -73,6 +73,8 @@
     <string name="fw_storage_deleting">コピーを削除中…</string>
     <string name="fw_storage_delete_failed">コピーを削除できませんでした: %1$s</string>
     <string name="fw_storage_needs_access">共有ストレージとの間でコピーするには \"すべてのファイルへのアクセス\" が必要です。ゲームがアプリのストレージに移る場合は、あとで権限をオフにできます。</string>
+    <string name="fw_drive_needs_restart">この USB ドライブは、ForeverGo を再起動すると使えるようになります。</string>
+    <string name="fw_restart_app">ForeverGo を再起動</string>
     <string name="fw_storage_blocked_game">先にゲームを終了してください。</string>
     <string name="fw_storage_blocked_download">先にダウンロードを完了するかキャンセルしてください。</string>
     <string name="fw_storage_blocked_busy">ForeverGo の処理が終わるまでお待ちください。</string>

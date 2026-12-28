@@ -73,6 +73,8 @@
     <string name="fw_storage_deleting">Kopie wird gelöscht…</string>
     <string name="fw_storage_delete_failed">Die Kopie konnte nicht gelöscht werden: %1$s</string>
     <string name="fw_storage_needs_access">Kopieren in den oder aus dem gemeinsamen Speicher braucht „Zugriff auf alle Dateien“. Landet dein Spiel im App-Speicher, kannst du den Zugriff danach wieder ausschalten.</string>
+    <string name="fw_drive_needs_restart">Android lässt ForeverGo dieses USB-Laufwerk erst nach einem Neustart von ForeverGo benutzen.</string>
+    <string name="fw_restart_app">ForeverGo neu starten</string>
     <string name="fw_storage_blocked_game">Schließe zuerst das Spiel.</string>
     <string name="fw_storage_blocked_download">Beende zuerst den Download oder brich ihn ab.</string>
     <string name="fw_storage_blocked_busy">Warte, bis ForeverGo mit seiner Aufgabe fertig ist.</string>

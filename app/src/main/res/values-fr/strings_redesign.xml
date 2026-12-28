@@ -73,6 +73,8 @@
     <string name="fw_storage_deleting">Suppression de la copie…</string>
     <string name="fw_storage_delete_failed">Impossible de supprimer la copie : %1$s</string>
     <string name="fw_storage_needs_access">Copier vers ou depuis le stockage partagé nécessite « Accès à tous les fichiers ». Si votre jeu finit dans le stockage de l\'application, vous pourrez ensuite le désactiver.</string>
+    <string name="fw_drive_needs_restart">Android ne laisse ForeverGo utiliser cette clé ou ce disque USB qu\'après un redémarrage de ForeverGo.</string>
+    <string name="fw_restart_app">Redémarrer ForeverGo</string>
     <string name="fw_storage_blocked_game">Fermez d\'abord le jeu.</string>
     <string name="fw_storage_blocked_download">Terminez ou annulez d\'abord le téléchargement.</string>
     <string name="fw_storage_blocked_busy">Attendez que ForeverGo ait fini ce qu\'il fait.</string>

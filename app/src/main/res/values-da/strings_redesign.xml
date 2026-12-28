@@ -73,6 +73,8 @@
     <string name="fw_storage_deleting">Sletter kopien…</string>
     <string name="fw_storage_delete_failed">Kopien kunne ikke slettes: %1$s</string>
     <string name="fw_storage_needs_access">Kopiering til eller fra delt lager kræver ”Adgang til alle filer”. Hvis dit spil ender i applageret, kan du slå det fra igen bagefter.</string>
+    <string name="fw_drive_needs_restart">Android lader først ForeverGo bruge dette USB-drev, når ForeverGo er genstartet.</string>
+    <string name="fw_restart_app">Genstart ForeverGo</string>
     <string name="fw_storage_blocked_game">Luk spillet først.</string>
     <string name="fw_storage_blocked_download">Gør downloadet færdigt, eller annuller det først.</string>
     <string name="fw_storage_blocked_busy">Vent, til ForeverGo er færdig med det, den er i gang med.</string>
