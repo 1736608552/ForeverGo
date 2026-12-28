@@ -777,8 +777,15 @@ public class WinHandler {
     }
 
     public void start() {
+        // On its own: a phone that cannot look up its own name still needs the controller files below.
         try {
             this.localhost = InetAddress.getLocalHost();
+        } catch (UnknownHostException e) {
+            // IPv4 on purpose: the game side listens on 127.0.0.1, and Android's own loopback address is ::1.
+            this.localhost = new InetSocketAddress("127.0.0.1", SERVER_PORT).getAddress();
+        }
+
+        try {
             Context context = activity.getApplicationContext();
             File gamepadShmDir = new File(
                     context.getFilesDir(),
@@ -808,10 +815,6 @@ public class WinHandler {
             }
         } catch (IOException e) {
             Log.e("EVSHIM_HOST", "FATAL: Failed to create memory-mapped file(s).", e);
-            try {
-                this.localhost = InetAddress.getByName("127.0.0.1");
-            } catch (UnknownHostException e2) {
-            }
         }
         refreshControllerMappings();
         if (this.running) return;
