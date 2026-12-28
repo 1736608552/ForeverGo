@@ -32,6 +32,7 @@
     <string name="fw_fishing_ask">Turn on Fishing mode?</string>
     <string name="fw_fishing_understand">I understand the risk</string>
     <string name="fw_fishing_turn_on">Turn on</string>
+    <string name="fw_fishing_start">Start game in fishing mode</string>
     <string name="fw_fishing_bite">Vibrate on a bite</string>
 
     <!-- Game -->

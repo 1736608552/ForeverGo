@@ -505,6 +505,35 @@ open class QuickMenuTest {
         PluviaApp.events.off<AndroidEvent.SetAllowedOrientation, Unit>(listener)
     }
 
+    /** Full rows of tiles, all of one size. */
+    private fun assertGrid(labels: List<Int>, columns: Int) {
+        val tiles = labels.map { text(context.getString(it)).fetchSemanticsNode().boundsInRoot }
+        assertEquals(0, tiles.size % columns)
+        tiles.forEachIndexed { index, tile ->
+            assertEquals("width of $index", tiles[0].width, tile.width, 1f)
+            assertEquals("height of $index", tiles[0].height, tile.height, 1f)
+            assertEquals("column of $index", tiles[index % columns].left, tile.left, 1f)
+            assertEquals("row of $index", tiles[index / columns * columns].top, tile.top, 1f)
+        }
+    }
+
+    private fun assertGridWithoutFishing(qualifiers: String) {
+        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        show()
+        assertGrid(TILE_LABELS, columns = 4)
+        TILE_LABELS.forEach { id ->
+            val layout = mutableListOf<TextLayoutResult>()
+            text(context.getString(id)).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+            assertEquals(context.getString(id), 1, layout.single().lineCount)
+        }
+    }
+
+    @Test fun theGridIsEvenWithoutTheFishingTile() = assertGridWithoutFishing("en")
+
+    @Test fun theGridIsEvenWithoutTheFishingTileUpright() = assertGridWithoutFishing("w384dp-h832dp-port")
+
+    @Test fun theGridIsEvenWithoutTheFishingTileOnANarrowUprightScreen() = assertGridWithoutFishing("w360dp-h640dp-port")
+
     private fun assertFishingTileFits(qualifiers: String) {
         RuntimeEnvironment.setQualifiers("+$qualifiers")
         fishing(ready = true)
@@ -517,6 +546,7 @@ open class QuickMenuTest {
             val result = layout.single()
             assertFalse("$label is cut", result.hasVisualOverflow || (0 until result.lineCount).any(result::isLineEllipsized))
         }
+        assertGrid(TILE_LABELS + R.string.fw_fishing_mode, columns = 3)
         val scroll = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode()
         assertEquals("$qualifiers scrolls", 0f, scroll.config[SemanticsProperties.VerticalScrollAxisRange].maxValue(), 0f)
         text(context.getString(R.string.exit_game)).assertIsDisplayed()
@@ -535,6 +565,20 @@ open class QuickMenuTest {
     @Test fun theFishingTileFitsInPolish() = assertFishingTileFits("pl")
 
     @Test fun theFishingTileFitsInUkrainian() = assertFishingTileFits("uk")
+
+    @Test fun theFishingTileFitsInSpanish() = assertFishingTileFits("es")
+
+    @Test fun theFishingTileFitsInRomanian() = assertFishingTileFits("ro")
+
+    @Test fun theFishingTileFitsInDanish() = assertFishingTileFits("da")
+
+    @Test fun theFishingTileFitsInPortuguese() = assertFishingTileFits("pt-rBR")
+
+    @Test fun theFishingTileFitsInJapanese() = assertFishingTileFits("ja")
+
+    @Test fun theFishingTileFitsInKorean() = assertFishingTileFits("ko")
+
+    @Test fun theFishingTileFitsInChinese() = assertFishingTileFits("zh-rCN")
 
     @Test fun theFishingTileFitsUpright() = assertFishingTileFits("w384dp-h832dp-port")
 

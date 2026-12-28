@@ -7,5 +7,6 @@
     <string name="fw_fishing_ask">Activer le mode pêche ?</string>
     <string name="fw_fishing_understand">Je comprends le risque</string>
     <string name="fw_fishing_turn_on">Activer</string>
+    <string name="fw_fishing_start">Lancer le jeu en mode pêche</string>
     <string name="fw_fishing_bite">Vibrer à la touche</string>
 </resources>

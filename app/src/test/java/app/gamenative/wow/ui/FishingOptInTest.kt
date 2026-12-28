@@ -76,6 +76,24 @@ class FishingOptInTest {
     }
 
     @Test
+    fun theStartSwitchShowsWithTheModeOnlyAndIsSaved() {
+        val start = rule.onNode(hasText("Start game in fishing mode") and hasClickAction())
+        show()
+        start.assertDoesNotExist()
+        row.performScrollTo().performClick()
+        button("Continue").performClick()
+        button("I understand the risk").performClick()
+        button("Turn on").performClick()
+        start.performScrollTo().assertIsOff().performClick().assertIsOn()
+        warning.assertDoesNotExist()
+        assertTrue(FishingMode.startsGame(context))
+
+        row.performScrollTo().performClick()
+        start.assertDoesNotExist()
+        assertFalse(FishingMode.startsGame(context))
+    }
+
+    @Test
     fun offAsksNothingAndAnOldChoiceStays() {
         FishingMode.setWanted(context, true)
         show()
