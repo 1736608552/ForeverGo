@@ -328,6 +328,48 @@ world.channeling = FISHING
 turn(false)
 assert(not shown(AGAIN), "not in landscape, with the line out")
 
+-- The info line.
+local INFO = "ForeverGoFishingInfo"
+local function line() return shown(INFO) and f(INFO).text:GetText() or nil end
+local fishing = true
+IsFishingLoot = function() return fishing end
+ERR_FISH_ESCAPED = "Your fish got away!"
+GetProfessionInfo = function(i) assert(i == 4) return "Fishing", 1, 143, 150 end
+boot({ main = GOOD })
+local function catch() world.fire("LOOT_READY") world.fire("LOOT_READY") world.fire("LOOT_CLOSED") end
+catch()
+assert(not line())
+local plain = ns.HudRects().loot.b
+turn(true)
+assert(line() == "Fishing 143/150 · 0 caught · 0 got away", line())
+catch() catch()
+world.fire("UI_ERROR_MESSAGE", 1, ERR_FISH_ESCAPED)
+world.fire("UI_ERROR_MESSAGE", 1, "Something else")
+fishing = false
+catch()
+fishing = true
+assert(line() == "Fishing 143/150 · 2 caught · 1 got away", line())
+local rects, _, top, _, bottom = ns.HudRects(), world.rect(f(INFO))
+assert(bottom <= rects.cast.t + 0.01 and top >= rects.loot.b and top >= rects.party.b and top >= rects.tracker.b and rects.errors.b < top, "over the cast bar, under the loot window and the rest")
+assert(world.at(select(1, world.rect(f(INFO))) + 5, (top + bottom) / 2) == nil, "a tap goes through it")
+turn(false)
+assert(not line() and ns.HudRects().loot.b == plain)
+turn(true)
+assert(line() == "Fishing 143/150 · 0 caught · 0 got away", "from zero each time")
+-- Away while the chat covers its place.
+world.click(f(chords["CTRL-SHIFT-F9"][1]), chords["CTRL-SHIFT-F9"][2])
+assert(ns.ChatOpen() and not line())
+world.click(f(chords["CTRL-SHIFT-F9"][1]), chords["CTRL-SHIFT-F9"][2])
+assert(line())
+-- The other fishing addon has a display and soft targets of its own; our buttons work beside it.
+local feel
+world.addons = { SchmendrickFishingForever = true }
+boot({ main = SWORD, bag = { GOOD } })
+C_CVar.SetTempCVar = function(name) if name:find("SoftTarget") then feel = name end end
+turn(true)
+assert(not line() and not feel and shown(SWITCH) and tap(YES) ~= "")
+world.addons = nil
+
 -- Their places: in line, clear of the stick, the wheel, the stances and the custom buttons, and a tap reaches them.
 for _, forms in ipairs({ 0, 3, 7 }) do
 	for _, n in ipairs({ 0, 2, 6 }) do

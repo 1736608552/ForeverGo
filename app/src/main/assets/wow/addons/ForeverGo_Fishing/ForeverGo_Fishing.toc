@@ -12,3 +12,4 @@ Row.lua
 Gear.lua
 Lure.lua
 Again.lua
+Info.lua
