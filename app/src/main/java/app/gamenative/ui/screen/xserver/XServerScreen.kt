@@ -1244,6 +1244,11 @@ fun XServerScreen(
             }
         }
 
+        // Posted: most slot changes are followed by a refresh of their own, only the delayed assignment is not.
+        val slotsListener = ControllerManager.OnSlotsChangedListener {
+            view.post { xServerView?.getxServer()?.winHandler?.refreshChangedControllers() }
+        }
+
         DesktopPointer.reset()
         DesktopPointer.focused = view.hasWindowFocus()
         val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
@@ -1253,6 +1258,7 @@ fun XServerScreen(
         }
         view.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
         val unlistenMode = TouchSession.listen { syncDesktopPointer() }
+        ControllerManager.getInstance().addOnSlotsChangedListener(slotsListener)
         inputManager.registerInputDeviceListener(deviceListener, null)
         ControllerManager.getInstance().resetSessionActivity()
         scanForExternalDevices()
@@ -1261,6 +1267,7 @@ fun XServerScreen(
             unlistenMode()
             if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
             inputManager.unregisterInputDeviceListener(deviceListener)
+            ControllerManager.getInstance().removeOnSlotsChangedListener(slotsListener)
             DesktopPointer.held = false
             PluviaApp.touchpadView?.releasePointerCapture()
             DesktopPointer.reset()

@@ -133,6 +133,39 @@ class WinHandlerHotplugTest {
         assertNull(handler.currentController)
         runQueued()
     }
+
+    @Test
+    fun `a controller that comes back under a new id is player one again without another device event`() {
+        val listener = ControllerManager.OnSlotsChangedListener { handler.refreshChangedControllers() }
+        manager.addOnSlotsChangedListener(listener)
+        try {
+            plug(XBOX)
+            manager.onDeviceConnected(XBOX)
+            handler.refreshControllerMappingsForHotplug()
+            assertNull(handler.currentController)
+
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+
+            assertEquals(XBOX, handler.currentController.deviceId)
+        } finally {
+            manager.removeOnSlotsChangedListener(listener)
+        }
+    }
+
+    @Test
+    fun `a slot change that leaves the controllers alone lets go of nothing`() {
+        plug(PRO)
+        manager.assignDeviceToSlot(0, Plugged.devices.getValue(PRO))
+        handler.refreshControllerMappings()
+        val pad = handler.currentController
+        handler.onKeyEvent(ControllerEvents.key(KeyEvent.KEYCODE_BUTTON_A, true))
+
+        handler.refreshChangedControllers()
+
+        assertSame(pad, handler.currentController)
+        assertTrue(pad.state.isPressed(ExternalController.IDX_BUTTON_A.toInt()))
+    }
+
     private companion object {
         const val PORT = 40000
         const val JOYSTICK = InputDevice.SOURCE_JOYSTICK

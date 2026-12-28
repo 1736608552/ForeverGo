@@ -204,6 +204,20 @@ public class WinHandler {
         refreshControllerMappings(true);
     }
 
+    /**
+     * For a slot that changed on its own: ControllerManager assigns a reconnected controller only after a short wait. A refresh
+     * starts every controller from an idle state, so slots that already match are left alone and a held button stays held.
+     */
+    public void refreshChangedControllers() {
+        for (int slot = 0; slot < MAX_PLAYERS; slot++) {
+            InputDevice assigned = controllerManager.getAssignedDeviceForSlot(slot);
+            ExternalController controller = getControllerFromSlot(slot);
+            if ((assigned != null ? assigned.getId() : -1) == (controller != null ? controller.getDeviceId() : -1)) continue;
+            refreshControllerMappingsForHotplug();
+            return;
+        }
+    }
+
     private void refreshControllerMappings(boolean clearDisconnectedSlots) {
         Log.d(TAG, "Refreshing controller assignments from settings...");
         currentController = null;
