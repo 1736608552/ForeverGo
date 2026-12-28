@@ -39,7 +39,7 @@ local function actionName(entry)
 	if kind == "spell" then return entry.name or "Spell" end
 	if kind == "item" then return GetItemInfo and GetItemInfo(id) or "Item" end
 
-	return tostring(id)
+	return entry.name or tostring(id)
 end
 
 -- Our spellbook as a picker: a tap there runs apply(item) and comes back here.

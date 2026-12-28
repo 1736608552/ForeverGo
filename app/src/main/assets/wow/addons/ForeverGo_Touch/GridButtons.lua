@@ -150,7 +150,7 @@ end
 local open = false
 local function paint(button)
 	local book, has = ns.Book, button.fgEntry ~= nil
-	ns.Slot.Empty(button, not has)
+	ns.Slot.Empty(button, ns.Slotless.Bare(button.fgEntry))
 	local chosen = open and (button:IsMouseOver() and GetCursorInfo() ~= nil or book and book.Chosen and book.Chosen(button))
 	button:SetAlpha((has or chosen) and 1 or open and Wheel.EMPTY_ALPHA or 0)
 end
@@ -297,6 +297,7 @@ local function rewrite(kind)
 end
 ns.Listen("FWT_MACROS", function() rewrite("macro") end)
 ns.Listen("FWT_SPELLS", function() rewrite("spell") end)
+ns.Listen("FWT_WORN", function() rewrite("worn") end)
 
 -- Page turns --------------------------------------------------------------------------------------------------------------------
 

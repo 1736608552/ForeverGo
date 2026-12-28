@@ -2,10 +2,10 @@ local ns = ForeverGoUI
 if not (ns and ns.app) then return end
 -- Slot-free action buttons: a SecureActionButtonTemplate button driven by attributes set from our own entry, never an action
 -- slot, so nothing the desktop or controller bars hold can show up on ours, and ours never land on theirs.
--- entry (plain, serialisable): { kind = "spell" | "item" | "macro", id = spell ID | item ID | macro name, name = spell name,
+-- entry (plain, serialisable): { kind = "spell" | "item" | "worn" | "macro", id = spell ID | item ID | inventory slot | macro name, name = spell name,
 -- max = true for a Max Rank spell }. A Max spell casts by name (the client picks the highest known rank), any other spell its
 -- exact rank by ID; an item "item:ID"; a macro by name (Go actions are character macros by name), or by its live index while
--- others share its name (S.Macro). { kind = "action", id = slot }
+-- others share its name (S.Macro). "worn" uses whatever is in that inventory slot (a trinket). { kind = "action", id = slot }
 -- only shows what the game itself puts on a vehicle, override or possess bar (the wheel's page 1 while one is up); nothing of
 -- ours is ever written to a slot.
 -- Visuals are ours: icon, cooldown, usable / no mana, out of range (polled every 0.2 s), item count, the current spell ring.
@@ -311,6 +311,21 @@ local function mountEntry(mountID)
 	return spell and { kind = "spell", id = spell, name = spellName(spell) } or nil
 end
 
+-- The item an entry uses now; nil for an empty inventory slot.
+local function itemOf(entry)
+	if entry.kind == "item" then return entry.id end
+	if entry.kind == "worn" then return GetInventoryItemID("player", entry.id) end
+end
+
+-- Nothing to show: no entry, or a slot of the game's with nothing in it.
+function S.Bare(entry)
+	if not entry then return true end
+	if entry.kind ~= "worn" and entry.kind ~= "action" then return false end
+
+	local icon = S.Icon(entry)
+	return not secret(icon) and not icon
+end
+
 -- Attribute values for an entry (nil clears them all).
 function S.Attributes(entry)
 	if not entry then return {} end
@@ -318,6 +333,8 @@ function S.Attributes(entry)
 	local kind, id = entry.kind, entry.id
 	if kind == "spell" then return { type = "spell", spell = entry.max and entry.name or S.Castable(entry) } end
 	if kind == "item" then return { type = "item", item = "item:" .. id } end
+	-- The game's own item action fails on a slot with nothing in it, so that one has no item.
+	if kind == "worn" then return { type = "item", item = itemOf(entry) and tostring(id) or nil } end
 	if kind == "macro" then return { type = "macro", macro = S.Macro(entry) } end
 	if kind == "action" then return { type = "action", action = id } end
 
@@ -346,6 +363,8 @@ function S.Icon(entry)
 	local kind, id = entry.kind, entry.id
 	if kind == "spell" then return call(api(C_Spell, "GetSpellTexture"), spellOf(entry)) end
 	if kind == "item" then return call(api(C_Item, "GetItemIconByID", "GetItemIcon"), id) end
+	-- The client gives an empty slot's own picture as its texture.
+	if kind == "worn" then return itemOf(entry) and GetInventoryItemTexture("player", id) or nil end
 	if kind == "macro" and GetMacroInfo then
 		local now = S.Macro(entry)
 		return now and select(2, GetMacroInfo(now)) or nil
@@ -359,6 +378,7 @@ function S.FromBook(entry)
 
 	local spell = entry.spell
 	if spell then return { kind = "spell", id = spell, name = entry.name or spellName(spell), max = entry.max and true or nil } end
+	if entry.worn then return { kind = "worn", id = entry.worn, name = entry.section } end
 	if entry.item then return { kind = "item", id = entry.item } end
 	if entry.macro then return S.MacroEntry(entry.macro, entry.index) end
 	local go = entry.entry and ns.GoActions and ns.GoActions.EnsureMacro(entry.entry, entry.icon)
@@ -480,7 +500,7 @@ end
 function S.Update(button)
 	local entry = button.fgEntry
 	button.icon:SetTexture(S.Icon(entry))
-	ns.Slot.Empty(button, not entry)
+	ns.Slot.Empty(button, S.Bare(entry))
 	if button.fgName then button.fgName:SetText(entry and entry.kind == "macro" and entry.id or "") end
 	local kind, id = entry and entry.kind, entry and entry.id
 	if kind ~= "action" and kind ~= "item" then button.fgCount:SetText("") end
@@ -506,6 +526,12 @@ function S.Update(button)
 			-- A toy in the Toy Box is in no bag.
 			if secret(count) then paintUsable(button, count, count) else paintUsable(button, (count or 0) > 0 or call(PlayerHasToy, id), false) end
 			current(button, false)
+		elseif kind == "worn" then
+			local start, duration = GetInventoryItemCooldown("player", id)
+			paintCooldown(button, start, duration)
+			local item = itemOf(entry)
+			paintUsable(button, not item or call(api(C_Item, "GetItemSpell"), item) ~= nil, false)
+			current(button, false)
 		else
 			paintCooldown(button)
 			button.fgTint = nil
@@ -524,13 +550,13 @@ local function inRange(entry)
 	if not entry or secret(target) or not target then return nil end
 
 	local kind, id = entry.kind, entry.id
-	local spell, out = spellOf(entry), nil
+	local spell, item, out = spellOf(entry), itemOf(entry), nil
 	if kind == "action" then
 		out = call(api(C_ActionBar, "IsActionInRange"), id)
 	elseif spell then
 		out = call(api(C_Spell, "IsSpellInRange"), spell, "target")
-	elseif kind == "item" then
-		out = call(api(C_Item, "IsItemInRange"), id, "target")
+	elseif item then
+		out = call(api(C_Item, "IsItemInRange"), item, "target")
 	end
 	if ns.Slot.Secret(out) then return nil end
 	if out == 0 then return false end
@@ -597,7 +623,8 @@ local function tooltip(button)
 	local kind, id = entry.kind, entry.id
 	if kind == "spell" then GameTooltip:SetSpellByID(spellOf(entry))
 	elseif kind == "item" then GameTooltip:SetItemByID(id)
-	else GameTooltip:SetText(tostring(id)) end
+	elseif itemOf(entry) then GameTooltip:SetInventoryItem("player", id)
+	else GameTooltip:SetText(entry.name or tostring(id)) end
 end
 
 local function hideTip(button) if GameTooltip:IsOwned(button) then GameTooltip:Hide() end end
@@ -885,6 +912,21 @@ ns.Listen("SPELLS_CHANGED", function()
 	casts = setmetatable({}, { __mode = "k" })
 	ns.AfterCombat("slotless:spells", syncSpells)
 end)
+
+-- Another trinket in the slot, or none. FWT_WORN: as FWT_MACROS.
+local function syncWorn()
+	for _, button in ipairs(S.buttons) do
+		local entry = button.fgEntry
+		if entry and entry.kind == "worn" then
+			button:SetAttribute("item", S.Attributes(entry).item)
+			S.Update(button)
+		end
+	end
+	ns.Fire("FWT_WORN")
+end
+for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+	ns.Listen(event, function() ns.AfterCombat("slotless:worn", syncWorn) end)
+end
 
 local EVENTS = { "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "BAG_UPDATE", "UPDATE_MACROS",
 	"PLAYER_TARGET_CHANGED", "CURRENT_SPELL_CAST_CHANGED", "ACTIONBAR_UPDATE_STATE", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED",

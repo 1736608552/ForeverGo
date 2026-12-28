@@ -1234,7 +1234,7 @@ local function paint(button)
 	local book = ns.Book
 	local dragging = GetCursorInfo() ~= nil or book and book.Lifting and book.Lifting()
 	local assigning = book and book.IsOpen and book.IsOpen()
-	Slot.Empty(button, not has)
+	Slot.Empty(button, ns.Slotless.Bare(button.fgEntry))
 	if has or (dragging and button:IsMouseOver()) or (assigning and book.Chosen and book.Chosen(button)) then return button:SetAlpha(1) end
 
 	button:SetAlpha((ns.Get("wheelEmptyFade") or dragging or assigning) and EMPTY_ALPHA or 0)
@@ -1443,6 +1443,7 @@ local function rewrite(kind)
 end
 ns.Listen("FWT_MACROS", function() rewrite("macro") end)
 ns.Listen("FWT_SPELLS", function() rewrite("spell") end)
+ns.Listen("FWT_WORN", function() rewrite("worn") end)
 
 local restored
 
