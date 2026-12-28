@@ -79,7 +79,7 @@ local function boot(spec)
 	local up = spec.upright
 	ns = world.boot({
 		char = spec.char or { layout = { wheel = { point = "BOTTOMRIGHT", x = 100, y = 130, scale = 1.1, visible = true } } }, forms = spec.forms or 3, fishing = spec.fishing ~= false,
-		screen = up and upright() or flat(), pixels = up and { 1080, 2340 } or { 1360, 628 }, screens = { up and flat() or upright() }, core = { "Control", "Beacon" },
+		screen = up and upright() or flat(), pixels = up and { 1080, 2340 } or { 1360, 628 }, screens = { up and flat() or upright() }, core = { "Line", "Control", "Beacon" },
 		setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end,
 	})
 	function UIErrorsFrame:AddMessage(text) red = text end

@@ -6,25 +6,22 @@ if not ns.app then return end
 --   ns.DebugCVar(name)                    before writing a CVar, so the change is logged as ours.
 --   ns.DebugBox(frame)                    a frame's place as text, with "outside the screen" when it is.
 --
--- Two ways out. Live: a strip of colour cells in the picture, which the app reads from each frame and writes down at once, so it
--- survives a crash (layout: the app's DebugStrip.kt). Saved: ForeverGoDebug in SavedVariables, written at a reload or logout.
+-- Two ways out. Live: pixels of the line at the bottom of the picture (Line.lua), which the app reads from each frame and writes down at
+-- once, so it survives a crash (layout: the app's DebugStrip.kt). Saved: ForeverGoDebug in SavedVariables, written at a reload or logout.
 -- Combat, health and spells never go out live (Beacon.lua says why): they are private lines, only in the saved copy.
 -- Never log chat, mail, typed text or a name.
--- Half the beacon's cells (4 px), so the app's black cover over both is no wider while the log is on.
-local COLUMNS, ROWS, CELL_PX, BEACON_PX = 160, 2, 2, 4
-local CELLS, BYTES = COLUMNS * ROWS, COLUMNS * ROWS * 3 / 8
+local FIRST, CELLS, BYTES = 58, 320, 120
 local HEADER, MAGIC, VERSION, NO_START = 5, 0x44, 3, 255
 local TEXT = BYTES - HEADER - 2
--- Each strip frame stays for two pictures: one the app misses would lose its lines.
+-- Each frame of the log stays for two pictures: one the app misses would lose its lines.
 local HOLD, SYNC_EVERY = 2, 10
 local QUEUE_MAX, LINE_MAX, RING_MAX, SAVED_MAX = 600, 900, 1000, 1500
 local SAMPLE, MEMORY_EVERY = 10, 6
-local WHITE = "Interface\\Buttons\\WHITE8X8"
 
 local queue, first, last, dropped = {}, 1, 0, 0
 local ring, ringAt = {}, 0
 local rest, held, seq, syncedAt = "", 0, 0, nil
-local strip, cells, painted = nil, {}, {}
+local show
 local lastPress, lastPressAt
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -67,13 +64,14 @@ end)
 function ns.Debug(...) if ns.debugOn then write(...) end end
 local log = ns.Debug
 
--- ---- live: the strip ----
+-- ---- live: the line ----
 
+-- Modulo 256, not 255: there a dark byte and a lit one count the same.
 local function fletcher(bytes, count)
 	local a, b = 0, 0
 	for n = 1, count do
-		a = (a + bytes[n]) % 255
-		b = (b + a) % 255
+		a = (a + bytes[n]) % 256
+		b = (b + a) % 256
 	end
 
 	return b, a
@@ -126,42 +124,12 @@ local function paint()
 
 	local text, start = nextText()
 	seq = seq % 65535 + 1
-	local values = frameCells(seq, start, text)
-	for i = 1, CELLS do
-		local v = values[i]
-		if painted[i] ~= v then
-			painted[i] = v
-			cells[i]:SetVertexColor(math.floor(v / 4), math.floor(v / 2) % 2, v % 2)
-		end
-	end
+	show(frameCells(seq, start, text))
 	held = HOLD - 1
 end
 
-local function place()
-	local _, height = GetPhysicalScreenSize()
-	local pixel = 768 / (height > 0 and height or 768)
-	local size = CELL_PX * pixel
-	strip:SetSize(COLUMNS * size, ROWS * size)
-	strip:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", 0, BEACON_PX * pixel)
-	for i = 1, CELLS do
-		cells[i]:SetSize(size, size)
-		cells[i]:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", (i - 1) % COLUMNS * size, math.floor((i - 1) / COLUMNS) * size)
-	end
-end
-
--- No parent, like the beacon's second strip: a movie hides UIParent.
-local function build()
-	strip = CreateFrame("Frame", "ForeverGoDebugStrip")
-	strip:SetFrameStrata("TOOLTIP")
-	for i = 1, CELLS do
-		cells[i] = strip:CreateTexture(nil, "OVERLAY")
-		cells[i]:SetTexture(WHITE)
-		cells[i]:SetVertexColor(0, 0, 0)
-		painted[i] = 0
-	end
-	place()
-	strip:SetScript("OnUpdate", quiet(paint))
-end
+-- No parent: a movie hides UIParent.
+local painter = CreateFrame("Frame")
 
 -- ---- what the game says ----
 
@@ -533,7 +501,8 @@ local chained
 
 local function start()
 	ns.debugOn = true
-	if strip then strip:Show() else build() end
+	show = show or ns.LineCells(FIRST, CELLS)
+	painter:SetScript("OnUpdate", quiet(paint))
 	local events = {}
 	for _, list in ipairs({ EVENTS, ANSWERS }) do for event in pairs(list) do events[event] = true end end
 	for event in pairs(events) do
@@ -558,7 +527,8 @@ local function stop()
 	ns.debugOn = nil
 	listener:UnregisterAllEvents()
 	listener:SetScript("OnUpdate", nil)
-	if strip then strip:Hide() end
+	painter:SetScript("OnUpdate", nil)
+	show(nil)
 end
 
 ns.SetDebug = quiet(function(on)
@@ -607,16 +577,14 @@ end)
 listen("PLAYER_LOGIN", function()
 	if not ns.debugOn then return end
 
-	place()
 	dumpAddons()
 	ns.DebugDump("login")
 end)
 listen("PLAYER_LOGOUT", save)
-listen("FWT_SCREEN", function() if strip then place() end end)
 listen("FWT_SETTING", function(key) if ns.debugOn then log("settings", ("%s = %s"):format(plain(key), plain(ns.Get(key)))) end end)
 listen("FWT_DOCK_CHANGED", function() if ns.debugOn then log("window", "docked up to " .. plain(ns.PanelRight())) end end)
 listen("FWT_ENABLED", function(on) if ns.debugOn then log("state", "touch session " .. (on and "on" or "off")) end end)
 listen("FWT_EDIT", function(on) if ns.debugOn then log("layout", "Edit Mode " .. (on and "on" or "off")) end end)
 
-ns.DebugStrip = { Cells = frameCells, Text = TEXT }
+ns.DebugLine = { Cells = frameCells, Text = TEXT }
 if ns.app.debug then quiet(start)() end
