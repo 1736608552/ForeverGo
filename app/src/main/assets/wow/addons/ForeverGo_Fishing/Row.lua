@@ -80,6 +80,12 @@ end
 for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "FWT_QUICK", "PLAYER_ENTERING_WORLD" }) do
 	ns.Listen(event, function() ns.AfterCombat("fishing:row", sync) end)
 end
+-- Behind an open window as faint as the rest of the HUD (Windows.lua).
+ns.Listen("FWT_SHEET", function(open)
+	local alpha = open and ns.SHEET_ALPHA or 1
+	root:SetAlpha(alpha)
+	ns.FishRow.Info:SetAlpha(alpha)
+end)
 -- The app's key for a new shape of the screen, before what Fishing.lua does with it.
 SecureHandlerWrapScript(_G.ForeverGoFishingSwap, "OnClick", root, [[
 	if button == "FISH_OFF" then control:Hide() end

@@ -405,6 +405,13 @@ for _, forms in ipairs({ 0, 3, 7 }) do
 	end
 end
 
+-- Behind an open window as faint as the wheel.
+ns.SHEET_ALPHA = 0.25
+for _, open in ipairs({ true, false }) do
+	ns.Fire("FWT_SHEET", open)
+	for _, frame in ipairs({ ns.FishRow.root, f(INFO) }) do assert(frame:GetAlpha() == (open and ns.SHEET_ALPHA or 1), "faint: " .. tostring(open)) end
+end
+
 -- Any window of the game lies over them.
 for _, name in ipairs({ SWITCH, LURE, AGAIN, ASK, YES, INFO }) do assert(f(name):GetFrameStrata() == "LOW", name) end
 

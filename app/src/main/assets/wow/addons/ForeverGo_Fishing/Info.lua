@@ -10,6 +10,7 @@ local frame = CreateFrame("Frame", "ForeverGoFishingInfo", UIParent)
 frame:SetFrameStrata("LOW")
 frame:EnableMouse(false)
 frame:Hide()
+Row.Info = frame
 frame.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 frame.text:SetPoint("CENTER")
 
