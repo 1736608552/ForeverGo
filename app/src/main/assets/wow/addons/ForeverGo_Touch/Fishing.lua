@@ -37,14 +37,18 @@ local function at(point, x, y, scale) return { point = point, x = x, y = y, scal
 local function rows()
 	local forms, pitch = #ns.Buttons.stanceForms(), ns.Buttons.QuickGrid().slot + L.gap
 	local stance = forms > 0 and forms * (30 + L.gap) or 0
+	-- The totems have the stances' place, and the row over it when there are stances too (a single form shows none).
+	local totems = ns.Totems and ns.Totems.Count() * (30 + L.gap) or 0
+	local own = totems > 0 and forms > 1 and 1 or 0
+	local lead = totems > 0 and own == 0 and totems or stance
 	local n = ns.char and ns.char.mode ~= "grid" and ns.On("quickButtons") and ns.char.quick.n or 0
 	local room = ns.Unit((ns.Screen())) - L.side - L.latch
 	local columns = math.max(1, math.floor(room / pitch))
 	-- The fishing buttons stand at the left of the first row (ForeverGo_Fishing/Row.lua).
 	local beside = room - (ns.FishingRowWidth and ns.FishingRowWidth() or 0)
-	local first = n > 0 and n * pitch + stance > beside and 1 or 0
+	local first = n > 0 and n * pitch + lead > beside and 1 + own or 0
 
-	return { stance = stance, beside = beside, pitch = pitch, columns = columns, first = first, n = n, room = room, count = math.max(1, first + math.ceil(n / columns)) }
+	return { stance = stance, totems = totems, own = own, beside = beside, pitch = pitch, columns = columns, first = first, n = n, room = room, count = math.max(1 + own, first + math.ceil(n / columns)) }
 end
 
 -- What the rows after the first one add to the control zone's height, dp.
@@ -62,6 +66,11 @@ local UPRIGHT = {
 	stance = function()
 		local r = rows()
 		return at("BOTTOMRIGHT", L.side + (r.first == 0 and r.n * r.pitch or 0), L.row + 1, math.min(1, r.beside / math.max(1, r.stance)))
+	end,
+	totems = function()
+		local r = rows()
+		local x, wide = L.side + (r.own == 0 and r.first == 0 and r.n * r.pitch or 0), r.own == 1 and r.room or r.beside
+		return at("BOTTOMRIGHT", x, L.row + r.own * r.pitch + 1, math.min(1, wide / math.max(1, r.totems), r.pitch / (30 + L.gap)))
 	end,
 	pet = function()
 		local r = rows()
@@ -154,9 +163,9 @@ local function record()
 		put("dp", placed and not sized or nil)
 		put("w", sized and frame:GetWidth() * s or nil)
 		put("in", inside)
-		local stances = frame == _G.ForeverywhereTouchStance
-		put("width", stances and frame:GetWidth() / unit or nil)
-		put("height", stances and frame:GetHeight() / unit or nil)
+		local row = frame == _G.ForeverywhereTouchStance or frame == _G.ForeverywhereTouchTotems
+		put("width", row and frame:GetWidth() / unit or nil)
+		put("height", row and frame:GetHeight() / unit or nil)
 		put("point", (placed or inside) and point or nil)
 		put("to", (placed or inside) and relPoint or nil)
 		put("x", placed and x * s or inside and x / unit or nil)
@@ -177,6 +186,7 @@ local function record()
 	end
 	-- Closer together upright.
 	for i = 1, #ns.Buttons.stanceForms() do keep(_G["ForeverywhereTouchStance" .. i], nil, true) end
+	for _, button in ipairs(ns.Totems and ns.Totems.buttons or {}) do if button:IsShown() then keep(button, nil, true) end end
 	swap:SetAttribute("n", n)
 end
 

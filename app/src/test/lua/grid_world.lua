@@ -626,7 +626,7 @@ local KEYS = {
 	{ rect = { 0.23, 0.8, 0.27, 0.87 }, key = "CHAT", point = "BOTTOMLEFT", x = 192, y = 45, scale = 1, size = 30 },
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
-world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "GridButtons", "GridCopy", "Fishing", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "GridEdit", "GridChoose", "Hud" }
+world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "Totems", "GridButtons", "GridCopy", "Fishing", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "GridEdit", "GridChoose", "Hud" }
 
 world.FISHING = {}
 for line in io.lines("app/src/main/assets/wow/addons/ForeverGo_Fishing/ForeverGo_Fishing.toc") do world.FISHING[#world.FISHING + 1] = line:match("^(%w+)%.lua") end

@@ -349,7 +349,7 @@ ns.EditModeOpen = editModeOpen
 -- Blizzard's code may not use in a fight (SetCooldown refuses). So the move is a restricted snippet and the hiding a state driver: both
 -- run in Blizzard's secure execution, and so does every OnShow and OnHide below them. The bars stay in the frame when it is shown again.
 -- Protected, so out of combat only.
-local MAIN_BARS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" }
+local MAIN_BARS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7", "MultiCastActionBarFrame" }
 local OWN_BARS = { "StanceBar", "PetActionBar" }
 local TAKE = [[self:GetFrameRef("bar"):SetParent(self:GetFrameRef("holder"))]]
 local holders = {}

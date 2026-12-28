@@ -213,6 +213,7 @@ local PET_CLASS = { HUNTER = true, WARLOCK = true }
 function Grid.Used(element)
 	if element == "pet" then return ns.On("petCluster") and PET_CLASS[select(2, UnitClass("player"))] end
 	if element == "stance" then return #ns.Buttons.stanceForms() >= 2 end
+	if element == "totems" then return ns.Totems.Count() > 0 or (ns.char.layout.totems or {}).visible == false end
 	if element == "quests" then return ns.On("questBox") end
 
 	return true

@@ -432,10 +432,10 @@ local function newMover(def)
 end
 
 -- No box: the grid's own buttons are moved in its view, and it leaves out what this character never has. With the Action bars switch off
--- the wheel's buttons are not there either.
+-- the wheel's buttons and the totem bar are not there either.
 local function noBox(id)
 	local has = ns.Grid.Has(id)
-	return gridView() ~= nil and (has or not ns.Grid.Used(id)) or has and id ~= "bags" and not ns.Grid.Bars()
+	return gridView() ~= nil and (has or not ns.Grid.Used(id)) or (has and id ~= "bags" or id == "totems") and not ns.Grid.Bars()
 end
 
 function EM.RefreshAll()

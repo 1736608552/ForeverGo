@@ -623,6 +623,7 @@ local function tooltip(button)
 	local kind, id = entry.kind, entry.id
 	if kind == "spell" then GameTooltip:SetSpellByID(spellOf(entry))
 	elseif kind == "item" then GameTooltip:SetItemByID(id)
+	elseif kind == "action" then GameTooltip:SetAction(id)
 	elseif itemOf(entry) then GameTooltip:SetInventoryItem("player", id)
 	else GameTooltip:SetText(entry.name or tostring(id)) end
 end

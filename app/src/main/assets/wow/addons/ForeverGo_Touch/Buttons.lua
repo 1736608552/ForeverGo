@@ -60,6 +60,7 @@ local function put(frame, place, point)
 
 	anchor(frame, place)
 end
+api.put = put
 
 -- Top-left (UIParent units) of a w x h rect at a screen place (ns.Element's x, y toward the centre).
 local function screenRect(place, w, h)

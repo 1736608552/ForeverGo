@@ -12,6 +12,7 @@ Slotless.lua
 Wheel.lua
 Context.lua
 Buttons.lua
+Totems.lua
 GridButtons.lua
 GridCopy.lua
 Fishing.lua
