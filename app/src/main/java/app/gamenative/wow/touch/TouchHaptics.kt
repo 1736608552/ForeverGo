@@ -54,7 +54,7 @@ class TouchHaptics(private val context: Context) {
         val ui = TouchSession.ui.takeIf { next != null }
         val strong = strong(previousUi, ui)
         previousUi = ui
-        if (strong && TouchSettings.bool(context, TouchOption.HAPTICS)) vibrator?.takeIf { it.hasVibrator() }?.vibrate(VibrationEffect.createOneShot(STRONG_MS, 255))
+        if (strong && TouchSettings.bool(context, TouchOption.HAPTICS)) vibrator?.takeIf { it.hasVibrator() }?.vibrate(VibrationEffect.createOneShot(STRONG_MS, STRONG_LEVEL))
         view?.let { v ->
             if (pressed && SystemClock.uptimeMillis() - lastTickMs > ECHO_MS) v.post { v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }
             if (failed) repeat(2) { i -> v.postDelayed({ v.tick(HapticFeedbackConstants.KEYBOARD_TAP) }, i * ERROR_GAP_MS) }
@@ -80,8 +80,9 @@ class TouchHaptics(private val context: Context) {
     companion object {
         private const val GAP_MS = 140L
 
-        // A press is a tick of a few ms.
-        private const val STRONG_MS = 250L
+        // A press is a tick of a few ms. 250 ms at full strength (255) was too strong for the owner.
+        private const val STRONG_MS = 80L
+        private const val STRONG_LEVEL = 128
 
         private const val ERROR_GAP_MS = 90L
 
