@@ -59,6 +59,7 @@ import android.view.KeyEvent
 import app.gamenative.ui.theme.PluviaTheme
 import app.gamenative.ui.util.ScreenEffectsConfig
 import app.gamenative.wow.FishingMode
+import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.touch.Control
 import app.gamenative.wow.touch.TouchOption
 import app.gamenative.wow.touch.TouchSession
@@ -475,6 +476,42 @@ open class QuickMenuTest {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(300)
         icon("Back").assertIsFocused()
+    }
+
+    @Test
+    fun theVirtualPadIsOfferedToAGameWithRoomForIt() {
+        val ready = VirtualPadMode::class.java.getDeclaredField("ready").apply { isAccessible = true }
+        TouchSettings.setUiMode(context, UiMode.VIRTUAL_PAD)
+        show()
+        text("Controls").performClick()
+        text("Virtual pad").assertDoesNotExist()
+        text("Auto").assertIsSelected()
+        icon("Back").performClick()
+
+        TouchSettings.setVirtualPad(context, true)
+        text("Controls").performClick()
+        text("Virtual pad").assertDoesNotExist()
+        icon("Back").performClick()
+
+        ready.setBoolean(null, true)
+        text("Controls").performClick()
+        text("Virtual pad").performClick().assertIsSelected()
+        assertEquals(UiMode.VIRTUAL_PAD, TouchSettings.uiMode(context))
+        text("Orientation").assertExists()
+        TouchSettings.setVirtualPad(context, false)
+        ready.setBoolean(null, false)
+    }
+
+    @Test
+    fun theFishingTileIsNotThereOverTheVirtualPad() {
+        fishing(ready = true)
+        TouchSettings.setVirtualPad(context, true)
+        TouchSettings.setUiMode(context, UiMode.VIRTUAL_PAD)
+        VirtualPadMode.follow(context)
+        show()
+        text("Fishing mode").assertDoesNotExist()
+        VirtualPadMode.end()
+        TouchSettings.setVirtualPad(context, false)
     }
 
     @Test

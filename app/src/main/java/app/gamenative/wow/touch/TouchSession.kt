@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.util.Log
 import app.gamenative.BuildConfig
 import app.gamenative.wow.FishingMode
+import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.GameScreen
 import app.gamenative.wow.GraphicsRecovery
 import app.gamenative.wow.SustainedPlay
@@ -22,7 +23,7 @@ data class SessionStep(val changed: Boolean = false, val send: Control? = null)
 fun sessionMode(uiMode: UiMode, handoff: Boolean, pads: Int) = when (uiMode) {
     UiMode.AUTO -> if (handoff && pads > 0) SessionMode.PAD else SessionMode.TOUCH
     UiMode.TOUCH -> SessionMode.TOUCH
-    UiMode.PAD -> SessionMode.PAD
+    UiMode.PAD, UiMode.VIRTUAL_PAD -> SessionMode.PAD
     UiMode.DESKTOP -> SessionMode.DESKTOP
 }
 
@@ -150,6 +151,8 @@ class TouchPadClaim {
 
     fun onStick(x: Float, y: Float) { if (x != 0f || y != 0f) claimed = true }
 
+    fun claim() { claimed = true }
+
     fun slotConnected(physical: Boolean, overlayPad: Boolean) = physical || overlayPad || claimed
 }
 
@@ -253,7 +256,7 @@ object TouchSession {
             apply(current.tick(now, fresh))
             if (mode == SessionMode.TOUCH) fresh?.let(FishingMode::inWorld)
             if (screenTries > 0 && now - screenToldAt >= SCREEN_RESEND_MS) if (fresh == null || !knowsFishing()) tellScreen(now) else screenTries = 0
-            if (mode == SessionMode.TOUCH && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
+            if ((mode == SessionMode.TOUCH || VirtualPadMode.on) && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
             if (play.tick(now, inGame = fresh != null)) GraphicsRecovery.onWorking()
             handler.postDelayed(this, TICK_MS)
         }
@@ -349,7 +352,8 @@ object TouchSession {
     private fun tellScreen(now: Long) {
         screenTries--
         screenToldAt = now
-        sink?.control(if (!FishingMode.ready) Control.SCREEN else if (GameScreen.upright) Control.FISH_ON else Control.FISH_OFF)
+        // The fishing keys are the touch addon's; with the Virtual pad the game runs the controller's.
+        sink?.control(if (!FishingMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.FISH_ON else Control.FISH_OFF)
     }
 
     private fun knowsFishing() = !FishingMode.ready || ui?.fishing == GameScreen.upright

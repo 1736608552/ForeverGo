@@ -101,9 +101,9 @@ private enum class SettingsPane(@StringRes val label: Int) {
 }
 
 /** The pages a category opens. TOUCH, DEVICE_REPORT and APP_LANGUAGE scroll and pad their own content. */
-internal enum class SettingsPage { DRIVER, FRAME_GEN, TOUCH, GESTURES, CONTROLLER, KEYBOARD, GAME_LANGUAGE, BACKUPS, STORAGE_COPY, STORAGE_COPIES, DEVICE_REPORT, APP_LANGUAGE, CREDITS }
+internal enum class SettingsPage { DRIVER, FRAME_GEN, TOUCH, VIRTUAL_PAD, GESTURES, CONTROLLER, KEYBOARD, GAME_LANGUAGE, BACKUPS, STORAGE_COPY, STORAGE_COPIES, DEVICE_REPORT, APP_LANGUAGE, CREDITS }
 
-private val OwnScrollPages = setOf(SettingsPage.TOUCH, SettingsPage.DEVICE_REPORT, SettingsPage.APP_LANGUAGE)
+private val OwnScrollPages = setOf(SettingsPage.TOUCH, SettingsPage.VIRTUAL_PAD, SettingsPage.DEVICE_REPORT, SettingsPage.APP_LANGUAGE)
 
 /** What the open page puts in the bar. */
 private class PageBar {
@@ -207,6 +207,7 @@ fun SettingsScreen(
                                     SettingsPage.DRIVER -> DriverPage(launcher, onBack = close)
                                     SettingsPage.FRAME_GEN -> FrameGenerationPage(launcher, onBack = close)
                                     SettingsPage.TOUCH -> TouchControlsPage(onClose = close)
+                                    SettingsPage.VIRTUAL_PAD -> VirtualPadSettingsPage(onClose = close)
                                     SettingsPage.GESTURES -> GesturesPage(onBack = close)
                                     SettingsPage.CONTROLLER -> ControllerPage(onOpenControllerTest, onBack = close)
                                     SettingsPage.KEYBOARD -> KeyboardPage(onBack = close)

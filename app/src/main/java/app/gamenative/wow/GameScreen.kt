@@ -16,6 +16,7 @@ import app.gamenative.ui.screen.wow.largestScreenSize
 import app.gamenative.wow.debug.DevLog
 import app.gamenative.wow.touch.TouchAddonInstaller
 import app.gamenative.wow.touch.TouchSession
+import app.gamenative.wow.touch.VirtualPadLayout
 import com.winlator.core.WineRegistryEditor
 import com.winlator.xenvironment.components.BionicProgramLauncherComponent
 import com.winlator.xserver.Window
@@ -27,7 +28,7 @@ import java.util.concurrent.Executors
 import timber.log.Timber
 
 /** What to do next with the game's screen size, pure. Every call is on the main thread. */
-class ScreenPlan(private val fitted: String, private val upright: () -> Boolean = { false }) {
+class ScreenPlan(private val fitted: String, private val split: () -> Boolean = { false }, private val upright: () -> Boolean = { false }) {
     private var surface: Pair<Int, Int>? = null
     private var started = false
     private var failed: String? = null
@@ -43,7 +44,9 @@ class ScreenPlan(private val fitted: String, private val upright: () -> Boolean 
 
     /** The size for the surface so far, for a game that is about to start. */
     fun first(): String {
-        val (w, h) = surface ?: return fitted
+        val (width, h) = surface ?: return fitted
+        // Over the Virtual pad the picture can be wider than the room the game started with: it gets the widest there is, with bars.
+        val w = if (split()) minOf(width, (h * VirtualPadLayout.MAX_GAME_ASPECT).toInt()) else width
         val size = fitScreenSize(fitted, w, h)
         return if (h > w && upright()) size.split("x").reversed().joinToString("x") else size
     }
@@ -61,7 +64,7 @@ class ScreenPlan(private val fitted: String, private val upright: () -> Boolean 
 }
 
 /**
- * Keeps the game's screen in the shape of the phone's while it runs, on phones that fold and for [FishingMode]. The client reads
+ * Keeps the game's screen in the shape of the phone's while it runs, on phones that fold, for [FishingMode] and [VirtualPadMode]. The client reads
  * the monitor's size once, at its start, and never draws past it; so Wine starts with room for every shape ([largestScreenSize]),
  * and a small Windows program gives the game's window the size that fits: at the start it waits for that window, later it runs after each fold. The picture,
  * touch and beacon follow the game's window (WindowManager.onScreenResized). When a size is refused the game keeps its last one,
@@ -76,7 +79,7 @@ class GameScreen internal constructor(
     private val program: ((String, Int) -> String)? = null,
 ) : WindowManager.OnWindowModificationListener {
     private val main = Handler(Looper.getMainLooper())
-    private val plan = ScreenPlan(fitted) { FishingMode.on }
+    private val plan = ScreenPlan(fitted, { VirtualPadMode.on }) { FishingMode.on }
     // The size the addon knows: Settings.lua was written for the one of the launch.
     private var told = fitted
     private var running = false
@@ -222,8 +225,8 @@ class GameScreen internal constructor(
 
         fun canResize(context: Context) = runCatching { context.assets.open(ASSET).use { it.read() >= 0 } }.getOrDefault(false)
 
-        /** Phones with a hinge, and a game with room for the fishing mode. Everything else keeps the size of its launch, as before. */
-        fun follows(context: Context) = FishingMode.ready || Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+        /** Phones with a hinge, and a game with room for the fishing mode or the Virtual pad. Everything else keeps the size of its launch, as before. */
+        fun follows(context: Context) = FishingMode.ready || VirtualPadMode.ready || Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE) && canResize(context)
 
         /** The size Wine and the X server start with. Upright needs the height a landscape screen has as its width. */

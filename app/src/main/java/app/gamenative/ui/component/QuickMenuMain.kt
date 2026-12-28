@@ -58,6 +58,7 @@ import app.gamenative.R
 import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.utils.LsfgVkManager
 import app.gamenative.wow.FishingMode
+import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.FrameGenEngine
 import app.gamenative.wow.FrameGeneration
 import app.gamenative.wow.debug.DebugMark
@@ -97,7 +98,7 @@ internal fun QuickMenuMain(
 ) {
     val title = stringResource(R.string.quick_menu_title)
     val short = nav.short
-    val fishing = FishingMode.ready && FishingMode.wanted(LocalContext.current)
+    val fishing = FishingMode.ready && FishingMode.wanted(LocalContext.current) && !VirtualPadMode.on
     val screen = LocalConfiguration.current
     // The third row of tiles needs what a landscape phone has not.
     val low = fishing && screen.screenHeightDp < 460

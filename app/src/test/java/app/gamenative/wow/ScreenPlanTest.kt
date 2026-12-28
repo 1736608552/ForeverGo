@@ -71,6 +71,16 @@ class ScreenPlanTest {
     }
 
     @Test
+    fun overTheVirtualPadItNeverAsksForMoreThanTheRoom() {
+        val (maxWidth, maxHeight) = largest.split("x").map { it.toInt() }
+        for ((w, h) in listOf(1080 to 864, 2520 to 518, 2520 to 378, 1968 to 1048)) {
+            val plan = ScreenPlan(fitted, { true }).apply { onGameWindow(); onSurface(w, h) }
+            val (width, height) = plan.next("0x0")!!.split("x").map { it.toInt() }
+            assertTrue("$width x $height in $largest", width <= maxWidth && height <= maxHeight)
+        }
+    }
+
+    @Test
     fun everyFoldFitsTheSizeWineStartsWith() {
         val (maxWidth, maxHeight) = largest.split("x").map { it.toInt() }
         for ((w, h) in listOf(2520 to 1080, 2184 to 1968, 1968 to 2184, 2000 to 2000, 2160 to 1080)) {

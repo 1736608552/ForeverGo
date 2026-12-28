@@ -6,6 +6,8 @@ import app.gamenative.PrefManager
 import app.gamenative.events.AndroidEvent
 import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.wow.touch.BeaconState
+import app.gamenative.wow.touch.TouchSettings
+import app.gamenative.wow.touch.UiMode
 import com.winlator.WindowResizeTest
 import com.winlator.xconnector.XInputStream
 import com.winlator.xserver.Bitmask
@@ -178,6 +180,31 @@ class GameScreenTest {
         FishingMode.inWorld(BeaconState(1))
         assertFalse("not again by itself", FishingMode.on)
         assertEquals("1466x628", screen.toString())
+    }
+
+    /** A phone without a hinge: only the surface changes, as WowTouchLayer makes it smaller and gives it back. */
+    @Test
+    fun theVirtualPadResizesARunningGameBothTimes() {
+        val context = RuntimeEnvironment.getApplication()
+        play()
+        TouchSettings.setVirtualPad(context, true)
+        repeat(2) {
+            TouchSettings.setUiMode(context, UiMode.VIRTUAL_PAD)
+            VirtualPadMode.follow(context)
+            gameScreen.onSurface(1080, 864)
+            pass(2)
+            assertEquals("landscape, on a phone held upright", "1072x858", screen.toString())
+            gameScreen.onSurface(2520, 518)
+            pass(2)
+            assertEquals("the widest the game has room for", 2.45f, screen.width.toFloat() / screen.height, 0.02f)
+
+            TouchSettings.setUiMode(context, UiMode.AUTO)
+            VirtualPadMode.follow(context)
+            gameScreen.onSurface(2520, 1080)
+            pass(2)
+            assertEquals("1466x628", screen.toString())
+        }
+        TouchSettings.setVirtualPad(context, false)
     }
 
     @Test

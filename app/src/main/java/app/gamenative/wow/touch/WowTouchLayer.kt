@@ -2,9 +2,11 @@ package app.gamenative.wow.touch
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -15,6 +17,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import app.gamenative.wow.FishingMode
+import app.gamenative.wow.VirtualPadMode
 import com.winlator.widget.TouchpadView
 import com.winlator.xserver.WindowManager
 import com.winlator.xserver.XServer
@@ -35,16 +38,28 @@ object WowTouchLayer {
     var root: View? = null
         private set
 
-    fun attach(host: FrameLayout, xServer: XServer, touchpadView: TouchpadView, showKeyboard: () -> Unit, hideKeyboard: () -> Unit, typeText: (String) -> Unit, openQuickMenu: () -> Unit) {
+    fun attach(
+        host: FrameLayout,
+        xServer: XServer,
+        touchpadView: TouchpadView,
+        showKeyboard: () -> Unit,
+        hideKeyboard: () -> Unit,
+        typeText: (String) -> Unit,
+        openQuickMenu: () -> Unit,
+        gameHost: View? = null,
+    ) {
         val context = host.context
         val sink = XServerTouchSink(xServer, touchpadView, showKeyboard, hideKeyboard)
         val haptics = TouchHaptics(context)
         val layer = Layer(context).apply {
             isMotionEventSplittingEnabled = true
             clipChildren = false   // the voice transcript bubble draws outside its button
+            this.gameHost = gameHost
+            this.touchpadView = touchpadView
         }
         val cursor = CursorGestureView(context, sink)
         haptics.view = cursor
+        layer.cursorView = cursor
         layer.addView(cursor)
         layer.xWidth = xServer.screenInfo.width.toInt()
         layer.xHeight = xServer.screenInfo.height.toInt()
@@ -52,6 +67,18 @@ object WowTouchLayer {
         layer.letterboxed = { xServer.renderer.isLetterboxed }
         layer.shield = View(context).apply { visibility = View.INVISIBLE; setOnTouchListener { _, _ -> true } }
         layer.addView(layer.shield)
+        val deck = VirtualGamepadDeckView(
+            context,
+            onState = { if (layer.virtualPadActive) xServer.winHandler?.sendVirtualDeckState(it) },
+            onQuickMenu = { quickOptions() },
+            onToggleKeyboard = { layer.toggleKeyboard(sink) },
+        ).apply {
+            visibility = View.GONE
+            config = VirtualPadPrefs.load(context)
+        }
+        layer.virtualDeck = deck
+        layer.vpadConfig = deck.config
+        layer.addView(deck)
         val controls = TouchLayoutStore.load(context, TouchLayoutStore.profile()).elements
             // The voice button is always built, so its switch in the Quick Menu works at once: Sync hides it while it is off.
             .map { fishingKey(context, it) }
@@ -62,6 +89,7 @@ object WowTouchLayer {
         // The upright chat's typing line: Enter, the game's own way to start typing, so nothing typed there is the addon's.
         layer.typing = View(context).apply { visibility = View.GONE; setOnClickListener { if (TouchSession.beacon?.typing == true) sink.showKeyboard() else sink.tap(KeyButton.CHAT.chord) } }
         layer.addView(layer.typing)
+        layer.micView = controls.firstOrNull { (id, _) -> id == "mic" }?.second
         layer.addView(OpenerButton(context, menu = false) { it.toggleKeyboard(sink) })
         layer.addView(OpenerButton(context, menu = true) { quickOptions() })
         // The wheel already partitions the space around Use. A second shield here swallows neighbouring taps.
@@ -70,7 +98,7 @@ object WowTouchLayer {
         TouchSession.attach(context, sink)
         BeaconReader.arm(xServer.screenInfo.width.toInt())
         haptics.start()
-        val sync = Sync(context, sink, listOf("cursor" to cursor) + controls, layer, host)
+        val sync = Sync(context, sink, xServer, deck, listOf("cursor" to cursor) + controls, layer, host)
         layer.onConfig = sync::run
         val unlisten = TouchSession.listen(sync::run)
         TouchSession.onQuickMenu = openQuickMenu
@@ -234,9 +262,23 @@ object WowTouchLayer {
     }
 
     /** Session and beacon → which Android controls show, plus the IME following the addon's edit-box focus. */
-    private class Sync(private val context: Context, private val sink: TouchSink, private val controls: List<Pair<String, View>>, private val layer: Layer, private val host: View) {
+    private class Sync(
+        private val context: Context,
+        private val sink: TouchSink,
+        private val xServer: XServer,
+        private val deck: VirtualGamepadDeckView,
+        private val controls: List<Pair<String, View>>,
+        private val layer: Layer,
+        private val host: View,
+    ) {
         private var following = true
+        private var virtualPadOn = false
+        private var lastVpadConfig: VirtualPadConfig? = null
         private val handler = Handler(Looper.getMainLooper())
+        private val hingeTracker = VirtualPadHingeTracker(context) { hinge ->
+            layer.hinge = hinge
+            layer.requestLayout()
+        }
         private val keyboard = KeyboardFollower(sink::showKeyboard, sink::hideKeyboard) { delay, task ->
             val run = Runnable(task)
             handler.postDelayed(run, delay)
@@ -256,17 +298,27 @@ object WowTouchLayer {
         fun release() {
             keyboard.forceHide()
             handler.removeCallbacks(panPoll)
+            hingeTracker.stop()
+            deck.releaseAll()
+            if (virtualPadOn) {
+                virtualPadOn = false
+                layer.virtualPadActive = false
+                xServer.winHandler?.setVirtualDeckActive(false)
+                VirtualPadMode.end()
+                layer.restoreGameViewport()
+            }
             lift(0f)
         }
 
         private fun pan() {
             val ime = ViewCompat.getRootWindowInsets(layer)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
             val at = IntArray(2).also(layer::getLocationInWindow)
-            val covered = at[1] + layer.pan + layer.height - (layer.rootView.height - ime)
+            val viewH = if (layer.virtualPadActive && layer.gameBottom > 0) layer.gameBottom else layer.height
+            val covered = at[1] + layer.pan + viewH - (layer.rootView.height - ime)
             val box = TouchSession.ui?.edit.takeIf { following }
             // With the keyboard up a tap on the line is for the game.
             layer.typing?.visibility = if (ime == 0 && TouchSession.ui?.fishing == true && TouchSession.mode == SessionMode.TOUCH && TouchSession.ui?.chat == true && TouchSession.beacon?.window == false) View.VISIBLE else View.GONE
-            lift(KeyboardPan.shift(box, layer.height.toFloat(), covered.coerceAtLeast(0f), PAN_MARGIN_DP * layer.resources.displayMetrics.density))
+            lift(KeyboardPan.shift(box, viewH.toFloat(), covered.coerceAtLeast(0f), PAN_MARGIN_DP * layer.resources.displayMetrics.density))
         }
 
         private fun lift(shift: Float) {
@@ -275,9 +327,33 @@ object WowTouchLayer {
             host.translationY = -shift
         }
 
-
         fun run() {
             val (beacon, mode) = TouchSession.beacon to TouchSession.mode
+            val vpad = TouchSettings.uiMode(context) == UiMode.VIRTUAL_PAD
+            val vpadConfig = if (vpad) VirtualPadPrefs.load(context) else VirtualPadConfig()
+            val configChanged = vpad && vpadConfig != lastVpadConfig
+
+            if (vpad != virtualPadOn || configChanged) {
+                // First: the game's size and the screen's turn below depend on it.
+                VirtualPadMode.follow(context)
+                virtualPadOn = vpad
+                lastVpadConfig = if (vpad) vpadConfig else null
+                layer.virtualPadActive = vpad
+                layer.vpadConfig = vpadConfig
+                deck.config = vpadConfig
+                deck.visibility = if (vpad) View.VISIBLE else View.GONE
+                if (vpad) {
+                    hingeTracker.start()
+                    xServer.winHandler?.setVirtualDeckActive(true)
+                } else {
+                    hingeTracker.stop()
+                    layer.hinge = null
+                    deck.releaseAll()
+                    xServer.winHandler?.setVirtualDeckActive(false)
+                    layer.restoreGameViewport()
+                }
+                layer.requestLayout()
+            }
             val config = context.resources.configuration
             val hardware = hardwareKeyboardConnected(config.keyboard, config.hardKeyboardHidden)
             val follow = followsTyping(mode, TouchSettings.bool(context, TouchOption.PAD_KEYBOARD), hardware)
@@ -302,6 +378,22 @@ object WowTouchLayer {
         private val density = resources.displayMetrics.density
         private val margin = TouchSpec.SHIELD_DP * density
         var typing: View? = null
+        private val tmpRect = RectF()
+        var cursorView: View? = null
+        var virtualDeck: VirtualGamepadDeckView? = null
+        var micView: View? = null
+        var gameHost: View? = null
+        var touchpadView: TouchpadView? = null
+        var virtualPadActive = false
+        var vpadConfig = VirtualPadConfig()
+        var hinge: HingeBand? = null
+        var gameBottom = 0
+        private var pendingViewportHeight: Int? = null
+        private val applyViewportTask = Runnable {
+            val targetH = pendingViewportHeight ?: return@Runnable
+            pendingViewportHeight = null
+            applyGameViewportNow(targetH)
+        }
         var fullscreen: () -> Boolean = { true }
         var letterboxed: () -> Boolean = { false }
         private var filled = false
@@ -315,6 +407,41 @@ object WowTouchLayer {
         var shielded: List<View> = emptyList()
         var xWidth = 0
         var xHeight = 0
+
+        fun restoreGameViewport() {
+            removeCallbacks(applyViewportTask)
+            pendingViewportHeight = null
+            applyGameViewportNow(ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+
+        private fun scheduleGameViewport(split: Boolean, heightPx: Int) {
+            val targetH = if (split) heightPx else ViewGroup.LayoutParams.MATCH_PARENT
+            val needsChange = listOfNotNull(gameHost, touchpadView).any { (it.layoutParams?.height ?: ViewGroup.LayoutParams.MATCH_PARENT) != targetH }
+            if (!needsChange) return
+            if (isInLayout) {
+                if (pendingViewportHeight != targetH) {
+                    pendingViewportHeight = targetH
+                    removeCallbacks(applyViewportTask)
+                    post(applyViewportTask)
+                }
+            } else {
+                removeCallbacks(applyViewportTask)
+                pendingViewportHeight = null
+                applyGameViewportNow(targetH)
+            }
+        }
+
+        private fun applyGameViewportNow(targetH: Int) {
+            listOfNotNull(gameHost, touchpadView).forEach { v ->
+                val lp = (v.layoutParams as? FrameLayout.LayoutParams)
+                    ?: FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, targetH, Gravity.TOP)
+                if (lp.height != targetH || lp.gravity != Gravity.TOP) {
+                    lp.height = targetH
+                    lp.gravity = Gravity.TOP
+                    v.layoutParams = lp
+                }
+            }
+        }
 
         /** The picture can be stretched or put back while the game runs, and the view isn't told. */
         fun followScaling() {
@@ -336,6 +463,7 @@ object WowTouchLayer {
         override fun onConfigurationChanged(newConfig: Configuration) {
             super.onConfigurationChanged(newConfig)
             onConfig?.invoke()
+            requestLayout()
         }
 
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -352,7 +480,7 @@ object WowTouchLayer {
         // while invisible; visible, it would also take every later finger landing anywhere, being full screen.
         private fun dispatchShielded(ev: MotionEvent): Boolean {
             val (action, shield) = ev.actionMasked to shield
-            if (shield == null || (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_POINTER_DOWN)) return super.dispatchTouchEvent(ev)
+            if (virtualPadActive || shield == null || (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_POINTER_DOWN)) return super.dispatchTouchEvent(ev)
 
             val i = ev.actionIndex
             val rects = shielded.filter { it.visibility == VISIBLE }.map { floatArrayOf(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) }
@@ -366,8 +494,19 @@ object WowTouchLayer {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val (w, h) = MeasureSpec.getSize(widthMeasureSpec) to MeasureSpec.getSize(heightMeasureSpec)
             setMeasuredDimension(w, h)
-            fun exactly(px: Float) = MeasureSpec.makeMeasureSpec(px.toInt(), MeasureSpec.EXACTLY)
+            fun exactly(px: Float) = MeasureSpec.makeMeasureSpec(px.toInt().coerceAtLeast(0), MeasureSpec.EXACTLY)
+            val vpadBounds = if (virtualPadActive) VirtualPadLayout.computeBounds(w, h, density, hinge, vpadConfig) else null
+            gameBottom = vpadBounds?.gameBottom ?: h
             children.forEach { child ->
+                if (child === virtualDeck) {
+                    val dh = if (vpadBounds != null) (h - vpadBounds.deckTop).coerceAtLeast(0) else 0
+                    child.measure(exactly(w.toFloat()), exactly(dh.toFloat()))
+                    return@forEach
+                }
+                if (child === cursorView && vpadBounds != null) {
+                    child.measure(exactly(w.toFloat()), exactly(vpadBounds.gameBottom.toFloat()))
+                    return@forEach
+                }
                 val (cw, ch) = placed(child, w, h)?.let { TouchLayoutStore.sizePx(it.id, it.scale, w.toFloat(), h.toFloat(), density) } ?: (w.toFloat() to h.toFloat())
                 child.measure(exactly(cw), exactly(ch))
             }
@@ -377,14 +516,45 @@ object WowTouchLayer {
             val (w, h) = right - left to bottom - top
             val safe = TouchLayoutStore.safeArea(context)
             filled = fullscreen()
+            val vpadBounds = if (virtualPadActive) VirtualPadLayout.computeBounds(w, h, density, hinge, vpadConfig) else null
+            gameBottom = vpadBounds?.gameBottom ?: h
+            if (vpadBounds != null) {
+                scheduleGameViewport(vpadBounds.split, vpadBounds.gameBottom)
+            } else {
+                scheduleGameViewport(split = false, heightPx = ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+            val deck = virtualDeck
+            if (deck != null) {
+                if (vpadBounds != null) {
+                    deck.overlayMode = !vpadBounds.split
+                    deck.layout(0, vpadBounds.deckTop, w, h)
+                } else {
+                    deck.layout(0, 0, 0, 0)
+                }
+            }
+            val viewH = vpadBounds?.gameBottom ?: h
             children.forEach { child ->
-                if (child is OpenerButton) return@forEach child.place(w, h, safe)
+                if (child === deck) return@forEach
+                if (child === cursorView) {
+                    return@forEach child.layout(0, 0, w, viewH)
+                }
+                if (child === micView && vpadBounds != null && deck != null) {
+                    deck.micSlotRect(tmpRect)
+                    if (!tmpRect.isEmpty) {
+                        val ml = tmpRect.left.roundToInt()
+                        val mt = (vpadBounds.deckTop + tmpRect.top).roundToInt()
+                        val mr = tmpRect.right.roundToInt()
+                        val mb = (vpadBounds.deckTop + tmpRect.bottom).roundToInt()
+                        return@forEach child.layout(ml, mt, mr, mb)
+                    }
+                }
+                if (child is OpenerButton) return@forEach child.place(w, viewH, safe)
                 if (child === typing) return@forEach TouchLayoutStore.typingLine(w, h, density).let { (l, t, r, b) -> child.layout(l, t, r, b) }
                 val p = placed(child, w, h)
-                if (p == null) return@forEach child.layout(0, 0, w, h)
+                if (p == null) return@forEach child.layout(0, 0, w, viewH)
                 if (p.id == "key:USE") {
                     val rect = use ?: return@forEach child.layout(0, 0, 0, 0)
-                    val (l, t, r, b) = useBounds(rect, w, h, xWidth, xHeight, fullscreen())
+                    val (l, t, r, b) = useBounds(rect, w, viewH, xWidth, xHeight, fullscreen())
                     return@forEach child.layout(l, t, r, b)
                 }
                 val (l, t) = TouchLayoutStore.bounds(p, w.toFloat(), h.toFloat(), density, safe)
