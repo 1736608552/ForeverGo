@@ -66,8 +66,8 @@ local function layout()
 		local s = math.min(cap, cap * ns.Get("bagScale"))
 		if w > 0 and h > 0 then
 			local room = W * (ns.Fishing() and 0.9 or 0.46)
-			local panelRight = not onLeft and ns.PanelRight()
-			local free = onLeft and (ns.panelLeft or W) - gutter - ns.LeftInset() or panelRight and not saved and W - panelRight - gutter - gutter
+			local panelRight = not onLeft and not ns.Fishing() and ns.PanelRight()
+			local free = onLeft and (ns.panelLeft or W) - gutter - ns.LeftInset() or panelRight and not saved and W - panelRight - gutter - gutter or ns.Fishing() and W - ns.Cutout() - 2 * gutter
 			if free then room = math.min(room, free) end
 			s = math.min(s, (H - top - bottom) / math.max(h, sideH))
 			if room > 0 then s = math.min(s, room / w) end
@@ -76,6 +76,9 @@ local function layout()
 			while onLeft and room > 0 and (columnsWidth(frames, s, H - top - bottom) + side) * s > room + 0.01 do s = s * 0.98 end
 		end
 
+		-- Upright a window is as wide as the screen: the bags go under it, over its lower part when it is tall, never over the controls.
+		local under = ns.Fishing() and not onLeft and ns.PanelBottom and ns.PanelBottom()
+		if under then top = math.max(top, math.min(under + ns.Dp(10), H - bottom - math.max(h, sideH) * s)) end
 		local right, down = gutter, top
 		if saved then right, down = clamp(saved.right, saved.top, (w + side) * s, math.max(h, sideH) * s) end
 		local avail = H - top - bottom

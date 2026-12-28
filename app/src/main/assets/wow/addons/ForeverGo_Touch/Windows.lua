@@ -68,7 +68,7 @@ end
 
 local info, rights, pending, known = {}, {}, {}, {}
 local closes = setmetatable({}, { __mode = "k" })
-local current, dim, loggedIn, refresh
+local current, dim, loggedIn, refresh, panelDown
 
 local function safe(fn, ...)
 	local ok, err = pcall(fn, ...)
@@ -358,6 +358,9 @@ end
 -- Right edge talents must stay left of: the minimap and the wheel (on the grid the default one), whichever is further left, minus 8 dp.
 local function talentLimit(W)
 	local limit = W - ns.Grid().R
+	-- Upright the minimap and the wheel are above and below it: it would end up a third of the screen wide.
+	if ns.Fishing() then return limit end
+
 	local wheel = ns.Wheel
 	local reach = wheel and wheel.Reach and wheel.GEO and wheel.Reach(wheel.GEO)
 	if ns.GridSpot and ns.GridSpot("wheel") then reach = ns.WHEEL_REACH_DP end
@@ -487,6 +490,19 @@ local function apply(name, force)
 	end
 end
 
+-- The lowest edge of the open windows, down from the top of the screen in UIParent units, or nil. Bags.lua puts the bags under it upright.
+function ns.PanelBottom()
+	local _, H = ns.Screen()
+	local down
+	for name in pairs(rights) do
+		local frame = info[name].frame
+		local bottom = frame:IsShown() and num(frame:GetBottom())
+		if bottom then down = math.max(down or 0, H - bottom * frame:GetScale()) end
+	end
+
+	return down
+end
+
 local function bagsShown() return #ns.BagsShown() > 0 end
 
 -- Spellbook only: the wheel stays solid so a spell can be dragged onto it. Other spell frames still fade the HUD.
@@ -575,6 +591,12 @@ function refresh()
 		end
 	end
 	ns.SetPanelRight(right)
+	-- Upright most windows end at the same right edge, so that alone does not tell the bags to move.
+	local down = ns.Fishing() and ns.PanelBottom() or nil
+	if down ~= panelDown then
+		panelDown = down
+		if ns.LayoutBags then ns.LayoutBags() end
+	end
 	updateDim(right)
 	syncSheet(right or (ns.On("bags") and bagsShown()))
 end

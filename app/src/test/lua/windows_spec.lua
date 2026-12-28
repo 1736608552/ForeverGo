@@ -326,6 +326,28 @@ do
 	ns.Wheel, ns.GridSpot = nil, nil
 end
 
+-- Upright neither of them is beside the talents: they are as wide as any other window there, and the bags hear how far down a window goes.
+do
+	local own, W = _G.ClassTalentFrame, ns.Screen()
+	local wasFishing, moved = ns.Fishing, 0
+	ns.Fishing, ns.LayoutBags = function() return true end, function() moved = moved + 1 end
+	ns.Wheel = { GEO = {}, Reach = function() return 300 end }
+	_G.MinimapCluster = { GetLeft = function() return W * 0.6 end }
+	own.w = 2400
+	blizzShow(own)
+	assert(math.abs(panelRight - (W - ns.Dp(16))) < 1e-6, "talents over the whole width upright " .. panelRight)
+	blizzHide(own)
+	moved, char.bottom = 0, 100
+	blizzShow(char)
+	local _, H = ns.Screen()
+	assert(math.abs(ns.PanelBottom() - (H - 100 * char.scale)) < 1e-6 and moved == 1, "the bags go under the window")
+	tick()
+	assert(moved == 1, "once")
+	blizzHide(char)
+	assert(ns.PanelBottom() == nil and moved == 2, "and back up")
+	ns.Fishing, ns.LayoutBags, ns.Wheel, _G.MinimapCluster, char.bottom = wasFishing, nil, nil, nil, nil
+end
+
 -- width from the layout attribute when Blizzard set one (read only)
 char.attrs["UIPanelLayout-width"] = 400
 blizzShow(char)
