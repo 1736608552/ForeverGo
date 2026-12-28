@@ -14,6 +14,8 @@ import app.gamenative.ui.screen.wow.largestScreenSize
 import app.gamenative.wow.debug.DevLog
 import app.gamenative.wow.touch.TouchAddonInstaller
 import app.gamenative.wow.touch.TouchSession
+import app.gamenative.wow.touch.TouchSettings
+import app.gamenative.wow.touch.UiMode
 import com.winlator.core.WineRegistryEditor
 import com.winlator.xenvironment.components.BionicProgramLauncherComponent
 import com.winlator.xserver.Window
@@ -176,9 +178,10 @@ class GameScreen internal constructor(
         private val background by lazy { Executors.newSingleThreadExecutor { Thread(it, "GameScreen").apply { isDaemon = true } } }
         private var current: GameScreen? = null
 
-        /** Phones with a hinge. Everything else keeps the size of its launch, as before. */
+        /** Phones with a hinge, or Virtual pad mode (which resizes the game into the top viewport). */
         fun follows(context: Context) = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE) &&
+            (context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE) ||
+                TouchSettings.uiMode(context) == UiMode.VIRTUAL_PAD) &&
             runCatching { context.assets.open(ASSET).use { it.read() >= 0 } }.getOrDefault(false)
 
         /** The size Wine and the X server start with. */

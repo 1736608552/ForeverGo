@@ -420,7 +420,10 @@ fun XServerScreen(
 
     PluviaApp.events.emit(
         AndroidEvent.SetAllowedOrientation(
-            PrefManager.allowedOrientation,
+            app.gamenative.wow.touch.VirtualPadLayout.allowedOrientations(
+                app.gamenative.wow.touch.TouchSettings.uiMode(context),
+                app.gamenative.wow.touch.VirtualPadPrefs.load(context),
+            ),
         ),
     )
 
@@ -2115,11 +2118,19 @@ fun XServerScreen(
             }
             PluviaApp.xServerView = xServerView
 
+            val initialVpadHeight = if (container.isTouchscreenMode && app.gamenative.wow.touch.TouchSettings.uiMode(context) == app.gamenative.wow.touch.UiMode.VIRTUAL_PAD) {
+                val cfg = app.gamenative.wow.touch.VirtualPadPrefs.load(context)
+                val b = app.gamenative.wow.touch.VirtualPadLayout.computeBounds(dm.widthPixels, dm.heightPixels, dm.density, config = cfg)
+                if (b.split && b.gameBottom > 0) b.gameBottom else ViewGroup.LayoutParams.MATCH_PARENT
+            } else {
+                ViewGroup.LayoutParams.MATCH_PARENT
+            }
             val gameHost = FrameLayout(context).apply {
-                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, initialVpadHeight, android.view.Gravity.TOP)
             }
             frameLayout.addView(gameHost)
             gameHost.addView(xServerView as View)
+            PluviaApp.touchpadView?.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, initialVpadHeight, android.view.Gravity.TOP)
             frameLayout.addView(PluviaApp.touchpadView)
 
             PluviaApp.inputControlsManager = InputControlsManager(context)
@@ -2207,6 +2218,7 @@ fun XServerScreen(
                     { PluviaApp.imeInputReceiver?.hideKeyboard() },
                     { PluviaApp.imeInputReceiver?.pasteText(it) },
                     openQuickMenu,
+                    gameHost = gameHost,
                 )
                 syncDesktopPointer()
             }

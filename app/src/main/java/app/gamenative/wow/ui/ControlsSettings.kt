@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -87,20 +88,26 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
         SettingsHeading(stringResource(R.string.fw_set_play_with), stringResource(R.string.fw_set_play_with_tip))
 
         // The same UI mode as the in-game Quick Menu.
-        Row(Modifier.height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            UiMode.entries.forEach { choice ->
-                FwPickCard(
-                    title = stringResource(UiModeLabels.getValue(choice)),
-                    selected = choice == mode,
-                    onClick = {
-                        mode = choice
-                        TouchSettings.setUiMode(context, choice)
-                    },
-                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 68.dp),
-                    icon = UI_MODE_ICONS.getValue(choice),
-                    tall = true,
-                    tight = !twoColumns,
-                )
+        val rows = if (twoColumns) listOf(UiMode.entries) else UiMode.entries.chunked(3)
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            rows.forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { choice ->
+                        FwPickCard(
+                            title = stringResource(UiModeLabels.getValue(choice)),
+                            selected = choice == mode,
+                            onClick = {
+                                mode = choice
+                                TouchSettings.setUiMode(context, choice)
+                            },
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 68.dp),
+                            icon = UI_MODE_ICONS.getValue(choice),
+                            tall = true,
+                            tight = !twoColumns,
+                        )
+                    }
+                    if (!twoColumns && row.size < 3) repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
@@ -110,6 +117,8 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
             {
                 FwGroup {
                     FwNavRow(stringResource(R.string.fw_touch_controls), { onOpen(SettingsPage.TOUCH) }, tall, tip = stringResource(R.string.fw_set_touch_controls_tip), icon = FwIcons.Layout)
+
+                    FwNavRow(stringResource(R.string.fw_qm_ui_mode_virtual_pad), { onOpen(SettingsPage.VIRTUAL_PAD) }, tall, tip = stringResource(R.string.fw_set_virtual_pad_tip), icon = FwIcons.Phone)
 
                     FwNavRow(
                         stringResource(R.string.fw_qm_ui_mode_pad),
@@ -158,7 +167,11 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     }
 }
 
-private val UI_MODE_ICONS = mapOf(UiMode.AUTO to FwIcons.Auto, UiMode.TOUCH to FwIcons.Touch, UiMode.PAD to FwIcons.Controller, UiMode.DESKTOP to FwIcons.Desktop)
+private val UI_MODE_ICONS = mapOf(
+    UiMode.AUTO to FwIcons.Auto, UiMode.TOUCH to FwIcons.Touch,
+    UiMode.PAD to FwIcons.Controller, UiMode.VIRTUAL_PAD to FwIcons.Layout,
+    UiMode.DESKTOP to FwIcons.Desktop,
+)
 
 /** The first connected controller's name, kept up to date while it's shown. */
 @Composable

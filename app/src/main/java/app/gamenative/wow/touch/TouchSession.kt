@@ -20,7 +20,7 @@ data class SessionStep(val changed: Boolean = false, val send: Control? = null)
 fun sessionMode(uiMode: UiMode, handoff: Boolean, pads: Int) = when (uiMode) {
     UiMode.AUTO -> if (handoff && pads > 0) SessionMode.PAD else SessionMode.TOUCH
     UiMode.TOUCH -> SessionMode.TOUCH
-    UiMode.PAD -> SessionMode.PAD
+    UiMode.PAD, UiMode.VIRTUAL_PAD -> SessionMode.PAD
     UiMode.DESKTOP -> SessionMode.DESKTOP
 }
 
@@ -148,6 +148,8 @@ class TouchPadClaim {
 
     fun onStick(x: Float, y: Float) { if (x != 0f || y != 0f) claimed = true }
 
+    fun claim() { claimed = true }
+
     fun slotConnected(physical: Boolean, overlayPad: Boolean) = physical || overlayPad || claimed
 }
 
@@ -250,7 +252,7 @@ object TouchSession {
             val fresh = freshBeacon(beacon, beaconAt, BeaconReader.sampleAt, now)
             apply(current.tick(now, fresh))
             if (screenTries > 0 && now - screenToldAt >= SCREEN_RESEND_MS) if (fresh == null) tellScreen(now) else screenTries = 0
-            if (mode == SessionMode.TOUCH && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
+            if ((mode == SessionMode.TOUCH || TouchSettings.uiMode(ctx) == UiMode.VIRTUAL_PAD) && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
             if (play.tick(now, inGame = fresh != null)) GraphicsRecovery.onWorking()
             handler.postDelayed(this, TICK_MS)
         }

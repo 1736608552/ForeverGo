@@ -331,9 +331,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // ForeverGo is landscape only: portrait and unspecified requests fall back to sensor landscape.
+    // ForeverGo is landscape by default; Virtual pad mode explicitly requests portrait + landscape.
     private fun setOrientationTo(conformTo: EnumSet<Orientation>) {
+        val allowsPortrait = conformTo.contains(Orientation.PORTRAIT) || conformTo.contains(Orientation.REVERSE_PORTRAIT)
+        val allowsLandscape = conformTo.contains(Orientation.LANDSCAPE) || conformTo.contains(Orientation.REVERSE_LANDSCAPE)
         requestedOrientation = when {
+            allowsPortrait && allowsLandscape -> ActivityInfo.SCREEN_ORIENTATION_USER
+            allowsPortrait -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             conformTo.contains(Orientation.LANDSCAPE) && !conformTo.contains(Orientation.REVERSE_LANDSCAPE) -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             conformTo.contains(Orientation.REVERSE_LANDSCAPE) && !conformTo.contains(Orientation.LANDSCAPE) -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
             else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
