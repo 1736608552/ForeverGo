@@ -205,15 +205,11 @@
     <string name="fw_addon_job_downloading">Henter %1$s MB</string>
     <string name="fw_addon_job_downloading_of">Henter %1$s af %2$s MB</string>
     <string name="fw_addon_job_failed">Mislykkedes</string>
+    <string name="fw_addon_updated">Opdateret</string>
     <string name="fw_addon_job_failed_because">Sidste forsøg mislykkedes: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">I kø</string>
     <string name="fw_addon_job_unpacking">Udpakker</string>
-    <string name="fw_addon_jobs_failed">%1$d mislykkedes (%2$s)</string>
-    <string name="fw_addon_jobs_installed">%1$d installeret</string>
-    <string name="fw_addon_jobs_installing">Installerer addons · %1$d af %2$d færdige</string>
-    <string name="fw_addon_jobs_updated">%1$d opdateret</string>
-    <string name="fw_addon_jobs_updating">Opdaterer addons · %1$d af %2$d færdige</string>
     <string name="fw_addon_linking">Forbinder %1$s</string>
     <string name="fw_addon_not_linked">Ikke forbundet</string>
     <string name="fw_addon_downloads">%1$s downloads</string>
@@ -224,7 +220,6 @@
     <string name="fw_addon_sites_unreachable">Kunne ikke nå addon-siderne. Tjek din forbindelse.</string>
     <string name="fw_addon_curseforge_unavailable">CurseForge-søgning er ikke tilgængelig lige nu. Du kan stadig tilføje en addon fra et GitHub-link med +-knappen.</string>
     <string name="fw_addon_suggestion">Forbind til %1$s af %2$s (CurseForge)?</string>
-    <string name="fw_addon_updating">Opdaterer %1$s</string>
     <string name="fw_addon_version_unknown">Ingen spilversion angivet. Det virker måske ikke i %1$s.</string>
     <string name="fw_addon_version_unknown_forever">Ingen spilversion angivet. Det virker måske ikke i Forever.</string>
     <string name="fw_addons">Addons</string>

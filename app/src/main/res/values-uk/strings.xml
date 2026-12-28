@@ -256,15 +256,11 @@
     <string name="fw_addon_job_downloading">Завантаження: %1$s MB</string>
     <string name="fw_addon_job_downloading_of">Завантаження: %1$s з %2$s MB</string>
     <string name="fw_addon_job_failed">Збій</string>
+    <string name="fw_addon_updated">Оновлено</string>
     <string name="fw_addon_job_failed_because">Остання спроба не вдалася: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">У черзі</string>
     <string name="fw_addon_job_unpacking">Розпакування</string>
-    <string name="fw_addon_jobs_failed">Збоїв: %1$d (%2$s)</string>
-    <string name="fw_addon_jobs_installed">Встановлено: %1$d</string>
-    <string name="fw_addon_jobs_installing">Встановлення аддонів · готово %1$d з %2$d</string>
-    <string name="fw_addon_jobs_updated">Оновлено: %1$d</string>
-    <string name="fw_addon_jobs_updating">Оновлення аддонів · готово %1$d з %2$d</string>
     <string name="fw_addon_linking">Прив\'язування %1$s</string>
     <string name="fw_addon_not_linked">Не прив\'язано</string>
     <string name="fw_addon_downloads">Завантажень: %1$s</string>
@@ -275,7 +271,6 @@
     <string name="fw_addon_sites_unreachable">Не вдалося підключитися до сайтів аддонів. Перевірте з\'єднання.</string>
     <string name="fw_addon_curseforge_unavailable">Пошук на CurseForge зараз недоступний. Аддон усе ще можна додати за посиланням GitHub кнопкою +.</string>
     <string name="fw_addon_suggestion">Прив\'язати до %1$s від %2$s (CurseForge)?</string>
-    <string name="fw_addon_updating">Оновлення %1$s</string>
     <string name="fw_addon_version_unknown">Версію гри не вказано. У %1$s може не працювати.</string>
     <string name="fw_addon_version_unknown_forever">Версію гри не вказано. У Forever може не працювати.</string>
     <string name="fw_addons">Аддони</string>

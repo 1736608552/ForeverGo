@@ -127,15 +127,11 @@
     <string name="fw_addon_job_downloading">Загрузка: %1$s MB</string>
     <string name="fw_addon_job_downloading_of">Загрузка: %1$s из %2$s MB</string>
     <string name="fw_addon_job_failed">Сбой</string>
+    <string name="fw_addon_updated">Обновлено</string>
     <string name="fw_addon_job_failed_because">Последняя попытка не удалась: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">В очереди</string>
     <string name="fw_addon_job_unpacking">Распаковка</string>
-    <string name="fw_addon_jobs_failed">Сбоев: %1$d (%2$s)</string>
-    <string name="fw_addon_jobs_installed">Установлено: %1$d</string>
-    <string name="fw_addon_jobs_installing">Установка аддонов · готово %1$d из %2$d</string>
-    <string name="fw_addon_jobs_updated">Обновлено: %1$d</string>
-    <string name="fw_addon_jobs_updating">Обновление аддонов · готово %1$d из %2$d</string>
     <string name="fw_addon_linking">Привязка %1$s</string>
     <string name="fw_addon_not_linked">Не привязан</string>
     <string name="fw_addon_downloads">Загрузок: %1$s</string>
@@ -146,7 +142,6 @@
     <string name="fw_addon_sites_unreachable">Не удалось подключиться к сайтам аддонов. Проверьте подключение.</string>
     <string name="fw_addon_curseforge_unavailable">Поиск на CurseForge сейчас недоступен. Аддон по-прежнему можно добавить по ссылке GitHub кнопкой +.</string>
     <string name="fw_addon_suggestion">Привязать к %1$s от %2$s (CurseForge)?</string>
-    <string name="fw_addon_updating">Обновление %1$s</string>
     <string name="fw_addon_version_unknown">Версия игры не указана. В %1$s может не работать.</string>
     <string name="fw_addon_version_unknown_forever">Версия игры не указана. В Forever может не работать.</string>
     <string name="fw_addons">Аддоны</string>

@@ -205,15 +205,11 @@
     <string name="fw_addon_job_downloading">Baixando %1$s MB</string>
     <string name="fw_addon_job_downloading_of">Baixando %1$s de %2$s MB</string>
     <string name="fw_addon_job_failed">Falhou</string>
+    <string name="fw_addon_updated">Atualizado</string>
     <string name="fw_addon_job_failed_because">A última tentativa falhou: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">Na fila</string>
     <string name="fw_addon_job_unpacking">Descompactando</string>
-    <string name="fw_addon_jobs_failed">%1$d com falha (%2$s)</string>
-    <string name="fw_addon_jobs_installed">%1$d instalados</string>
-    <string name="fw_addon_jobs_installing">Instalando addons · %1$d de %2$d concluídos</string>
-    <string name="fw_addon_jobs_updated">%1$d atualizados</string>
-    <string name="fw_addon_jobs_updating">Atualizando addons · %1$d de %2$d concluídos</string>
     <string name="fw_addon_linking">Vinculando %1$s</string>
     <string name="fw_addon_not_linked">Não vinculado</string>
     <string name="fw_addon_downloads">%1$s downloads</string>
@@ -224,7 +220,6 @@
     <string name="fw_addon_sites_unreachable">Não foi possível acessar os sites de addons. Verifique sua conexão.</string>
     <string name="fw_addon_curseforge_unavailable">A busca no CurseForge não está disponível no momento. Você ainda pode adicionar um addon por um link do GitHub com o botão +.</string>
     <string name="fw_addon_suggestion">Vincular a %1$s de %2$s (CurseForge)?</string>
-    <string name="fw_addon_updating">Atualizando %1$s</string>
     <string name="fw_addon_version_unknown">Nenhuma versão do jogo informada. Pode não funcionar no %1$s.</string>
     <string name="fw_addon_version_unknown_forever">Nenhuma versão do jogo informada. Pode não funcionar no Forever.</string>
     <string name="fw_addons">Addons</string>
