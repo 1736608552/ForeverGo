@@ -272,7 +272,7 @@ local function uprightRects(g)
 		player = player, pet = pet, target = target, focus = focus, tabs = box(side, columnTop, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP)), tracker = tracker, party = party,
 		minimap = minimap, buff = buff, debuff = debuff, cast = cast, tipB = low - gap, stickTop = g.h - ns.Dp(U.row),
 		xp = box(0, 0, g.w, ns.Dp(XP_H_DP)), chat = chat, errors = box(side, top + ns.Dp(UP.errors), g.w - 2 * side, ns.Dp(40)),
-		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(U.latch), g.h - ns.Dp(U.row) - vh, vw, vh),
+		loot = box((g.w - lootW) / 2, math.max(g.T, low - gap - lootH), lootW, lootH), vehicle = box(ns.Dp(U.latch), g.h - ns.Dp(ns.FishingRowWidth and U.controls or U.row) - vh, vw, vh),
 	}
 end
 
