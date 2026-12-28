@@ -438,84 +438,86 @@ for _, fight in ipairs({ false, true }) do
 end
 CHAT_FRAMES, ChatFrame1, ChatFrame3, GeneralDockManager = nil, nil, nil, nil
 
--- A bite: one strong haptic, once a line and only on the player's own line, upright, with the switch on.
+-- A bite: one strong haptic, once a line and only on the player's own line, upright, with the switch on. It is the one sound about as
+-- loud as a splash; a throw is louder, the lake quieter.
+local SPLASH, THROW, LAKE = 0.78, 1, 0.33
 for _, on in ipairs({ true, false }) do
-	boot(wheelChar(), true)
-	world.resize(1360, 628)
-	ns.app.fishingBite = on or nil
-	local function taps()
-		local function flip() return math.floor(ns.BeaconV2.Payload()[1] / 32) % 2 end
-		local before, press = flip(), ns.BeaconBits()
-		ns.FishingBite()
-		assert(ns.BeaconBits() == press, "no tap")
-		return flip() ~= before and 1 or 0
-	end
-	assert(taps() == 0, "landscape")
-	turn(true)
-	assert(taps() == 0, "no line out")
-	channel("Hearthstone")
-	assert(taps() == 0, "another channel")
-	channel(FISHING)
-	local bound, before = text(world.bindings), saved()
-	did = {}
-	assert(taps() == (on and 1 or 0), "the bite")
-	assert(taps() == 0 and #did == 0 and text(world.bindings) == bound and saved() == before, "once, and nothing but the haptic")
-	channel(false)
-	channel(FISHING)
-	assert(taps() == (on and 1 or 0), "the next line")
-	turn(false)
-	assert(taps() == 0, "back in landscape")
-	channel(false)
-end
+	local newest, loud, volume, sound = 100, {}, 1, true
+	GetCVar = function(name) return name == "Sound_SFXVolume" and tostring(volume) or "1" end
+	PlaySound = function(_, _, _, _, _, level)
+		assert(level == 0, "heard by nobody")
+		if not sound then return end
 
--- The sound measurement for test builds: nothing without the logging, and with it only private lines.
-do
-	boot(wheelChar(), true)
-	world.resize(1360, 628)
-	local probe, newest, loud, noted, plain = nil, 100, {}, {}, CreateFrame
-	local function load()
-		CreateFrame = function(...) probe = plain(...) return probe end
-		assert(loadfile("app/src/main/assets/wow/addons/ForeverGo_Fishing/BiteProbe.lua"))("ForeverGo_Fishing", {})
-		CreateFrame = plain
-	end
-	GetCVar, StopSound = function() return "1" end, function() end
-	PlaySound = function(_, _, _, _, _, volume)
-		assert(volume == 0, "heard by nobody")
 		newest = newest + 1
 		return true, newest
 	end
-	C_Sound = { GetSoundScaledVolume = function(n) return loud[n] or 0 end }
-	C_GamePad = { SetVibration = function() end, StopVibration = function() end, IsEnabled = function() return true end }
-	C_Item.DoesItemExistByID = function() return true end
-	load()
-	assert(not probe, "off without the logging")
-	ns.debugOn, ns.Debug = true, function(_, text, _, private) assert(private) noted[#noted + 1] = text end
-	load()
-	ns.debugOn = nil
-	assert(#noted == 1 and noted[1]:find("lures", 1, true))
-	table.remove(noted)
-	local function look() probe.scripts.OnUpdate(probe, 0.2) end
+	StopSound = function(handle) assert(handle == newest) end
+	C_Sound = { GetSoundScaledVolume = function(handle) return loud[handle] or 0 end }
+	local function play(level)
+		newest = newest + 1
+		loud[newest] = level * volume
+	end
+	local function flip() return math.floor(ns.BeaconV2.Payload()[1] / 32) % 2 end
+	-- The haptics after a sound this loud, half a second long.
+	local function felt(level)
+		local count, last, press = 0, flip(), ns.BeaconBits()
+		if level then play(level) end
+		for _ = 1, 5 do
+			world.tick(0.1)
+			if flip() ~= last then count, last = count + 1, flip() end
+		end
+		assert(ns.BeaconBits() == press, "no tap")
+		return count
+	end
+	local function wait() for _ = 1, 31 do world.tick(0.1) end end
+	local bites = on and 1 or 0
+	boot(wheelChar(), true)
+	world.resize(1360, 628)
+	ns.app.fishingBite = on or nil
+	assert(felt(SPLASH) == 0, "landscape")
 	turn(true)
-	assert(not probe:IsShown(), "no line out")
+	wait()
+	assert(felt(SPLASH) == 0 and newest == 102, "no line out: nothing runs")
+	channel("Hearthstone")
+	wait()
+	assert(felt(SPLASH) == 0, "another channel")
 	channel(FISHING)
-	assert(probe:IsShown() and #noted == 2 and noted[2]:find("rumble", 1, true))
-	table.remove(noted)
-	look()
-	look()
-	assert(#noted == 1, "its own sounds are no news")
-	local sent = ns.BeaconV2.Payload()[1]
-	newest = newest + 1
-	loud[newest] = 0.4
-	look()
-	look()
-	assert(#noted == 2 and noted[2]:find("volume 0.400", 1, true), "one line for a new sound")
-	assert(ns.BeaconV2.Payload()[1] == sent, "and no bite from it")
-	PlaySound = function() end
-	look()
-	assert(#noted == 3 and not probe:IsShown(), "no sound, no more looks")
+	assert(felt() == 0 and felt(SPLASH) == 0, "a splash in the first seconds of the throw")
+	wait()
+	assert(felt() == 0 and felt(THROW) == 0 and felt(LAKE) == 0, "other sounds")
+	local bound, before = text(world.bindings), saved()
+	did = {}
+	assert(felt(SPLASH) == bites, "the bite")
+	assert(felt(SPLASH) == 0 and #did == 0 and text(world.bindings) == bound and saved() == before, "once, and nothing but the haptic")
+	-- Throw again: the state of the button stays, the line is new.
+	world.fire("UNIT_SPELLCAST_CHANNEL_START", "party1")
+	wait()
+	assert(felt(SPLASH) == 0, "another player's channel")
+	world.fire("UNIT_SPELLCAST_CHANNEL_START", "player")
+	assert(felt(SPLASH) == 0, "its first seconds")
+	wait()
+	assert(felt(SPLASH) == bites, "a new throw")
 	channel(false)
-	GetCVar, StopSound, PlaySound, C_Sound = nil, nil, nil, nil
+	wait()
+	assert(felt(SPLASH) == 0, "the line is in")
+	volume = 0.2
+	channel(FISHING)
+	wait()
+	assert(felt(LAKE) == 0 and felt(SPLASH) == bites, "the game turned down")
+	channel(false)
+	sound = false
+	channel(FISHING)
+	wait()
+	assert(felt() == 0, "the game muted")
+	sound, volume = true, 1
+	channel(false)
+	channel(FISHING)
+	wait()
+	turn(false)
+	assert(felt(SPLASH) == 0, "back in landscape")
+	channel(false)
 end
+PlaySound, StopSound, C_Sound = nil, nil, nil
 
 -- A character that can't fish: the main button is always the wheel's own.
 boot(wheelChar(), true)
@@ -548,12 +550,12 @@ boot(wheelChar(), nil)
 world.click(world.named.ForeverywhereTouchMenu)
 assert(ns.railOpen and not rail(), "no entry without the setting")
 
--- The buttons run on no timer and don't look at the bobber, the sound or the loot. What notices a bite can press nothing and hears no sound.
+-- The buttons run on no timer and don't look at the bobber, the sound or the loot. What notices a bite can press nothing.
 local function forbid(file, words)
 	local source = assert(io.open("app/src/main/assets/wow/addons/" .. file)):read("a"):gsub("%-%-[^\n]*", "")
 	for _, word in ipairs(words) do assert(not source:find(word), file .. ": " .. word) end
 end
 for _, file in ipairs({ "ForeverGo_Touch/Fishing.lua", "ForeverGo_Fishing/Button.lua" }) do forbid(file, { "OnUpdate", "C_Timer", "NewTicker", "softinteract", "SOUND", "UNIT_SPELLCAST", "LOOT", "Click%(" }) end
-forbid("ForeverGo_Fishing/Bite.lua", { "SOUND", "PlaySound", "Click", "Binding", "macro", "Secure", "SetAttribute", "InteractUnit", "C_Timer" })
+forbid("ForeverGo_Fishing/Bite.lua", { "softinteract", "Click", "Binding", "macro", "Secure", "SetAttribute", "InteractUnit", "C_Timer" })
 
 io.write("fishing_spec ok\n")

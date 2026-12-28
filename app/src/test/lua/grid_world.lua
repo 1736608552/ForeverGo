@@ -544,6 +544,7 @@ function GetCursorPosition() return world.mouse[1], H - world.mouse[2] end
 function IsMouseButtonDown() return world.down end
 function GetMouseFoci() return {} end
 function GetTime() return world.now end
+function GetCVar() return "1" end
 function time() return 1000 end
 function GetCVarBool() return true end
 function GetCVar() return "1" end

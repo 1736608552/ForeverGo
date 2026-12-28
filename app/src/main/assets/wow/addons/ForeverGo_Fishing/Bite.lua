@@ -1,70 +1,83 @@
 local ns = ForeverGoUI
 if not (ns and ns.app and ns.app.fishing) then return end
 -- A bite on the player's own line: the app vibrates once, and that is all. Nothing here casts, reels in or presses anything.
--- The bite is noticed from what the game tells addons while the player channels Fishing upright (Button.lua's state "reel"). It leaves the
--- game as the strong haptic any part of the addon can send (Haptics.lua), once a line. With the app's switch off nothing is sent.
+-- It leaves the game as the strong haptic any part of the addon can send (Haptics.lua), once a line. With the app's switch off nothing runs.
+--
+-- The game tells addons nothing about a bite, but how loud each sound it plays is. In 14 logged casts the splash was 0.75 to 0.83 of full
+-- volume, a throw 1.0, and nothing else came over 0.36 (2026-12-28). Sounds are numbered in the order they start: one of ours at
+-- volume 0, stopped at once, gives the newest number, and the ones before it are looked at. With the game's sound off there is no number.
+-- ponytail: a splash of another player's bobber right beside ours sounds the same. Nothing the game gives tells them apart.
 local root = _G.ForeverGoFishing
+local EVERY, QUIET, BACK, LOW, HIGH = 0.1, 3, 10, 0.6, 0.95
+local SILENT = SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856
 local out, bitten = false, false
+local ear = CreateFrame("Frame")
+ear:Hide()
+local began, waited, first, full = 0, 0, nil, 1
 
 -- Fishing lines are private: only in the saved copy of the log, never in the live strip.
 local function log(text) if ns.debugOn then ns.Debug("fishing", text, "I", true) end end
 
 local function bite()
-	if not (out and ns.app.fishingBite and ns.Fishing()) or bitten then return end
+	if not (out and ns.app.fishingBite and ns.Fishing()) then return end
 
 	bitten = true
+	ear:Hide()
 	ns.HapticStrong()
-	log("bite noticed")
-end
-ns.FishingBite = bite
-
--- What the game says while a line is out, with the logging on: which of it comes with the splash is read from the saved log.
-local EVENTS = {
-	"PLAYER_SOFT_INTERACT_CHANGED", "PLAYER_SOFT_TARGET_INTERACTION", "PLAYER_SOFT_ENEMY_CHANGED", "PLAYER_SOFT_FRIEND_CHANGED", "CURSOR_CHANGED",
-	"UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "LOOT_READY", "UI_ERROR_MESSAGE",
-}
-local watcher = CreateFrame("Frame")
-watcher:Hide()
-local icon = watcher:CreateTexture()
-local last, first
-
-local function plain(v) return issecretvalue and issecretvalue(v) and "secret" or tostring(v) end
-local function ask(fn, ...)
-	if type(fn) ~= "function" then return "-" end
-	local ok, v = pcall(fn, ...)
-	return ok and plain(v) or "error"
+	log(("bite noticed at %.1f s"):format(GetTime() - began))
 end
 
--- No GUID and no name: only whether it is still the line's first one.
-local function state()
-	local guid = ask(UnitGUID, "softinteract")
-	if first == nil and guid ~= "nil" then first = guid end
-	local drawn = ask(SetUnitCursorTexture, icon, "softinteract", nil, nil, true)
-	return ("exists %s any %s same %s object %s icon %s %s %s"):format(ask(UnitExists, "softinteract"), ask(UnitExists, "anyinteract"), guid == "secret" and guid or tostring(guid == first), ask(UnitIsGameObject, "softinteract"), drawn,
-		ask(icon.GetAtlas, icon), ask(icon.GetTexture, icon))
-end
-watcher:SetScript("OnUpdate", function()
-	local now = state()
-	if now == last then return end
+local function number(v) return not (issecretvalue and issecretvalue(v)) and tonumber(v) or nil end
+local function newest()
+	local ok, _, handle = pcall(PlaySound, SILENT, "Master", false, false, nil, 0)
+	handle = ok and number(handle)
+	if handle then pcall(StopSound, handle) end
 
-	last = now
-	log("state: " .. now)
+	return handle
+end
+
+local function listen()
+	local now = newest()
+	if not now then
+		log("the game's sound is off, no bite can be noticed")
+		return ear:Hide()
+	end
+
+	first = first or now
+	for n = math.max(first, now - BACK), now - 1 do
+		local ok, volume = pcall(C_Sound.GetSoundScaledVolume, n)
+		volume = ok and number(volume) or 0
+		if volume / full >= LOW and volume / full < HIGH then
+			log(("sound %.3f of %.3f"):format(volume, full))
+			return bite()
+		end
+	end
+end
+ear:SetScript("OnUpdate", function(_, elapsed)
+	waited = waited + elapsed
+	if waited < EVERY then return end
+
+	waited = 0
+	if GetTime() - began >= QUIET then listen() end
 end)
-watcher:SetScript("OnEvent", function(_, event) log("event: " .. event .. ", " .. state()) end)
 
-local function watch(on)
-	last, first = nil, nil
-	watcher:SetShown(on)
-	for _, event in ipairs(EVENTS) do if on then pcall(watcher.RegisterEvent, watcher, event) else pcall(watcher.UnregisterEvent, watcher, event) end end
+-- The game's numbers are taken to follow the player's volume.
+local function share(name) return tonumber(GetCVar(name)) or 1 end
+local function throw()
+	began, waited, first, bitten = GetTime(), 0, nil, false
+	full = math.max(share("Sound_MasterVolume") * share("Sound_SFXVolume"), 0.01)
+	ear:SetShown(ns.app.fishingBite and true or false)
+	log(("line out, volume %.2f"):format(full))
 end
 
 root:HookScript("OnAttributeChanged", function(_, name, line)
 	if name ~= "state-line" or (line == "reel") == out then return end
 
 	out = line == "reel"
-	if ns.debugOn then
-		watch(out)
-		log(out and "line out" or ns.app.fishingBite and not bitten and "line in, no bite noticed" or "line in")
-	end
-	bitten = false
+	if out then return throw() end
+
+	ear:Hide()
+	log(bitten and "line in" or "line in, no bite noticed")
 end)
+-- Throw again: a new line without the old one coming in.
+ns.Listen("UNIT_SPELLCAST_CHANNEL_START", function(unit) if unit == "player" and out then throw() end end)
