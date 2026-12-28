@@ -10,6 +10,17 @@ local probe = CreateFrame("Frame")
 probe:Hide()
 local began, base, newest, waited, lines, peaks
 
+-- Does this client know the lures of Lure.lua?
+local known = {}
+for _, id in ipairs({ 6533, 7307, 6532, 291005, 6530, 6811, 259846, 6529, 268880 }) do known[#known + 1] = id .. " " .. tostring(C_Item.DoesItemExistByID(id)) end
+ns.Debug("fishing", "lures: " .. table.concat(known, ", "), "I", true)
+
+-- Does the game's own gamepad rumble reach the app while touch is the input? The app's half is in its log (WinHandler).
+local function rumble()
+	local ok, err = pcall(C_GamePad.SetVibration, "Low", 1)
+	ns.Debug("fishing", ("rumble sent: ok %s %s, gamepad on %s"):format(tostring(ok), tostring(err), tostring(C_GamePad.IsEnabled())), "I", true)
+end
+
 local function log(text)
 	lines = lines + 1
 	if lines <= LINES_MAX then ns.Debug("fishing", ("sound at %.2f: %s"):format(GetTime() - began, text), "I", true) end
@@ -54,9 +65,13 @@ end)
 
 root:HookScript("OnAttributeChanged", function(_, name, line)
 	if name ~= "state-line" or (line == "reel") == probe:IsShown() then return end
-	if line ~= "reel" then return probe:Hide() end
+	if line ~= "reel" then
+		pcall(C_GamePad.StopVibration)
+		return probe:Hide()
+	end
 
 	began, base, newest, waited, lines, peaks = GetTime(), nil, nil, 0, 0, {}
 	log(("all %s effects %s master %s effects volume %s"):format(tostring(GetCVar("Sound_EnableAllSound")), tostring(GetCVar("Sound_EnableSFX")), tostring(GetCVar("Sound_MasterVolume")), tostring(GetCVar("Sound_SFXVolume"))))
+	rumble()
 	probe:Show()
 end)

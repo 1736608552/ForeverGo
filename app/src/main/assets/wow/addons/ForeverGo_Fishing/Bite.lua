@@ -2,7 +2,7 @@ local ns = ForeverGoUI
 if not (ns and ns.app and ns.app.fishing) then return end
 -- A bite on the player's own line: the app vibrates once, and that is all. Nothing here casts, reels in or presses anything.
 -- The bite is noticed from what the game tells addons while the player channels Fishing upright (Button.lua's state "reel"). It leaves the
--- game as one bit of the addon's strip (Beacon.lua), set from the bite until the line is in. With the app's switch off it is never set.
+-- game as the same tap a press of one of our buttons sends (Haptics.lua), once a line. With the app's switch off nothing is sent.
 local root = _G.ForeverGoFishing
 local out, bitten = false, false
 
@@ -13,7 +13,7 @@ local function bite()
 	if not (out and ns.app.fishingBite and ns.Fishing()) or bitten then return end
 
 	bitten = true
-	ns.BeaconBite(true)
+	ns.HapticTap()
 	log("bite noticed")
 end
 ns.FishingBite = bite
@@ -66,6 +66,5 @@ root:HookScript("OnAttributeChanged", function(_, name, line)
 		watch(out)
 		log(out and "line out" or ns.app.fishingBite and not bitten and "line in, no bite noticed" or "line in")
 	end
-	if bitten then ns.BeaconBite(false) end
 	bitten = false
 end)

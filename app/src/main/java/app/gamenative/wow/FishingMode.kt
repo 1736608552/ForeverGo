@@ -41,7 +41,7 @@ object FishingMode {
 
     fun setStartsGame(context: Context, value: Boolean) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(START_KEY, value).apply()
 
-    /** On a bite the addon noticed. The addon hears of a change at the next start of the game, the vibration itself stops at once. */
+    /** On a bite the addon noticed. The addon hears of a change at the next start of the game. */
     fun vibrates(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(BITE_KEY, true)
 
     fun setVibrates(context: Context, value: Boolean) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(BITE_KEY, value).apply()

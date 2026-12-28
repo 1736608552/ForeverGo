@@ -251,11 +251,8 @@ end
 local menuTaps = 0
 -- The same for its Fishing mode.
 local fishingTaps = 0
--- A bite on the player's own line (ForeverGo_Fishing/Bite.lua), until the line is in. The app vibrates on it and does nothing else.
-local bitten = false
 
--- One chunk. The focused field (2) has priority over the wheel's Use hit area (4). 8: the fishing mode's upright screen is up, 16: with the chat open,
--- 32: a bite.
+-- One chunk. The focused field (2) has priority over the wheel's Use hit area (4). 8: the fishing mode's upright screen is up, 16: with the chat open.
 -- Movie is bit 0. Byte 10 is menuTaps, 11 fishingTaps.
 local function payload()
 	local rect = typing() and boxBytes(focused())
@@ -264,7 +261,7 @@ local function payload()
 		rect = boxBytes(ns.Wheel.main, ns.Wheel.mainInsets)
 		if rect then flag = 4 end
 	end
-	local bytes = { (movie() and 1 or 0) + flag + (ns.Fishing() and 8 or 0) + (ns.ChatOpen and ns.ChatOpen() and 16 or 0) + (bitten and 32 or 0) }
+	local bytes = { (movie() and 1 or 0) + flag + (ns.Fishing() and 8 or 0) + (ns.ChatOpen and ns.ChatOpen() and 16 or 0) }
 	for n = 1, 8 do bytes[n + 1] = rect and rect[n] or 0 end
 	bytes[10], bytes[11] = menuTaps, fishingTaps
 
@@ -373,11 +370,6 @@ end
 
 function ns.BeaconFishing()
 	fishingTaps = fishingTaps % 255 + 1
-	refresh()
-end
-
-function ns.BeaconBite(on)
-	bitten = on
 	refresh()
 end
 

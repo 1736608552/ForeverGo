@@ -67,7 +67,7 @@ local function boot(char, fishing, screen, db, frames)
 	RegisterAttributeDriver = nil
 	ns = world.boot({
 		char = char, db = db, forms = 3, fishing = fishing, screen = screen or flat(), pixels = screen and { screen.w, screen.h } or { 1360, 628 },
-		screens = fishing and { screen and flat() or upright() } or nil, core = { "Control", "Beacon" }, frames = frames,
+		screens = fishing and { screen and flat() or upright() } or nil, core = { "Control", "Beacon", "Haptics" }, frames = frames,
 		setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end,
 	})
 	return ns
@@ -346,7 +346,7 @@ for name, case in pairs({ turn = { ultra, ultraUp, { 1414, 652 }, { 652, 1414 },
 	for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 		local first, second = case[3], case[4]
 		cvars, chords, profession = {}, {}, 4
-		ns = world.boot({ char = char(), forms = 3, fishing = case[5], screen = case[1](), pixels = first, screens = { case[2]() }, core = { "Control", "Beacon" },
+		ns = world.boot({ char = char(), forms = 3, fishing = case[5], screen = case[1](), pixels = first, screens = { case[2]() }, core = { "Control", "Beacon", "Haptics" },
 			setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end })
 		world.resize(first[1], first[2])
 		local JUMP = "ForeverywhereTouchKeyJUMP"
@@ -438,37 +438,35 @@ for _, fight in ipairs({ false, true }) do
 end
 CHAT_FRAMES, ChatFrame1, ChatFrame3, GeneralDockManager = nil, nil, nil, nil
 
--- A bite: one bit from when the addon noticed it until the line is in, only on the player's own line, upright, with the switch on.
+-- A bite: one tap in the app, the same a press sends, once a line and only on the player's own line, upright, with the switch on.
 for _, on in ipairs({ true, false }) do
 	boot(wheelChar(), true)
 	world.resize(1360, 628)
 	ns.app.fishingBite = on or nil
-	local function bit() return math.floor(ns.BeaconV2.Payload()[1] / 32) % 2 == 1 end
-	local function none(what)
+	local function taps()
+		local press, count = ns.BeaconPress, 0
+		world.now = world.now + 1
+		ns.BeaconPress = function() count = count + 1 press() end
 		ns.FishingBite()
-		assert(not bit(), what)
+		ns.BeaconPress = press
+		return count
 	end
-	none("landscape")
+	assert(taps() == 0, "landscape")
 	turn(true)
-	none("no line out")
+	assert(taps() == 0, "no line out")
 	channel("Hearthstone")
-	none("another channel")
+	assert(taps() == 0, "another channel")
 	channel(FISHING)
-	assert(not bit(), "a line alone is no bite")
 	local bound, before = text(world.bindings), saved()
 	did = {}
-	ns.FishingBite()
-	assert(bit() == on, "the bite")
-	ns.FishingBite()
-	assert(bit() == on and #did == 0 and text(world.bindings) == bound and saved() == before, "and nothing but the bit")
+	assert(taps() == (on and 1 or 0), "the bite")
+	assert(taps() == 0 and #did == 0 and text(world.bindings) == bound and saved() == before, "once, and nothing but the tap")
 	channel(false)
-	assert(not bit(), "the line is in")
 	channel(FISHING)
-	assert(not bit(), "a new line starts without")
-	ns.FishingBite()
+	assert(taps() == (on and 1 or 0), "the next line")
 	turn(false)
+	assert(taps() == 0, "back in landscape")
 	channel(false)
-	assert(not bit(), "back in landscape")
 end
 
 -- The sound measurement for test builds: nothing without the logging, and with it only private lines.
@@ -488,25 +486,31 @@ do
 		return true, newest
 	end
 	C_Sound = { GetSoundScaledVolume = function(n) return loud[n] or 0 end }
+	C_GamePad = { SetVibration = function() end, StopVibration = function() end, IsEnabled = function() return true end }
+	C_Item.DoesItemExistByID = function() return true end
 	load()
 	assert(not probe, "off without the logging")
 	ns.debugOn, ns.Debug = true, function(_, text, _, private) assert(private) noted[#noted + 1] = text end
 	load()
 	ns.debugOn = nil
+	assert(#noted == 1 and noted[1]:find("lures", 1, true))
+	table.remove(noted)
 	local function look() probe.scripts.OnUpdate(probe, 0.2) end
 	turn(true)
 	assert(not probe:IsShown(), "no line out")
 	channel(FISHING)
-	assert(probe:IsShown() and #noted == 1)
+	assert(probe:IsShown() and #noted == 2 and noted[2]:find("rumble", 1, true))
+	table.remove(noted)
 	look()
 	look()
 	assert(#noted == 1, "its own sounds are no news")
+	local sent = ns.BeaconBits()
 	newest = newest + 1
 	loud[newest] = 0.4
 	look()
 	look()
 	assert(#noted == 2 and noted[2]:find("volume 0.400", 1, true), "one line for a new sound")
-	assert(math.floor(ns.BeaconV2.Payload()[1] / 32) % 2 == 0, "and no bite from it")
+	assert(ns.BeaconBits() == sent, "and no bite from it")
 	PlaySound = function() end
 	look()
 	assert(#noted == 3 and not probe:IsShown(), "no sound, no more looks")

@@ -888,6 +888,7 @@ public class WinHandler {
                         if (lowFreq != lastLowFreq[sl] || highFreq != lastHighFreq[sl]) {
                             lastLowFreq[sl] = lowFreq;
                             lastHighFreq[sl] = highFreq;
+                            Log.i(TAG, "Rumble from the game: " + (lowFreq & 0xFFFF) + " " + (highFreq & 0xFFFF));
                             if (lowFreq == 0 && highFreq == 0) {
                                 stopVibration(sl);
                             } else {
