@@ -251,6 +251,7 @@ object TouchSession {
             apply(current.onHandoffSetting(TouchSettings.bool(ctx, TouchOption.PAD_HANDOFF), now))
             val fresh = freshBeacon(beacon, beaconAt, BeaconReader.sampleAt, now)
             apply(current.tick(now, fresh))
+            if (mode == SessionMode.TOUCH) fresh?.let(FishingMode::inWorld)
             if (screenTries > 0 && now - screenToldAt >= SCREEN_RESEND_MS) if (fresh == null || !knowsFishing()) tellScreen(now) else screenTries = 0
             if (mode == SessionMode.TOUCH && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
             if (play.tick(now, inGame = fresh != null)) GraphicsRecovery.onWorking()

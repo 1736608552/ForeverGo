@@ -81,6 +81,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     var mode by remember { mutableStateOf(TouchSettings.uiMode(context)) }
     var vibration by remember { mutableStateOf(TouchSettings.bool(context, TouchOption.HAPTICS)) }
     var fishing by remember { mutableStateOf(FishingMode.wanted(context)) }
+    var starts by remember { mutableStateOf(FishingMode.startsGame(context)) }
     var bite by remember { mutableStateOf(FishingMode.vibrates(context)) }
     var asking by remember { mutableStateOf(false) }
     val gestures = remember { GESTURES.count { TouchSettings.bool(context, it) } }
@@ -180,13 +181,25 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
             FwSwitchRow(
                 stringResource(R.string.fw_fishing_mode),
                 fishing,
-                { on -> if (on) asking = true else { fishing = false; FishingMode.setWanted(context, false) } },
+                { on -> if (on) asking = true else { fishing = false; starts = false; FishingMode.setWanted(context, false) } },
                 tall,
                 tip = stringResource(R.string.fw_fishing_mode_tip),
                 icon = FwIcons.Fishing,
             )
 
             if (fishing) {
+                FwSwitchRow(
+                    stringResource(R.string.fw_fishing_start),
+                    starts,
+                    {
+                        starts = it
+                        FishingMode.setStartsGame(context, it)
+                        NextPlay.pending = true
+                    },
+                    tall,
+                    icon = FwIcons.Play,
+                )
+
                 FwSwitchRow(
                     stringResource(R.string.fw_fishing_bite),
                     bite,

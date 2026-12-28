@@ -5,6 +5,7 @@ import app.gamenative.PluviaApp
 import app.gamenative.PrefManager
 import app.gamenative.events.AndroidEvent
 import app.gamenative.ui.util.SnackbarManager
+import app.gamenative.wow.touch.BeaconState
 import com.winlator.WindowResizeTest
 import com.winlator.xconnector.XInputStream
 import com.winlator.xserver.Bitmask
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -158,6 +160,24 @@ class GameScreenTest {
             assertEquals("The game couldn't turn upright", runBlocking { withTimeout(1000) { SnackbarManager.messages.first() } })
         }
         PluviaApp.events.off<AndroidEvent.SetAllowedOrientation, Unit>(listener)
+    }
+
+    @Test
+    fun aStartInTheFishingModeThatIsRefusedEndsInLandscape() {
+        play()
+        refuses += "628x1466"
+        FishingMode::class.java.getDeclaredField("waits").apply { isAccessible = true }.setBoolean(null, true)
+        FishingMode.inWorld(BeaconState(1))
+        assertTrue(FishingMode.on)
+        gameScreen.onSurface(1080, 2520)
+        pass(2)
+        assertFalse(FishingMode.on)
+        assertEquals("The game couldn't turn upright", runBlocking { withTimeout(1000) { SnackbarManager.messages.first() } })
+        gameScreen.onSurface(2520, 1080)
+        pass(2)
+        FishingMode.inWorld(BeaconState(1))
+        assertFalse("not again by itself", FishingMode.on)
+        assertEquals("1466x628", screen.toString())
     }
 
     @Test

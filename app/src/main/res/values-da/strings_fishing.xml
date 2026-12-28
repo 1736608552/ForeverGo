@@ -7,5 +7,6 @@
     <string name="fw_fishing_ask">Slå fiskertilstand til?</string>
     <string name="fw_fishing_understand">Jeg forstår risikoen</string>
     <string name="fw_fishing_turn_on">Slå til</string>
+    <string name="fw_fishing_start">Start spillet i fiskertilstand</string>
     <string name="fw_fishing_bite">Vibrer ved bid</string>
 </resources>
