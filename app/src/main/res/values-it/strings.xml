@@ -239,6 +239,7 @@
     <string name="fw_account">Account</string>
     <string name="fw_account_name">Nome account</string>
     <string name="fw_add_addon">Aggiungi addon</string>
+    <string name="fw_reload">Ricarica</string>
     <string name="fw_add_addon_explanation">Incolla il link di un repository GitHub oppure scegli su questo dispositivo il .zip di un addon di CurseForge o GitHub.</string>
     <string name="fw_add_an_addon">Aggiungi un addon</string>
     <string name="fw_addon_accept">Accetta</string>

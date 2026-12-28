@@ -110,6 +110,7 @@
     <string name="fw_account">Аккаунт</string>
     <string name="fw_account_name">Имя учётной записи</string>
     <string name="fw_add_addon">Добавить аддон</string>
+    <string name="fw_reload">Обновить</string>
     <string name="fw_add_addon_explanation">Вставьте ссылку на репозиторий GitHub или выберите на устройстве .zip-файл аддона с CurseForge или GitHub.</string>
     <string name="fw_add_an_addon">Добавить аддон</string>
     <string name="fw_addon_accept">Принять</string>

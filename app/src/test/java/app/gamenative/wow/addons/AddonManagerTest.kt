@@ -529,6 +529,20 @@ class AddonManagerTest {
     }
 
     @Test
+    fun aFolderPutBackJoinsItsAddonAgain() = runBlocking {
+        fun part(name: String) = File(addonsDir, name).apply { mkdirs() }.resolve("$name.toc").writeText("## Title: $name\n## X-Curse-Project-ID: 3358\n")
+        part("DBM-Core")
+        part("DBM-GUI")
+        manager().installed()
+        File(addonsDir, "DBM-GUI").deleteRecursively()
+        assertEquals(listOf("DBM-Core"), manager().installed().single().installed!!.folders)
+
+        part("DBM-GUI")
+        assertEquals(setOf("DBM-Core", "DBM-GUI"), manager().installed().single().installed!!.folders.toSet())
+        assertEquals(1, db.load().size)
+    }
+
+    @Test
     fun aDownloadCanceledAsItEndsLeavesNoZip() = runBlocking {
         val addon = remote("github", "a/b", "Fresh", latest = mapOf(AddonFlavor.MAIN to file("1", serveAddon("Fresh"))))
         lateinit var job: Job

@@ -238,6 +238,7 @@
     <string name="fw_account">Cont</string>
     <string name="fw_account_name">Nume cont</string>
     <string name="fw_add_addon">Adaugă addon</string>
+    <string name="fw_reload">Reîncarcă</string>
     <string name="fw_add_addon_explanation">Lipește un link de repository GitHub sau alege pe acest dispozitiv fișierul .zip al unui addon de pe CurseForge sau GitHub.</string>
     <string name="fw_add_an_addon">Adaugă un addon</string>
     <string name="fw_addon_accept">Acceptă</string>

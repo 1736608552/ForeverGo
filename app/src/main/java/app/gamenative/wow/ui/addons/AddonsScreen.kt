@@ -17,6 +17,8 @@ import androidx.compose.foundation.ScrollState
 import java.io.File
 import androidx.compose.ui.unit.Dp
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.focus.FocusRequester
@@ -135,7 +137,10 @@ fun AddonsRoute(launcher: LauncherController, addons: AddonsController?, onBack:
 @Composable
 fun AddonsScreen(c: AddonsController, onBack: () -> Unit) {
     var showUrlDialog by remember { mutableStateOf(false) }
-    LaunchedEffect(c) { if (c.installed == null) c.refreshInstalled() }
+    LifecycleResumeEffect(c) {
+        c.refreshInstalled()
+        onPauseOrDispose {}
+    }
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) c.installFromFile(uri)
     }
@@ -239,7 +244,7 @@ fun AddonsScreen(c: AddonsController, onBack: () -> Unit) {
 @Composable
 private fun AddonsBar(c: AddonsController, wide: Boolean, onAdd: () -> Unit) {
     val browse = c.mode == AddonsController.Mode.BROWSE
-    val tabs = listOf(FwTab(stringResource(R.string.fw_installed), count = c.installed?.size?.toString() ?: "…"), FwTab(stringResource(R.string.fw_browse)))
+    val tabs = listOf(FwTab(stringResource(R.string.fw_installed), count = c.installed?.size?.takeIf { !c.reading }?.toString() ?: "…"), FwTab(stringResource(R.string.fw_browse)))
     val room = fwTabsRange(tabs).first
     val pick = { index: Int -> c.switchMode(if (index == 0) AddonsController.Mode.INSTALLED else AddonsController.Mode.BROWSE) }
     FwTopBar(
@@ -254,13 +259,18 @@ private fun AddonsBar(c: AddonsController, wide: Boolean, onAdd: () -> Unit) {
     ) {
         UpdateAllButton(c)
 
-        if (wide) AddAddonButton(onAdd)
+        if (!wide) return@FwTopBar
+        BarButton(FwIcons.Reload, stringResource(R.string.fw_reload), c::refreshInstalled)
+
+        BarButton(FwIcons.Add, stringResource(R.string.fw_add_addon), onAdd)
     }
     if (wide) return
     Row(Modifier.fillMaxWidth().padding(start = 21.dp, end = 21.dp, top = 3.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         SearchField(c, Modifier.weight(1f))
 
-        AddAddonButton(onAdd)
+        BarButton(FwIcons.Reload, stringResource(R.string.fw_reload), c::refreshInstalled)
+
+        BarButton(FwIcons.Add, stringResource(R.string.fw_add_addon), onAdd)
     }
 }
 
@@ -301,7 +311,7 @@ private fun UpdateAllButton(c: AddonsController) {
 }
 
 @Composable
-private fun AddAddonButton(onClick: () -> Unit) {
+private fun BarButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier
@@ -313,7 +323,7 @@ private fun AddAddonButton(onClick: () -> Unit) {
             .border(1.dp, Fw.ActionLine, Fw.ButtonShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(FwIcons.Add, contentDescription = stringResource(R.string.fw_add_addon), tint = Fw.OnAction, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = description, tint = Fw.OnAction, modifier = Modifier.size(22.dp))
     }
 }
 

@@ -525,6 +525,7 @@
     <string name="fw_region_tw">台灣</string>
     <string name="fw_account_name">帳號名稱</string>
     <string name="fw_add_addon">新增插件</string>
+    <string name="fw_reload">重新載入</string>
     <string name="fw_add_addon_explanation">貼上 GitHub 儲存庫連結，或選擇裝置上 CurseForge 或 GitHub 插件的 ZIP 檔案。</string>
     <string name="fw_add_an_addon">新增插件</string>
     <string name="fw_addon_file_unreadable">無法開啟檔案</string>

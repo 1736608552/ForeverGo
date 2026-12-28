@@ -239,6 +239,7 @@
     <string name="fw_account">Акаунт</string>
     <string name="fw_account_name">Назва облікового запису</string>
     <string name="fw_add_addon">Додати аддон</string>
+    <string name="fw_reload">Оновити</string>
     <string name="fw_add_addon_explanation">Вставте посилання на репозиторій GitHub або виберіть на пристрої .zip-файл аддона з CurseForge чи GitHub.</string>
     <string name="fw_add_an_addon">Додати аддон</string>
     <string name="fw_addon_accept">Прийняти</string>

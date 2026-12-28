@@ -63,6 +63,7 @@ class AddonManager(
     }
 
     private val lock = Mutex()
+    private var cleanedUp = false
     private val linker = AddonLinker(addonsDir, providers, target)
 
     /** What an install is doing, reported to the caller as it goes. */
@@ -92,8 +93,10 @@ class AddonManager(
 
     /** Every installed addon (database plus anything found on disk, linked where possible), with update state. */
     suspend fun installed(): List<AddonListing> {
-        withContext(Dispatchers.IO) { deleteLeftDownloads() }
-        val records = link(lock.withLock { syncDb() })
+        // Once is enough: only a killed app leaves any, and the list is read often, also while another app on this folder downloads.
+        if (!cleanedUp) withContext(Dispatchers.IO) { deleteLeftDownloads() }
+        cleanedUp = true
+        val records = link(lock.withLock { joinSameId(syncDb()) })
         val remotes = fetchRemotes(records)
         return records.map { record ->
             val toc = record.folders.firstNotNullOfOrNull { FlavorRules.pickToc(File(addonsDir, it), target) }
@@ -488,6 +491,9 @@ class AddonManager(
         if (scanned != known) db.save(scanned)
         return scanned
     }
+
+    /** A folder deleted and later put back is scanned as an addon of its own with its old record's id; the list can't show one id twice. */
+    private fun joinSameId(records: List<InstalledAddon>) = AddonLinker.apply(records, emptyMap()).also { if (it != records) db.save(it) }
 
     private fun downloadHeaders(url: String): Headers =
         providers.filterIsInstance<CurseForgeProvider>().firstOrNull()?.cdnHeaders(url) ?: Headers.headersOf()

@@ -422,6 +422,7 @@
     <string name="fw_allow_app_installs">Allow app installs</string>
     <string name="fw_browse">Browse</string>
     <string name="fw_add_addon">Add addon</string>
+    <string name="fw_reload">Reload</string>
     <string name="fw_add_an_addon">Add an addon</string>
     <string name="fw_add_addon_explanation">Paste a GitHub repository link, or choose the .zip of a CurseForge or GitHub add-on on this device.</string>
     <string name="fw_choose_a_zip_file">Choose a .zip file</string>

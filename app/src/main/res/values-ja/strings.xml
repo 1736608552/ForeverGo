@@ -236,6 +236,7 @@
     <string name="fw_account">アカウント</string>
     <string name="fw_account_name">アカウント名</string>
     <string name="fw_add_addon">アドオンを追加</string>
+    <string name="fw_reload">再読み込み</string>
     <string name="fw_add_addon_explanation">GitHub リポジトリのリンクを貼り付けるか、この端末にある CurseForge または GitHub アドオンの .zip を選択してください。</string>
     <string name="fw_add_an_addon">アドオンを追加</string>
     <string name="fw_addon_accept">承認</string>

@@ -199,17 +199,19 @@ class AddonsController internal constructor(
     var browseError by mutableStateOf<String?>(null)
         private set
     private var loadJob: Job? = null
+
+    private var readJob: Job? = null
+
+    /** The AddOns folder is being read. */
+    var reading by mutableStateOf(false)
+        private set
     internal val browseCache = AddonsBrowseCache()
     // Counts while the phone sleeps, so a page from hours ago isn't shown as new.
     internal var clockMs: () -> Long = SystemClock::elapsedRealtime
 
+    /** Reads the AddOns folder again, for addons added or deleted outside the app. Does nothing while it is being read. */
     fun refreshInstalled() {
-        scope.launch {
-            installed = runCatching { withContext(Dispatchers.IO) { manager.installed() } }
-                .onFailure { Timber.w(it, "Listing installed addons failed") }
-                .getOrDefault(emptyList())
-            if (mode == Mode.INSTALLED) show(installed.orEmpty())
-        }
+        if (!reading) readInstalled()
     }
 
     fun switchMode(newMode: Mode) {
@@ -354,7 +356,7 @@ class AddonsController internal constructor(
                 Timber.w(e, "Addon job $name")
                 put(key, (jobs[key] ?: AddonJob(name, update)).copy(state = AddonJob.State.FAILED, error = failure(e)))
             } finally {
-                if (jobs.values.none { it.active }) refreshAfterChange()
+                if (jobs.values.none { it.active }) readInstalled()
             }
         }
     }
@@ -452,7 +454,7 @@ class AddonsController internal constructor(
                 message = context.getString(R.string.fw_addon_action_failed, label, failure(e))
             } finally {
                 working = null
-                refreshAfterChange()
+                readInstalled()
             }
         }
     }
@@ -462,11 +464,23 @@ class AddonsController internal constructor(
         else -> e.message ?: context.getString(R.string.fw_unknown_error)
     }
 
-    private fun refreshAfterChange() {
-        scope.launch {
-            installed = runCatching { withContext(Dispatchers.IO) { manager.installed() } }.getOrDefault(installed.orEmpty())
+    /** A read that is still running started before the change that asks for this one, so it is replaced. */
+    private fun readInstalled() {
+        readJob?.cancel()
+        reading = true
+        readJob = scope.launch {
+            installed = try {
+                withContext(Dispatchers.IO) { manager.installed() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Listing installed addons failed")
+                installed.orEmpty()
+            }
             browseCache.patch(::refreshed)
             if (mode == Mode.INSTALLED) show(installed.orEmpty()) else show(listings.map { l -> refreshed(l) })
+            // Not in a finally: a replaced read would end the "reading" of the one that replaced it.
+            reading = false
         }
     }
 

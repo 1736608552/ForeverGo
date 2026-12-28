@@ -188,6 +188,7 @@
     <string name="fw_account">Konto</string>
     <string name="fw_account_name">Kontonavn</string>
     <string name="fw_add_addon">Tilføj addon</string>
+    <string name="fw_reload">Genindlæs</string>
     <string name="fw_add_addon_explanation">Indsæt et link til et GitHub-repository, eller vælg .zip-filen til et CurseForge- eller GitHub-addon på denne enhed.</string>
     <string name="fw_add_an_addon">Tilføj et addon</string>
     <string name="fw_addon_accept">Acceptér</string>
