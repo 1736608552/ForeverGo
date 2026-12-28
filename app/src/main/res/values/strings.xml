@@ -679,6 +679,7 @@
     <string name="fw_bgs_invalid_message">Battle.net returned an invalid protocol message.</string>
     <string name="fw_browser_login_insecure">The sign-in page’s secure connection could not be verified.</string>
     <string name="fw_browser_login_load_failed">The sign-in page could not load. Check your connection and try again.</string>
+    <string name="fw_browser_login_sent_back">Battle.net sent you back. Try again, or choose SMS.</string>
     <string name="fw_browser_login_page_failed">Battle.net could not complete this sign-in page. Try again later.</string>
     <string name="fw_frame_generation_session_missing_shaders">Frame generation is off for this session: your Lossless.dll lacks the required shaders. Choose another in Settings.</string>
     <string name="fw_frame_generation_session_unsupported">Frame generation is off for this session: this phone\'s graphics driver doesn\'t support it.</string>

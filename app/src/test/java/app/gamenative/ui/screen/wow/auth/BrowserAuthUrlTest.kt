@@ -109,8 +109,8 @@ class BrowserAuthUrlTest {
     @Test
     fun describeGivesTheShapeOfARefusedAddressWithoutValues() {
         val shape = BrowserAuthUrl.describe("https://eu.example.com:8443/secret/path?ref=secret-value&ST=ticket-secret#frag")
-        assertEquals("https://eu.example.com:8443, a path, query names ref,ST, a fragment", shape)
-        assertEquals("http://localhost:0, no path, query names ST", BrowserAuthUrl.describe("http://localhost:0/?ST=ticket-secret"))
+        assertEquals("https://eu.example.com:8443, a path, a query, a fragment", shape)
+        assertEquals("http://localhost:0, no path, a query", BrowserAuthUrl.describe("http://localhost:0/?ST=ticket-secret"))
         assertEquals("intent: address", BrowserAuthUrl.describe("intent:secret#Intent;scheme=x;end"))
     }
 

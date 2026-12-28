@@ -323,6 +323,7 @@
     <string name="fw_browser_login_insecure">Nie udało się zweryfikować bezpiecznego połączenia ze stroną logowania.</string>
     <string name="fw_browser_login_launching">Uruchamianie WoW z sesją Battle.net…</string>
     <string name="fw_browser_login_load_failed">Nie udało się wczytać strony logowania. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="fw_browser_login_sent_back">Battle.net cofnął cię. Spróbuj ponownie lub wybierz SMS.</string>
     <string name="fw_browser_login_no_build">Nie można odczytać zainstalowanej wersji gry na potrzeby logowania przez przeglądarkę.</string>
     <string name="fw_browser_login_no_drive">Nie można znaleźć dysku gry na potrzeby logowania przez przeglądarkę.</string>
     <string name="fw_browser_login_page_failed">Battle.net nie mogło dokończyć tej strony logowania. Spróbuj ponownie później.</string>

@@ -272,6 +272,7 @@
     <string name="fw_browser_login_insecure">Não foi possível verificar a conexão segura da página de login.</string>
     <string name="fw_browser_login_launching">Iniciando o WoW com a sessão do Battle.net…</string>
     <string name="fw_browser_login_load_failed">Não foi possível carregar a página de login. Verifique sua conexão e tente de novo.</string>
+    <string name="fw_browser_login_sent_back">O Battle.net mandou você de volta. Tente de novo ou escolha SMS.</string>
     <string name="fw_browser_login_no_build">Não foi possível ler a versão do jogo instalada para o login pelo navegador.</string>
     <string name="fw_browser_login_no_drive">Não foi possível localizar a unidade do jogo para o login pelo navegador.</string>
     <string name="fw_browser_login_page_failed">O Battle.net não conseguiu concluir esta página de login. Tente mais tarde.</string>

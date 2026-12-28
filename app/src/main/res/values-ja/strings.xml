@@ -320,6 +320,7 @@
     <string name="fw_browser_login_insecure">サインインページの安全な接続を確認できませんでした。</string>
     <string name="fw_browser_login_launching">Battle.net セッションで WoW を起動中…</string>
     <string name="fw_browser_login_load_failed">サインインページを読み込めませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="fw_browser_login_sent_back">Battle.netで前の画面に戻されました。もう一度試すか、SMSを選んでください。</string>
     <string name="fw_browser_login_no_build">ブラウザログイン用にインストール済みのゲームビルドを読み取れません。</string>
     <string name="fw_browser_login_no_drive">ブラウザログイン用のゲームドライブが見つかりません。</string>
     <string name="fw_browser_login_page_failed">Battle.net がこのサインインページを完了できませんでした。しばらくしてからもう一度お試しください。</string>
