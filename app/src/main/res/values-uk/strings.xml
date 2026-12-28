@@ -319,6 +319,7 @@
     <string name="fw_browser_login_insecure">Не вдалося перевірити захищене з\'єднання сторінки входу.</string>
     <string name="fw_browser_login_launching">Запуск WoW із сеансом Battle.net…</string>
     <string name="fw_browser_login_load_failed">Не вдалося завантажити сторінку входу. Перевірте підключення та спробуйте ще раз.</string>
+    <string name="fw_browser_login_sent_back">Battle.net повернув вас назад. Спробуйте ще раз або виберіть SMS.</string>
     <string name="fw_browser_login_no_build">Не вдається прочитати збірку встановленої гри для входу через браузер.</string>
     <string name="fw_browser_login_no_drive">Не вдається знайти диск гри для входу через браузер.</string>
     <string name="fw_browser_login_page_failed">Battle.net не зміг завершити цю сторінку входу. Спробуйте пізніше.</string>

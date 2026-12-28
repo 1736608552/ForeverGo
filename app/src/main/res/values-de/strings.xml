@@ -267,6 +267,7 @@
     <string name="fw_browser_login_insecure">Die sichere Verbindung der Anmeldeseite konnte nicht überprüft werden.</string>
     <string name="fw_browser_login_launching">WoW wird mit der Battle.net-Sitzung gestartet…</string>
     <string name="fw_browser_login_load_failed">Die Anmeldeseite konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="fw_browser_login_sent_back">Battle.net hat dich zurückgeschickt. Versuche es erneut oder wähle SMS.</string>
     <string name="fw_browser_login_no_build">Die installierte Spiel-Version für die Browser-Anmeldung kann nicht gelesen werden.</string>
     <string name="fw_browser_login_no_drive">Das Spiellaufwerk für die Browser-Anmeldung wurde nicht gefunden.</string>
     <string name="fw_browser_login_page_failed">Battle.net konnte diese Anmeldeseite nicht abschließen. Versuche es später erneut.</string>

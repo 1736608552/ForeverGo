@@ -319,6 +319,7 @@
     <string name="fw_browser_login_insecure">La connexion sécurisée de la page de connexion n\'a pas pu être vérifiée.</string>
     <string name="fw_browser_login_launching">Démarrage de WoW avec la session Battle.net…</string>
     <string name="fw_browser_login_load_failed">La page de connexion n\'a pas pu se charger. Vérifiez votre connexion et réessayez.</string>
+    <string name="fw_browser_login_sent_back">Battle.net vous a renvoyé en arrière. Réessayez ou choisissez le SMS.</string>
     <string name="fw_browser_login_no_build">Impossible de lire la version du jeu installée pour la connexion par navigateur.</string>
     <string name="fw_browser_login_no_drive">Impossible de localiser le lecteur du jeu pour la connexion par navigateur.</string>
     <string name="fw_browser_login_page_failed">Battle.net n\'a pas pu terminer cette page de connexion. Réessayez plus tard.</string>
