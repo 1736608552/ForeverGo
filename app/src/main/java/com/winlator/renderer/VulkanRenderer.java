@@ -7,6 +7,7 @@ import android.view.Surface;
 import android.widget.Toast;
 
 import app.gamenative.R;
+import app.gamenative.wow.debug.PlainFrames;
 import app.gamenative.wow.debug.RendererSwitches;
 import com.winlator.widget.FrameRating;
 import com.winlator.widget.XServerRendererView;
@@ -164,6 +165,8 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     private native void nativeSetFrameGeneration(long handle, int engine, String lsfgCache, int multiplier, int targetRate, int flowScalePct, boolean enabled);
     private native boolean nativeIsFrameGenerationSupported(long handle);
     private static native void nativeSetFrameSpacing(int mode);
+    private static native void nativeCountPlainFrames(boolean on);
+    private native long[] nativeTakePlainCounts(long handle);
     private native String nativeTakeFrameGenerationReport(long handle);
     private native void nativeSetSourceFrameCount(long handle, long count);
     private native void nativeSetFrameGenerationRefreshRate(long handle, float hz);
@@ -215,7 +218,10 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                         return;
                     }
                 }
-                if (app.gamenative.BuildConfig.DEV) setEvenFrameSpacing(evenFrameSpacing);
+                if (app.gamenative.BuildConfig.DEV) {
+                    setEvenFrameSpacing(evenFrameSpacing);
+                    nativeCountPlainFrames(PlainFrames.start(this));
+                }
                 nativeHandle = nativeInit(surface, xServer.screenInfo.width, xServer.screenInfo.height, driverPath, driverLibraryName, nativeLibDir, frameGenArmed);
                 if (nativeHandle != 0) {
                     nativeSetPresentMode(nativeHandle, pendingPresentMode);
@@ -903,6 +909,11 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     public static void setEvenFrameSpacing(boolean even) {
         evenFrameSpacing = even;
         nativeSetFrameSpacing(even ? 2 : 1);
+    }
+
+    /** Dev builds with Debug Log on: see VulkanRendererContext::takePlainCounts. */
+    public long[] takePlainCounts() {
+        synchronized (lock) { return nativeHandle != 0 ? nativeTakePlainCounts(nativeHandle) : null; }
     }
 
     /** The frame generator's log lines since the last call, oldest first and one per line. */

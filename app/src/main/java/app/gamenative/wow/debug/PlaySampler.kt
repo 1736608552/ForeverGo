@@ -12,6 +12,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
+import app.gamenative.BuildConfig
 import app.gamenative.wow.FrameGenReport
 import app.gamenative.wow.HeatReader
 import com.winlator.xenvironment.ImageFs
@@ -39,9 +40,11 @@ internal object PlaySampler {
             val sampler = Sampler(app)
             var tick = 0
             while (mine == run && DebugTimeline.on) {
-                runCatching { sampler.sample(slow = tick++ % SLOW_TICKS == 0) }.onFailure { DebugParts.phone.warn { "sample failed: $it" } }
+                val slow = tick++ % SLOW_TICKS == 0
+                runCatching { sampler.sample(slow) }.onFailure { DebugParts.phone.warn { "sample failed: $it" } }
                 FrameLog.report()
                 FrameGenReport.collect()
+                if (BuildConfig.DEV && slow) PlainFrames.collect()
                 Thread.sleep(TICK_MS)
             }
         }

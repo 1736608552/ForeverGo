@@ -254,6 +254,7 @@ void VulkanRendererContext::createLogicalDevice() {
     bool memoryModelExtSupported = false;
     bool float16ExtSupported = false;
     bool displayTimingSupported = false;
+    plainOn = plainCounting.load();
     PFN_vkEnumerateDeviceExtensionProperties enumDevExts =
         (PFN_vkEnumerateDeviceExtensionProperties)gipa(instance, "vkEnumerateDeviceExtensionProperties");
     { uint32_t n=0; if(enumDevExts) enumDevExts(physicalDevice,nullptr,&n,nullptr);
@@ -264,7 +265,7 @@ void VulkanRendererContext::createLogicalDevice() {
            || strcmp(e.extensionName,"VK_IMG_filter_cubic")==0) cubicSupported=true;
           if (framegenArmed && strcmp(e.extensionName, VK_KHR_VULKAN_MEMORY_MODEL_EXTENSION_NAME)==0) memoryModelExtSupported=true;
           if (framegenArmed && strcmp(e.extensionName, VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME)==0) float16ExtSupported=true;
-          if (framegenArmed && strcmp(e.extensionName, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME)==0) displayTimingSupported=true;
+          if ((framegenArmed || plainOn) && strcmp(e.extensionName, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME)==0) displayTimingSupported=true;
       } }
     std::vector<const char*> extList = {
         VK_KHR_SWAPCHAIN_EXTENSION_NAME,
@@ -277,9 +278,10 @@ void VulkanRendererContext::createLogicalDevice() {
     if (props.apiVersion < VK_API_VERSION_1_2 && float16ExtSupported) {
         extList.push_back(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME);
     }
-    spacingTiming = displayTimingSupported && spacingMode.load() != SPACING_NONE;
+    spacingTiming = displayTimingSupported && (plainOn || spacingMode.load() != SPACING_NONE);
     if (spacingTiming) extList.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
-    if (framegenArmed) RLOG("display timing: supported=%d used=%d", (int)displayTimingSupported, (int)spacingTiming);
+    plainOn = plainOn && spacingTiming;
+    if (framegenArmed || plainCounting.load()) RLOG("display timing: supported=%d used=%d", (int)displayTimingSupported, (int)spacingTiming);
     VkDeviceCreateInfo ci{}; ci.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     ci.pQueueCreateInfos=&qi; ci.queueCreateInfoCount=1;
 
@@ -1530,6 +1532,8 @@ void VulkanRendererContext::renderFrame() {
             VkSwapchainKHR scs[]={swapchain};
             VkPresentInfoKHR pi{}; pi.sType=VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
             pi.waitSemaphoreCount=1; pi.pWaitSemaphores=sSem; pi.swapchainCount=1; pi.pSwapchains=scs; pi.pImageIndices=&imgIdx;
+            SpacingTimes plainTimes;
+            if (plainOn) plainStamp(pi, plainTimes, source);
             res=vk_.QueuePresentKHR(graphicsQueue,&pi);
             retirement.presented(imgIdx);
             if (res==VK_ERROR_OUT_OF_DATE_KHR||res==VK_ERROR_SURFACE_LOST_KHR) fbResized.store(true);
@@ -1620,6 +1624,7 @@ void VulkanRendererContext::renderFrame() {
         VkPresentInfoKHR pi{};
         pi.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
         if (spaced) spacingStamp(pi, spacingTimes, gen_count, gen_count, spacing);
+        else if (plainOn && !framegen) plainStamp(pi, spacingTimes, source);
         pi.waitSemaphoreCount = 1;
         pi.pWaitSemaphores = &renderFinished;
         pi.swapchainCount = 1;

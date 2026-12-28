@@ -19,6 +19,7 @@ import app.gamenative.wow.FrameGeneration
 import com.winlator.container.ContainerManager
 import com.winlator.renderer.VulkanRenderer
 import com.winlator.renderer.lsfg.LosslessScaling
+import com.winlator.xserver.extensions.PresentExtension
 import java.io.File
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -27,7 +28,7 @@ import timber.log.Timber
 
 /**
  * Dev builds only: `adb shell content call --uri content://<package>.control --method get|set [--arg name=value,...]` with
- * fg_engine=lsfg|zerofg|wfg, fg_multiplier=off|2|3|4, fg_spacing=even|off, frame_generation=on|off and debug_log=on|off. The answer is
+ * fg_engine=lsfg|zerofg|wfg, fg_multiplier=off|2|3|4, fg_spacing=even|off, limit_spacing=refresh|off, frame_generation=on|off and debug_log=on|off. The answer is
  * one JSON object under the key `json`, always with `ok` and, when that is false, `error`. The values are applied by the functions the
  * screens use.
  *
@@ -99,6 +100,7 @@ class DevControlProvider : ContentProvider() {
             .put(FG_ENGINE, FrameGeneration.engine(context).key)
             .put("fg_engine_running", container?.takeIf { DevScreens.quickMenu?.lsfg?.isAvailable == true && LsfgVkManager.multiplier(it) > 1 }?.let { LsfgVkManager.engine(it).key } ?: "none")
             .put(FG_SPACING, if (VulkanRenderer.isEvenFrameSpacing()) "even" else "off")
+            .put(LIMIT_SPACING, if (PresentExtension.isRefreshSteps()) "refresh" else "off")
             .put(DEBUG_LOG, if (DebugLog.isEnabled(context)) "on" else "off")
             .put("status", DevStatus.load(context)?.json(System.currentTimeMillis()) ?: "off")
             .apply { RendererSwitches.load(context).forEach { (name, value) -> put(name, value) } }
@@ -173,6 +175,7 @@ class DevControlProvider : ContentProvider() {
         RendererSwitches.save(context, wanted)
         onMain {
             wanted[FG_SPACING]?.let { VulkanRenderer.setEvenFrameSpacing(it == "even") }
+            wanted[LIMIT_SPACING]?.let { PresentExtension.setRefreshSteps(it == "refresh") }
             wanted[DEBUG_LOG]?.let { DebugLog.setEnabled(context, it == "on") }
             wanted[FRAME_GENERATION]?.let { FrameGeneration.setEnabled(context, it == "on") }
             if (running && menu != null) {
@@ -218,6 +221,7 @@ class DevControlProvider : ContentProvider() {
         const val FG_ENGINE = "fg_engine"
         const val FG_MULTIPLIER = "fg_multiplier"
         const val FG_SPACING = "fg_spacing"
+        const val LIMIT_SPACING = "limit_spacing"
         const val DEBUG_LOG = "debug_log"
         const val REPORTS = "dev-report"
         const val TEST_STATE = "test_state"
@@ -226,6 +230,7 @@ class DevControlProvider : ContentProvider() {
             FG_ENGINE to FrameGenEngine.entries.map { it.key },
             FG_MULTIPLIER to listOf("off", "2", "3", "4"),
             FG_SPACING to listOf("even", "off"),
+            LIMIT_SPACING to listOf("refresh", "off"),
             DEBUG_LOG to listOf("on", "off"),
         ) + RendererSwitches.ALLOWED
     }
