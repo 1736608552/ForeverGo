@@ -960,6 +960,8 @@ fun XServerScreen(
                 if (still) {
                     current.isFocusableInTouchMode = true
                     current.setOnCapturedPointerListener { pad, event ->
+                        val pointer = PluviaApp.xServerView?.getxServer()?.pointer
+                        if (pointer != null && WowTouchLayer.takesClick(event, pointer.clampedX.toInt(), pointer.clampedY.toInt())) return@setOnCapturedPointerListener true
                         current.onCapturedPointer(pad, event).also { if (event.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE) TouchSession.onMouseClick() }
                     }
                 }

@@ -43,7 +43,11 @@ class CursorGestureView(context: Context, private val sink: TouchSink) : View(co
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         // Desktop captures a real mouse at once; in Touch a mouse that isn't captured yet still clicks like a finger.
-        if (TouchSession.mode == SessionMode.DESKTOP && (0 until event.pointerCount).any { isMousePointer(event.source, event.getToolType(it)) }) return true
+        if (TouchSession.mode == SessionMode.DESKTOP && (0 until event.pointerCount).any { isMousePointer(event.source, event.getToolType(it)) }) {
+            // The on-screen keyboard has the mouse, even after its own arrow closed it: a click on the game gives it back.
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) sink.hideKeyboard()
+            return true
+        }
         syncBeacon()
         val action = event.actionMasked
         if (action == MotionEvent.ACTION_DOWN && movieTap.down(TouchSession.ui?.movie == true)) return true
@@ -110,10 +114,10 @@ fun isMousePointer(source: Int, toolType: Int) =
 
 /**
  * Whether the game holds the mouse, so a camera turn goes on past the edge of the screen. Desktop holds it from the start,
- * Touch and Controller from its first movement on, so a mouse nobody uses changes nothing. Not while the on-screen keyboard
- * types (its keys need the mouse) and not in the upright fishing mode. Pure, unit tested.
+ * Touch and Controller from its first movement on, so a mouse nobody uses changes nothing, and never in the upright fishing
+ * mode. In none of them while the on-screen keyboard types: its keys need the mouse. Pure, unit tested.
  */
-fun holdsMouse(mode: SessionMode, moved: Boolean, typing: Boolean, fishing: Boolean) = mode == SessionMode.DESKTOP || (moved && !typing && !fishing)
+fun holdsMouse(mode: SessionMode, moved: Boolean, typing: Boolean, fishing: Boolean) = !typing && (mode == SessionMode.DESKTOP || (moved && !fishing))
 
 /** A real mouse moving over the game: not a touchpad, a pen or an injected pointer. */
 fun isMouseMovement(event: MotionEvent): Boolean {
