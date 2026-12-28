@@ -66,6 +66,8 @@ public class WinHandler {
     private final ExternalController[] extraControllers = new ExternalController[MAX_PLAYERS - 1];
     private MappedByteBuffer gamepadBuffer;
     private final TouchPadClaim touchPad = new TouchPadClaim();
+    private volatile boolean deckGamepadActive = false;
+    private final GamepadState deckGamepadState = new GamepadState();
     private static final short SERVER_PORT = 7947;
     private static final short CLIENT_PORT = 7946;
     private final ArrayDeque<Runnable> actions;
@@ -235,7 +237,7 @@ public class WinHandler {
         } else {
             Log.i(TAG, "Player 1 has no assigned connected controller");
         }
-        setGamepadSlotConnected(0, touchPad.slotConnected(currentController != null, isVirtualGamepadActive()));
+        setGamepadSlotConnected(0, touchPad.slotConnected(currentController != null, isVirtualGamepadActive() || deckGamepadActive));
         // Initialize Extra Players (2, 3, 4)
         for (int i = 0; i < extraControllers.length; i++) {
             // Player 2 is slot 1, which corresponds to extraControllers[0]
@@ -303,7 +305,7 @@ public class WinHandler {
     }
 
     private boolean isVirtualGamepadSlot(int slot) {
-        return slot == 0 && (isVirtualGamepadActive() || touchPad.getClaimed());
+        return slot == 0 && (isVirtualGamepadActive() || deckGamepadActive || touchPad.getClaimed());
     }
 
     private boolean isVirtualGamepadActive() {
@@ -1011,7 +1013,8 @@ public class WinHandler {
         final boolean useVirtualGamepad = isVirtualGamepadActive();
         // The actions run later on the send thread, when a disconnect may have cleared the field.
         final ExternalController controller = this.currentController;
-        final boolean enabled = controller != null || useVirtualGamepad;
+        final boolean useDeckGamepad = deckGamepadActive;
+        final boolean enabled = controller != null || useVirtualGamepad || useDeckGamepad;
         Iterator<Integer> it = this.gamepadClients.iterator();
         while (it.hasNext()) {
             final int port = it.next().intValue();
@@ -1020,11 +1023,18 @@ public class WinHandler {
                 sendData.put(RequestCodes.GET_GAMEPAD_STATE);
                 sendData.put((byte)(enabled ? 1 : 0));
                 if (enabled) {
-                    this.sendData.putInt(!useVirtualGamepad ? controller.getDeviceId() : profile.id);
-                    if (useVirtualGamepad) {
-                        profile.getGamepadState().writeTo(sendData);
+                    if (useDeckGamepad) {
+                        this.sendData.putInt(1);
+                        synchronized (deckGamepadState) {
+                            deckGamepadState.writeTo(this.sendData);
+                        }
                     } else {
-                        controller.state.writeTo(this.sendData);
+                        this.sendData.putInt(!useVirtualGamepad ? controller.getDeviceId() : profile.id);
+                        if (useVirtualGamepad) {
+                            profile.getGamepadState().writeTo(sendData);
+                        } else {
+                            controller.state.writeTo(this.sendData);
+                        }
                     }
                 }
                 sendPacket(port);
@@ -1296,5 +1306,36 @@ public class WinHandler {
     public void sendTouchStickState(GamepadState state) {
         touchPad.onStick(state.thumbLX, state.thumbLY);
         sendVirtualGamepadState(state, 0);
+    }
+
+    /** ForeverGo's Virtual pad mode: claims slot 0 immediately so WoW sees an Xbox controller on entry, and resets cleanly on exit. */
+    public void setVirtualDeckActive(boolean active) {
+        if (deckGamepadActive == active) return;
+        deckGamepadActive = active;
+        if (active) {
+            touchPad.claim();
+            synchronized (deckGamepadState) {
+                deckGamepadState.copy(new GamepadState());
+            }
+            setGamepadSlotConnected(0, true);
+            sendGamepadState();
+        } else {
+            GamepadState neutral = new GamepadState();
+            synchronized (deckGamepadState) {
+                deckGamepadState.copy(neutral);
+            }
+            sendVirtualGamepadState(neutral, 0);
+            sendGamepadState();
+        }
+    }
+
+    public void sendVirtualDeckState(GamepadState state) {
+        if (state == null) return;
+        touchPad.claim();
+        synchronized (deckGamepadState) {
+            deckGamepadState.copy(state);
+        }
+        sendVirtualGamepadState(state, 0);
+        sendGamepadState();
     }
 }

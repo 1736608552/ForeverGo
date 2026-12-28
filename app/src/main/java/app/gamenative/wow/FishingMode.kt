@@ -8,6 +8,8 @@ import app.gamenative.PluviaApp
 import app.gamenative.PrefManager
 import app.gamenative.events.AndroidEvent
 import app.gamenative.wow.touch.BeaconState
+import app.gamenative.wow.touch.TouchSettings
+import app.gamenative.wow.touch.UiMode
 
 /**
  * The game upright, with Fishing on the wheel's main button. The setting makes room for that screen when the game starts
@@ -48,7 +50,7 @@ object FishingMode {
 
     fun gameStarts(context: Context) {
         ready = wanted(context) && GameScreen.canResize(context)
-        waits = ready && startsGame(context)
+        waits = ready && startsGame(context) && TouchSettings.uiMode(context) != UiMode.VIRTUAL_PAD
     }
 
     /**
@@ -60,7 +62,7 @@ object FishingMode {
     /** MainActivity turns the screen by the event; the game's window follows the new surface. Whoever sets it first, the start has had its turn. */
     fun set(value: Boolean) {
         waits = false
-        if (on == value || (value && !ready)) return
+        if (on == value || (value && (!ready || VirtualPadMode.on))) return
         on = value
         PluviaApp.events.emit(AndroidEvent.SetAllowedOrientation(PrefManager.allowedOrientation))
         GameScreen.check()

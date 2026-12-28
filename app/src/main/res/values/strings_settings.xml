@@ -7,6 +7,7 @@
 
     <!-- Controls -->
     <string name="fw_set_play_with">Play with</string>
+    <string name="fw_set_extra_modes">Extra modes</string>
     <string name="fw_set_play_with_tip">Auto switches when you connect a controller</string>
     <string name="fw_set_touch_controls_tip">Stick, buttons and sizes</string>
     <string name="fw_set_touch_ui">Touch-friendly game windows and HUD</string>

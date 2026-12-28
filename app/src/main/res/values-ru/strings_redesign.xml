@@ -161,6 +161,7 @@
     <string name="fw_set_show_tips">Показать подсказки</string>
     <string name="fw_set_next_play">Применится при запуске</string>
     <string name="fw_set_play_with">Чем играть</string>
+    <string name="fw_set_extra_modes">Дополнительные режимы</string>
     <string name="fw_set_play_with_tip">Авто переключает при подключении контроллера</string>
     <string name="fw_set_touch_controls_tip">Стик, кнопки и размеры</string>
     <string name="fw_set_touch_ui">Окна и HUD игры, удобные для касаний</string>

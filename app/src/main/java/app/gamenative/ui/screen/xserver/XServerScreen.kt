@@ -428,11 +428,11 @@ fun XServerScreen(
         PluviaApp.setActiveSuspendPolicy(suspendPolicy)
     }
 
-    PluviaApp.events.emit(
-        AndroidEvent.SetAllowedOrientation(
-            PrefManager.allowedOrientation,
-        ),
-    )
+    if (container.isTouchscreenMode) {
+        app.gamenative.wow.VirtualPadMode.follow(context)
+    } else {
+        PluviaApp.events.emit(AndroidEvent.SetAllowedOrientation(PrefManager.allowedOrientation))
+    }
 
     val xServerState = rememberSaveable(stateSaver = XServerState.Saver) {
         mutableStateOf(
@@ -706,7 +706,9 @@ fun XServerScreen(
         if (host.width <= 0 || host.height <= 0 || hud.width <= 0 || hud.height <= 0) return
 
         val maxX = (host.width - hud.width).coerceAtLeast(0).toFloat()
-        val maxY = (host.height - hud.height).coerceAtLeast(0).toFloat()
+        // Over the Virtual pad it stays in the game's picture, which the touchpad covers.
+        val picture = PluviaApp.touchpadView?.height?.takeIf { it > 0 && app.gamenative.wow.VirtualPadMode.on } ?: host.height
+        val maxY = (picture - hud.height).coerceAtLeast(0).toFloat()
         val margin = 12 * context.resources.displayMetrics.density
         var savedX = PrefManager.performanceHudXFraction
         var savedY = PrefManager.performanceHudYFraction
@@ -735,7 +737,7 @@ fun XServerScreen(
 
     fun savePerformanceHudPosition() {
         val host = performanceHudHost ?: return
-        if (app.gamenative.wow.FishingMode.on) return
+        if (app.gamenative.wow.FishingMode.on || app.gamenative.wow.VirtualPadMode.on) return
         val hud = performanceHudView ?: return
         val maxX = (host.width - hud.width).coerceAtLeast(0).toFloat()
         val maxY = (host.height - hud.height).coerceAtLeast(0).toFloat()
@@ -1350,6 +1352,8 @@ fun XServerScreen(
             LsfgVkManager.releaseNativeRuntime(xServerView?.renderer)
             removePerformanceHud()
             performanceHudHost = null
+            // The launcher is never upright, a game left running behind it or not.
+            app.gamenative.wow.VirtualPadMode.end()
             imeInputReceiver?.hideKeyboard()
             imeInputReceiver = null
             if (!PluviaApp.keepAlive) {
@@ -2185,11 +2189,19 @@ fun XServerScreen(
             }
             PluviaApp.xServerView = xServerView
 
+            val initialVpadHeight = if (container.isTouchscreenMode && app.gamenative.wow.touch.TouchSettings.uiMode(context) == app.gamenative.wow.touch.UiMode.VIRTUAL_PAD) {
+                val cfg = app.gamenative.wow.touch.VirtualPadPrefs.load(context)
+                val b = app.gamenative.wow.touch.VirtualPadLayout.computeBounds(dm.widthPixels, dm.heightPixels, dm.density, config = cfg)
+                if (b.split && b.gameBottom > 0) b.gameBottom else ViewGroup.LayoutParams.MATCH_PARENT
+            } else {
+                ViewGroup.LayoutParams.MATCH_PARENT
+            }
             val gameHost = FrameLayout(context).apply {
-                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, initialVpadHeight, android.view.Gravity.TOP)
             }
             frameLayout.addView(gameHost)
             gameHost.addView(xServerView as View)
+            PluviaApp.touchpadView?.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, initialVpadHeight, android.view.Gravity.TOP)
             frameLayout.addView(PluviaApp.touchpadView)
 
             PluviaApp.inputControlsManager = InputControlsManager(context)
@@ -2277,6 +2289,7 @@ fun XServerScreen(
                     { PluviaApp.imeInputReceiver?.hideKeyboard() },
                     { PluviaApp.imeInputReceiver?.pasteText(it) },
                     openQuickMenu,
+                    gameHost = gameHost,
                 )
                 syncDesktopPointer()
             }

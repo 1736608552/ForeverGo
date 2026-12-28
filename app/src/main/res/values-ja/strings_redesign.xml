@@ -161,6 +161,7 @@
     <string name="fw_set_show_tips">ヒントを表示</string>
     <string name="fw_set_next_play">次のプレイから反映</string>
     <string name="fw_set_play_with">操作方法</string>
+    <string name="fw_set_extra_modes">追加モード</string>
     <string name="fw_set_play_with_tip">自動はコントローラー接続で切り替え</string>
     <string name="fw_set_touch_controls_tip">スティック、ボタン、サイズ</string>
     <string name="fw_set_touch_ui">タッチ向けのゲーム画面と HUD</string>

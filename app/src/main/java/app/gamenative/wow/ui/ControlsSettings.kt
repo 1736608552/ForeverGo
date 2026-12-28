@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,6 +67,7 @@ import app.gamenative.wow.ui.components.FwNavRow
 import app.gamenative.wow.ui.components.FwPickCard
 import app.gamenative.wow.ui.components.FwSettingRow
 import app.gamenative.wow.ui.components.FwSlider
+import app.gamenative.wow.ui.components.FwSwitchNavRow
 import app.gamenative.wow.ui.components.FwSwitchRow
 import app.gamenative.wow.ui.components.LocalTips
 import app.gamenative.wow.ui.components.keepInnerFocus
@@ -81,8 +83,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     var mode by remember { mutableStateOf(TouchSettings.uiMode(context)) }
     var vibration by remember { mutableStateOf(TouchSettings.bool(context, TouchOption.HAPTICS)) }
     var fishing by remember { mutableStateOf(FishingMode.wanted(context)) }
-    var starts by remember { mutableStateOf(FishingMode.startsGame(context)) }
-    var bite by remember { mutableStateOf(FishingMode.vibrates(context)) }
+    var virtualPad by remember { mutableStateOf(TouchSettings.virtualPad(context)) }
     var asking by remember { mutableStateOf(false) }
     val gestures = remember { GESTURES.count { TouchSettings.bool(context, it) } }
 
@@ -107,20 +108,29 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
         SettingsHeading(stringResource(R.string.fw_set_play_with), stringResource(R.string.fw_set_play_with_tip))
 
         // The same UI mode as the in-game Quick Menu.
-        Row(Modifier.height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            UiMode.entries.forEach { choice ->
-                FwPickCard(
-                    title = stringResource(UiModeLabels.getValue(choice)),
-                    selected = choice == mode,
-                    onClick = {
-                        mode = choice
-                        TouchSettings.setUiMode(context, choice)
-                    },
-                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 68.dp),
-                    icon = UI_MODE_ICONS.getValue(choice),
-                    tall = true,
-                    tight = !twoColumns,
-                )
+        val modes = remember(virtualPad) { TouchSettings.uiModes(context) }
+        val five = modes.size > 4
+        val gap = if (five) 10.dp else 12.dp
+        val rows = if (twoColumns || !five) listOf(modes) else modes.chunked(2)
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            rows.forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEach { choice ->
+                        FwPickCard(
+                            title = stringResource(UiModeLabels.getValue(choice)),
+                            selected = choice == mode,
+                            onClick = {
+                                mode = choice
+                                TouchSettings.setUiMode(context, choice)
+                            },
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 68.dp),
+                            icon = UI_MODE_ICONS.getValue(choice),
+                            tall = true,
+                            tight = !twoColumns,
+                        )
+                    }
+                    if (!twoColumns && row.size < 2) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
@@ -175,44 +185,72 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
 
         // In the left card it would push the rows of the two cards out of line.
         if (twoColumns && problem != null) FwGroup { problem() }
+    }
 
-        // On its own: a fourth row on one side would push the rows of the two cards out of line.
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsHeading(stringResource(R.string.fw_set_extra_modes))
+
         FwGroup {
-            FwSwitchRow(
+            FwSwitchNavRow(
                 stringResource(R.string.fw_fishing_mode),
                 fishing,
-                { on -> if (on) asking = true else { fishing = false; starts = false; FishingMode.setWanted(context, false) } },
+                { on -> if (on) asking = true else { fishing = false; FishingMode.setWanted(context, false) } },
+                { onOpen(SettingsPage.FISHING) },
                 tall,
-                tip = stringResource(R.string.fw_fishing_mode_tip),
                 icon = FwIcons.Fishing,
             )
 
-            if (fishing) {
-                FwSwitchRow(
-                    stringResource(R.string.fw_fishing_start),
-                    starts,
-                    {
-                        starts = it
-                        FishingMode.setStartsGame(context, it)
-                        NextPlay.pending = true
-                    },
-                    tall,
-                    icon = FwIcons.Play,
-                )
-
-                FwSwitchRow(
-                    stringResource(R.string.fw_fishing_bite),
-                    bite,
-                    {
-                        bite = it
-                        FishingMode.setVibrates(context, it)
-                        NextPlay.pending = true
-                    },
-                    tall,
-                    icon = FwIcons.Vibration,
-                )
-            }
+            FwSwitchNavRow(
+                stringResource(R.string.fw_qm_ui_mode_virtual_pad),
+                virtualPad,
+                {
+                    virtualPad = it
+                    TouchSettings.setVirtualPad(context, it)
+                    mode = TouchSettings.uiMode(context)
+                    // Room for the smaller picture is made when the game starts.
+                    NextPlay.pending = true
+                },
+                { onOpen(SettingsPage.VIRTUAL_PAD) },
+                tall,
+                icon = FwIcons.Phone,
+            )
         }
+    }
+}
+
+/** Settings, Controls, Fishing mode. Its switch is on the row that opens this, and the rows do nothing without it. */
+@Composable
+internal fun FishingPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val wanted = FishingMode.wanted(context)
+    var starts by remember { mutableStateOf(FishingMode.startsGame(context)) }
+    var bite by remember { mutableStateOf(FishingMode.vibrates(context)) }
+    SettingsPageHeader(stringResource(R.string.fw_fishing_mode), onBack)
+
+    FwGroup {
+        FwSwitchRow(
+            stringResource(R.string.fw_fishing_start),
+            starts,
+            {
+                starts = it
+                FishingMode.setStartsGame(context, it)
+                NextPlay.pending = true
+            },
+            enabled = wanted,
+            icon = FwIcons.Play,
+        )
+
+        FwSwitchRow(
+            stringResource(R.string.fw_fishing_bite),
+            bite,
+            {
+                bite = it
+                FishingMode.setVibrates(context, it)
+                NextPlay.pending = true
+            },
+            enabled = wanted,
+            icon = FwIcons.Vibration,
+        )
     }
 }
 
@@ -225,7 +263,11 @@ private fun FishingOptIn(onOn: () -> Unit, onCancel: () -> Unit) {
     }
 }
 
-private val UI_MODE_ICONS = mapOf(UiMode.AUTO to FwIcons.Auto, UiMode.TOUCH to FwIcons.Touch, UiMode.PAD to FwIcons.Controller, UiMode.DESKTOP to FwIcons.Desktop)
+private val UI_MODE_ICONS = mapOf(
+    UiMode.AUTO to FwIcons.Auto, UiMode.TOUCH to FwIcons.Touch,
+    UiMode.PAD to FwIcons.Controller, UiMode.VIRTUAL_PAD to FwIcons.Layout,
+    UiMode.DESKTOP to FwIcons.Desktop,
+)
 
 /** The first connected controller's name, kept up to date while it's shown. */
 @Composable

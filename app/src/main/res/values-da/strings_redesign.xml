@@ -161,6 +161,7 @@
     <string name="fw_set_show_tips">Vis tips</string>
     <string name="fw_set_next_play">Gemt til næste Spil</string>
     <string name="fw_set_play_with">Spil med</string>
+    <string name="fw_set_extra_modes">Ekstra tilstande</string>
     <string name="fw_set_play_with_tip">Auto skifter, når du tilslutter en controller</string>
     <string name="fw_set_touch_controls_tip">Stick, knapper og størrelser</string>
     <string name="fw_set_touch_ui">Spilvinduer og HUD til touch</string>
