@@ -302,6 +302,32 @@ world.worn[1] = item(259846, "Wide-Brimmed Fishing Hat")
 world.fire("PLAYER_EQUIPMENT_CHANGED", 1)
 assert(tap(LURE) == "use 1 on 16")
 
+-- Throw again: there while the line is out, in a fight too, and one tap throws once.
+local AGAIN = "ForeverGoFishingAgain"
+boot({ main = GOOD })
+assert(not shown(AGAIN))
+turn(true)
+assert(not shown(AGAIN))
+for _, fight in ipairs({ false, true }) do
+	if fight then world.fight(true) end
+	world.channeling = "Hearthstone"
+	world.update()
+	assert(not shown(AGAIN))
+	world.channeling = FISHING
+	world.update()
+	assert(tap(AGAIN) == "stop, cast " .. FISHING and shown(AGAIN))
+	did = {}
+	minutes()
+	assert(#did == 0)
+	world.channeling = false
+	world.update()
+	assert(not shown(AGAIN))
+end
+world.fight(false)
+world.channeling = FISHING
+turn(false)
+assert(not shown(AGAIN), "not in landscape, with the line out")
+
 -- Their places: in line, clear of the stick, the wheel, the stances and the custom buttons, and a tap reaches them.
 for _, forms in ipairs({ 0, 3, 7 }) do
 	for _, n in ipairs({ 0, 2, 6 }) do
@@ -313,7 +339,7 @@ for _, forms in ipairs({ 0, 3, 7 }) do
 		world.update()
 		local boxes, W, H = {}, ns.Screen()
 		local L = ns.FISHING_DP
-		for i = 1, 2 do
+		for i = 1, 3 do
 			local button = ns.FishRow.buttons[i]
 			do
 				local l, t, r, b = world.rect(button)
@@ -325,7 +351,7 @@ for _, forms in ipairs({ 0, 3, 7 }) do
 		for i = 1, forms do boxes[#boxes + 1] = { world.rect(f("ForeverywhereTouchStance" .. i)) } end
 		for i = 1, n do boxes[#boxes + 1] = { world.rect(f("ForeverywhereTouchQuick" .. i)) } end
 		boxes[#boxes + 1] = { world.rect(f(ASK)) }
-		assert(#boxes == forms + n + 3)
+		assert(#boxes == forms + n + 4)
 		for i, a in ipairs(boxes) do
 			assert(a[1], ("%d stances, %d buttons: %d has no place"):format(forms, n, i))
 			assert(a[1] >= 0 and a[3] <= W + 0.01)
