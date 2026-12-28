@@ -15,7 +15,8 @@ function time() return 5000 end
 function InCombatLockdown() return combat end
 function GetCVar(name) return cvars[name] end
 function SetCVar(name, value) cvars[name] = value end
-function GetPhysicalScreenSize() return 1920, 1080 end
+local height = 1080
+function GetPhysicalScreenSize() return 1920, height end
 function GetFramerate() return 58.4 end
 function GetNetStats() return 1, 1, 40, 50 end
 function geterrorhandler() return handler end
@@ -34,8 +35,10 @@ local function newFrame(_, name)
 	function f:RegisterUnitEvent(event, unit) assert(unit == "player") self.events[event] = true end
 	function f:UnregisterAllEvents() self.events = {} end
 	function f:SetFrameStrata() end
-	function f:SetSize(w, h) self.w, self.h = w, h end
-	function f:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
+	function f:EnableMouse() end
+	function f:SetHeight(h) self.h = h end
+	function f:SetPoint(_, _, _, x, y) assert(x == 0 and y == 0, "on the edge") end
+	function f:SetShown(on) self.shown = on end
 	function f:Show() self.shown = true end
 	function f:Hide() self.shown = false end
 	function f:IsShown() return self.shown end
@@ -43,8 +46,10 @@ local function newFrame(_, name)
 	function f:GetHeight() return 768 end
 	function f:GetEffectiveScale() return 1 end
 	function f:CreateTexture()
-		local t = { c = 0, SetTexture = function() end, SetSize = function() end, SetPoint = function() end }
-		function t:SetVertexColor(r, g, b) self.c = r * 4 + g * 2 + b end
+		local t = { c = 0 }
+		for _, name in ipairs({ "SetTexture", "SetSize", "SetAllPoints", "SetSnapToPixelGrid", "SetTexelSnappingBias" }) do t[name] = function() end end
+		function t:SetPoint(_, _, _, x) self.at = math.floor(x * height / 768 + 0.5) end
+		function t:SetVertexColor(r, g, b) self.c = math.floor((r * 4 + g * 2 + b) * 255 / 16 + 0.5) end
 		self.textures[#self.textures + 1] = t
 		return t
 	end
@@ -60,20 +65,33 @@ local function load(debugOn)
 	assert(loadfile("app/src/test/lua/Settings.lua"))("ForeverGo", ns)
 	ForeverGoAppSettings.debug = debugOn
 	assert(loadfile(DIR .. "Core.lua"))("ForeverGo", ns)
+	assert(loadfile(DIR .. "Line.lua"))("ForeverGo", ns)
 	assert(loadfile(DIR .. "Debug.lua"))("ForeverGo", ns)
 	local listener
 	for _, f in ipairs(created) do if f.events.CVAR_UPDATE then listener = f end end
 	return ns, listener
 end
 
-local function strip()
-	for _, f in ipairs(created) do if f.name == "ForeverGoDebugStrip" then return f end end
+local function line()
+	for _, f in ipairs(created) do if f.name == "ForeverGoLine" then return f end end
 end
 
--- The strip's cells back to bytes, checked against Fletcher-16.
+-- The log's 320 pixels of the line, 58 to 377, or nil when it has none.
+local function pixels()
+	local out = {}
+	for _, t in ipairs(line().textures) do if t.at and t.at >= 58 then out[t.at - 57] = t end end
+	return out[1] and out
+end
+
+-- One picture of the game: what paints the log.
+local function tick()
+	for _, f in ipairs(created) do if f.scripts.OnUpdate and not f.events.CVAR_UPDATE then f.scripts.OnUpdate(f, 0) end end
+end
+
+-- The pixels back to bytes, checked against Fletcher-16.
 local function read()
 	local bits, bytes = {}, {}
-	for _, t in ipairs(strip().textures) do
+	for _, t in ipairs(pixels()) do
 		bits[#bits + 1], bits[#bits + 2], bits[#bits + 3] = math.floor(t.c / 4), math.floor(t.c / 2) % 2, t.c % 2
 	end
 	for n = 0, 119 do
@@ -82,7 +100,7 @@ local function read()
 		bytes[n + 1] = v
 	end
 	local a, b = 0, 0
-	for n = 1, 118 do a = (a + bytes[n]) % 255; b = (b + a) % 255 end
+	for n = 1, 118 do a = (a + bytes[n]) % 256; b = (b + a) % 256 end
 	assert(bytes[1] == 0x44 and bytes[2] == 3 and bytes[119] == b and bytes[120] == a, "a whole frame")
 	local text = {}
 	for n = 6, 118 do if bytes[n] > 0 then text[#text + 1] = string.char(bytes[n]) end end
@@ -93,7 +111,7 @@ end
 local function live()
 	local out, number = {}, nil
 	for _ = 1, 4000 do
-		strip().scripts.OnUpdate()
+		tick()
 		local n, start, text = read()
 		if n ~= number then
 			assert(number == nil or n == number + 1, "no number left out")
@@ -112,7 +130,9 @@ end
 
 -- ---- off ----
 local ns, listener = load(nil)
-assert(not ns.debugOn and not listener and not strip(), "off: no listener and no strip")
+local off = line().h
+assert(math.abs(off - 768 / height) < 1e-9 and #line().textures == 3, "one pixel high, its ground and the two reference pixels")
+assert(not ns.debugOn and not listener and not pixels() and not line().shown, "off: no listener and no line")
 local stock = handler
 ns.Debug("state", "never")
 ns.DebugError("never")
@@ -121,27 +141,22 @@ ns.Fire("ADDON_LOADED", "ForeverGo")
 ns.Fire("PLAYER_LOGOUT")
 assert(ForeverGoDebug == nil and handler == stock, "off: the saved copy is gone and the error handler is the game's")
 
--- ---- the strip's bytes ----
+-- ---- the log's bytes ----
 for line in io.lines("app/src/test/lua/debug_strip_fixture.txt") do
 	if not line:find("^#") then
 		local number, start, hex, cells = line:match("^(%d+) (%d+) (%x+) (%d+)$")
 		local text = hex:gsub("%x%x", function(pair) return string.char(tonumber(pair, 16)) end)
-		assert(table.concat(ns.DebugStrip.Cells(tonumber(number), tonumber(start), text)) == cells, "fixture frame " .. number)
+		assert(table.concat(ns.DebugLine.Cells(tonumber(number), tonumber(start), text)) == cells, "fixture frame " .. number)
 	end
 end
 
 -- ---- on from the app's file ----
 ns, listener = load(true)
-assert(ns.debugOn and listener.events.ADDON_ACTION_BLOCKED and strip().shown, "on from Settings.lua")
--- In screen pixels, lying and upright: the owner saw the black cover over it as a bar when it was 640 px wide.
-local lying = GetPhysicalScreenSize
-for _, height in ipairs({ 816, 1792 }) do
-	GetPhysicalScreenSize = function() return 1792 + 816 - height, height end
-	ns.Fire("FWT_SCREEN")
-	local s, px = strip(), 768 / height
-	assert(math.abs(s.w - 320 * px) < 1e-6 and math.abs(s.h - 4 * px) < 1e-6 and s.x == 0 and math.abs(s.y - 4 * px) < 1e-6, "the strip is 320 x 4 px, right above the beacon's 4")
-end
-GetPhysicalScreenSize = lying
+assert(ns.debugOn and listener.events.ADDON_ACTION_BLOCKED and #pixels() == 320, "on from Settings.lua")
+tick()
+assert(line().shown, "painted from the first picture on")
+assert(line().h == off, "the log makes the line no higher")
+for _, f in ipairs(created) do assert(f == line() or #f.textures == 0 and not f.name, "nothing else is drawn for the log") end
 local function fire(event, ...) listener.scripts.OnEvent(listener, event, ...) end
 
 ns.Fire("ADDON_LOADED", "ForeverGo")
@@ -200,12 +215,12 @@ assert(#ForeverGoDebug <= 1501 and ForeverGoDebug[1]:sub(1, 1) == "~", "the save
 
 -- ---- off and on while playing ----
 ns.SetDebug(false)
-assert(not ns.debugOn and not strip().shown and not next(listener.events) and not listener.scripts.OnUpdate, "off while playing")
+assert(not ns.debugOn and not line().shown and not next(listener.events) and not listener.scripts.OnUpdate, "off while playing")
 local count = #said
 handler("Interface/AddOns/Other/y.lua:1: later")
 assert(#said == count + 1, "off: the handler only passes on")
 ns.SetDebug(true)
-assert(ns.debugOn and strip().shown and live():find("full state: switched on", 1, true), "on while playing")
+assert(ns.debugOn and live():find("full state: switched on", 1, true) and line().shown, "on while playing")
 fire("UNIT_SPELLCAST_FAILED", "player", "guid", 133)
 ns.Fire("PLAYER_LOGOUT")
 assert(table.concat(ForeverGoDebug, "\n"):find("cast W failed 133", 1, true), "a failed cast is in the saved copy")
@@ -263,8 +278,8 @@ for _ = 1, 3 do
 	ns.DebugError("lost")
 	fire("GLOBAL_MOUSE_DOWN", "LeftButton")
 	fire("PLAYER_ENTERING_WORLD", true, false)
-	strip().scripts.OnUpdate()
-	strip().scripts.OnUpdate()
+	tick()
+	tick()
 	listener.scripts.OnUpdate(listener, 11)
 	ns.Fire("PLAYER_LOGIN")
 	ns.Fire("ADDON_LOADED", "Other")
@@ -278,5 +293,5 @@ GetTime = now
 out = live()
 assert(select(2, out:gsub("the log itself failed", "")) == 1 and has("? log E the log itself failed: "), "written down once")
 
-assert(TEXT == ns.DebugStrip.Text)
+assert(TEXT == ns.DebugLine.Text)
 io.write("debug_spec: ok\n")

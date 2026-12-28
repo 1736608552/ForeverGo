@@ -73,7 +73,7 @@ local function checkGrid(what)
 end
 
 local function beaconUseRect()
-	local b = ns.BeaconV2.Payload()
+	local b = ns.BeaconPayload()
 	assert(b[1] % 8 >= 4, "beacon carries Use rect")
 	local function frac(i) return (b[i] * 256 + b[i + 1]) / 65535 end
 	return frac(2), frac(4), frac(6), frac(8)
@@ -93,7 +93,7 @@ local function bootFold(char)
 	GetCurrentKeyBoardFocus = function() return nil end
 	ns = world.boot({
 		char = char, forms = 3, screen = closedScreen(), pixels = { 1466, 628 },
-		screens = { openOther() }, keys = keys(), core = { "Beacon" },
+		screens = { openOther() }, keys = keys(), core = { "Line", "Beacon" },
 		setup = function(n)
 			n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end }
 			n.Confirm = function(_, yes) yes() end

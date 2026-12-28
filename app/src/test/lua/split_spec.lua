@@ -5,7 +5,7 @@
 dofile("app/src/test/lua/guard.lua")
 local DIR = "app/src/main/assets/wow/addons/ForeverGo/"
 local PAD = "app/src/main/assets/wow/addons/ForeverGo_Controller/"
-local CORE = { "Core.lua", "Control.lua", "ForeverGo.lua", "Beacon.lua", "Haptics.lua", "Options.lua" }
+local CORE = { "Core.lua", "Line.lua", "Control.lua", "ForeverGo.lua", "Beacon.lua", "Haptics.lua", "Options.lua" }
 
 -- Our own frames take any call. Blizzard frames log every call but reads (Get*, Is*, Has*).
 local function own(name)
@@ -170,8 +170,8 @@ clean("pad boot")
 assert(#hooked == 0, "no hooks at all in controller mode")
 
 -- (7) Without hooks the beacon polls chat focus (bit 3, the Android keyboard) and Blizzard's Edit Mode (bit 4), reads only.
--- A refresh shows or hides the beacon frame: count those to see the poll repaint.
-local beacon = created.ForeverywhereTouchBeacon
+-- A refresh shows or hides the line: count those to see the poll repaint.
+local beacon = created.ForeverGoLine
 local function refreshes() return rawget(beacon, "sets") or 0 end
 tick(0.25)
 local before = refreshes()
