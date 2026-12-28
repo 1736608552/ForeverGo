@@ -15,7 +15,7 @@ public class Keyboard {
     public static final short KEYS_COUNT = 248;
     public static final short MAX_KEYCODE = 255;
     public static final short MIN_KEYCODE = 8;
-    public final int[] keysyms = new int[KEYS_COUNT];
+    public final int[] keysyms = new int[KEYS_COUNT * KEYSYMS_PER_KEYCODE];
     private final Bitmask modifiersMask = new Bitmask();
     private final XKeycode[] keycodeMap = createKeycodeMap();
     private final ArraySet<Byte> pressedKeys = new ArraySet<>();
@@ -39,20 +39,25 @@ public class Keyboard {
 
     public ArraySet<Byte> getPressedKeys() { return pressedKeys; }
 
+    /** Where the keycode's first keysym is. X keycodes go up to 255, past what a signed byte holds. */
+    private static int keysymIndex(byte keycode) {
+        return (Byte.toUnsignedInt(keycode) - MIN_KEYCODE) * KEYSYMS_PER_KEYCODE;
+    }
+
     public void setKeysyms(byte keycode, int minKeysym, int majKeysym) {
-        int index = keycode - 8;
-        keysyms[index*KEYSYMS_PER_KEYCODE+0] = minKeysym;
-        keysyms[index*KEYSYMS_PER_KEYCODE+1] = majKeysym;
+        int index = keysymIndex(keycode);
+        keysyms[index] = minKeysym;
+        keysyms[index + 1] = majKeysym;
     }
 
     public boolean hasKeysyms(byte keycode, int minKeysym, int majKeysym) {
-        int index = keycode - 8;
-        return keysyms[index*KEYSYMS_PER_KEYCODE+0] == minKeysym && keysyms[index*KEYSYMS_PER_KEYCODE+1] == majKeysym;
+        int index = keysymIndex(keycode);
+        return keysyms[index] == minKeysym && keysyms[index + 1] == majKeysym;
     }
 
     public boolean hasKeysym(byte keycode, int keysym) {
-        int index = keycode - 8;
-        return keysyms[index*KEYSYMS_PER_KEYCODE+0] == keysym || keysyms[index*KEYSYMS_PER_KEYCODE+1] == keysym;
+        int index = keysymIndex(keycode);
+        return keysyms[index] == keysym || keysyms[index + 1] == keysym;
     }
 
     public void setKeyPress(byte keycode, int keysym) {
@@ -202,7 +207,7 @@ public class Keyboard {
             if (type != android.view.KeyCharacterMap.FULL && type != android.view.KeyCharacterMap.ALPHA) {
                 // A keypad such as an MMO mouse's side buttons often has no Shift level. Keep what a full keyboard set
                 // for this key, or the US layout if none did, so the key stays the same key to Wine (Shift+mouse 1).
-                int index = (xKeycode.getId() - MIN_KEYCODE) * KEYSYMS_PER_KEYCODE;
+                int index = keysymIndex(xKeycode.getId());
                 if (keysyms[index] != 0) return new int[] {keysyms[index], keysyms[index + 1]};
                 map = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD);
             }
