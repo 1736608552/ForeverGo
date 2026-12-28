@@ -3,12 +3,14 @@ if not (ns and ns.app and ns.app.fishing) then return end
 -- The fishing screen's own small buttons, one row over the stick: the switch (Gear.lua), the lure (Lure.lua) and throw again (Again.lua).
 -- They stand in line with the stances and custom buttons, which start right of them (ForeverGo_Touch/Fishing.lua rows). Only upright, never
 -- movable, nothing about their place is saved. In a fight they stay as they are; the way back to landscape hides them at once.
--- WIDEST: from the row to the cast bar over it.
-local COUNT, FISHING, WIDEST = 3, 7620, 38
+-- WIDEST: dp from the row to the spell's name, which hangs under the cast bar.
+local COUNT, FISHING, WIDEST = 3, 7620, 32
 local U, Slot = ns.FISHING_DP, ns.Slot
 
 local root = CreateFrame("Frame", "ForeverGoFishingRow", UIParent, "SecureHandlerBaseTemplate")
 root:SetAllPoints(UIParent)
+-- Under every window of the game.
+root:SetFrameStrata("LOW")
 root:Hide()
 local Row = { root = root, buttons = {} }
 ns.FishRow = Row
