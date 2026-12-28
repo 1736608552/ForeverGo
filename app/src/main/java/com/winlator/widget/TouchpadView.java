@@ -30,6 +30,7 @@ import com.winlator.xserver.WindowManager;
 import com.winlator.xserver.XServer;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -2369,6 +2370,29 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         return result;
     }
 
+    private final EnumSet<Pointer.Button> capturedButtons = EnumSet.noneOf(Pointer.Button.class);
+
+    private void trackCapturedButton(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action != MotionEvent.ACTION_BUTTON_PRESS && action != MotionEvent.ACTION_BUTTON_RELEASE) return;
+        int code = event.getActionButton();
+        Pointer.Button button = code == MotionEvent.BUTTON_PRIMARY ? Pointer.Button.BUTTON_LEFT
+                : code == MotionEvent.BUTTON_SECONDARY ? Pointer.Button.BUTTON_RIGHT
+                : code == MotionEvent.BUTTON_TERTIARY ? Pointer.Button.BUTTON_MIDDLE : null;
+        if (button == null) return;
+        if (action == MotionEvent.ACTION_BUTTON_PRESS) capturedButtons.add(button);
+        else capturedButtons.remove(button);
+    }
+
+    /** The release of a button still held never arrives once the capture is gone. */
+    @Override
+    public void onPointerCaptureChange(boolean hasCapture) {
+        super.onPointerCaptureChange(hasCapture);
+        if (hasCapture) return;
+        for (Pointer.Button button : capturedButtons) xServer.injectPointerButtonRelease(button);
+        capturedButtons.clear();
+    }
+
     @Override // android.view.View.OnCapturedPointerListener
     public boolean onCapturedPointer(View view, MotionEvent event) {
         if (event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) {
@@ -2390,6 +2414,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
             this.xServer.injectPointerMoveDelta(Mathf.roundPoint(dx), Mathf.roundPoint(dy));
             return true;
         }
+        trackCapturedButton(event);
         event.setSource(event.getSource() | InputDevice.SOURCE_MOUSE);
         return onExternalMouseEvent(event);
     }
