@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -256,6 +259,28 @@ class AddonRowStatusTest {
         controller.updateOnOpen()
         waitFor { settled() && status("Beta") == RowStatus.UPDATED }
         assertEquals(RowStatus.UPDATE, status("Alpha"))
+    }
+
+    @Test
+    fun theStarPutsAnAddonFirstAndIsSaved() {
+        rule.setContent { ForeverGoTheme { AddonsScreen(controller, onBack = {}) } }
+        waitFor { settled() }
+        assertEquals(listOf("Alpha", "Beta"), controller.listings.map { it.remote.name })
+        rule.onAllNodesWithContentDescription("Favorite")[1].assertIsOff().performClick()
+        assertEquals(listOf("Beta", "Alpha"), controller.listings.map { it.remote.name })
+        rule.onAllNodesWithContentDescription("Favorite")[0].assertIsOn()
+
+        val db = AddonDb.forAddonsDir(addonsDir)
+        waitFor { db.load().any { it.favorite } }
+        controller.refreshInstalled()
+        waitFor { settled() }
+        assertEquals("Beta", controller.listings.first().remote.name)
+
+        controller.update(listing("Beta"))
+        waitFor { settled() && status("Beta") == RowStatus.UPDATED }
+        assertEquals("kept by an update", listOf("Beta"), db.load().filter { it.favorite }.map { it.name })
+        rule.onAllNodesWithContentDescription("Favorite")[0].performClick()
+        waitFor { db.load().none { it.favorite } }
     }
 
     @Test

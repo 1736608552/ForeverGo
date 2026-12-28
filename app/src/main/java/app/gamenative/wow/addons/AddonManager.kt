@@ -211,6 +211,10 @@ class AddonManager(
         db.save(syncDb().map { if (it.id == addon.id) it.copy(suggestion = null, dismissed = true) else it })
     }
 
+    suspend fun setFavorite(addon: InstalledAddon, favorite: Boolean): Unit = lock.withLock {
+        db.save(syncDb().map { if (it.id == addon.id) it.copy(favorite = favorite) else it })
+    }
+
     /**
      * Installs the addons in a zip already on the device. They're recorded like addons copied in by hand, from their
      * TOCs; linking them (TOC project id, GitHub link, or a suggestion) happens when the list loads. A record whose
@@ -220,9 +224,11 @@ class AddonManager(
     suspend fun installFromZip(zip: File): List<InstalledAddon> = lock.withLock {
         val folders = withContext(Dispatchers.IO) { AddonArchive.install(zip, addonsDir, ::stopIfGameRuns) }.toSet()
         val records = db.load()
-        db.save(records.filterNot { folders.containsAll(it.folders) })
+        val (replaced, kept) = records.partition { folders.containsAll(it.folders) }
+        db.save(kept)
         val synced = syncDb()
-        val merged = mergeSameId(synced, folders)
+        val starred = replaced.filter { it.favorite }.flatMap { it.folders }.toSet()
+        val merged = mergeSameId(synced, folders).map { if (it.folders.any(starred::contains)) it.copy(favorite = true) else it }
         if (merged != synced) db.save(merged)
         syncDb().filter { record -> record.folders.any { it in folders } }
     }
@@ -245,7 +251,7 @@ class AddonManager(
             val stale = old.folders.filter { o -> o !in folders && newFolders.any { AddonArchive.isSuffixedCopy(o, it) } }
             stale.forEach { deleteFolder(it) }
             val outside = old.folders.filter { it !in stale && it !in folders }
-            if (outside.isEmpty() && news.size == 1) news.single() else old.copy(folders = (old.folders - stale.toSet() + newFolders).distinct())
+            if (outside.isEmpty() && news.size == 1) news.single().copy(favorite = old.favorite) else old.copy(folders = (old.folders - stale.toSet() + newFolders).distinct())
         }
         return records.filterNot { it in folded }.map { replacements[it.id] ?: it }
     }
@@ -412,8 +418,9 @@ class AddonManager(
         val kept = records - replaced.toSet()
         val owned = kept.flatMap { it.folders }.toSet() + newFolders
         replaced.flatMap { it.folders }.filter { it !in owned }.distinct().forEach { deleteFolder(it) }
-        db.save(kept + record)
-        return record
+        val saved = record.copy(favorite = replaced.any { it.favorite })
+        db.save(kept + saved)
+        return saved
     }
 
     /**

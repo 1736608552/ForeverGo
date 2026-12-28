@@ -336,10 +336,24 @@ class AddonsController internal constructor(
             (mode == Mode.BROWSE || category == null || category in listing.remote.categories) &&
                 (mode == Mode.BROWSE || q.isEmpty() || q in listing.remote.name.lowercase())
         }.let { shown ->
-            // The installed list puts the addons with an update first, each group in its usual order
-            if (mode == Mode.INSTALLED) shown.sortedBy { !it.updateAvailable } else shown
+            // The installed list puts favorites first, then the addons with an update, each group in its usual order
+            if (mode == Mode.INSTALLED) shown.sortedWith(compareBy({ it.installed?.favorite != true }, { !it.updateAvailable })) else shown
         }
         selected = selected?.let { sel -> listings.firstOrNull { it.remote.projectId == sel.remote.projectId } } ?: listings.firstOrNull()
+    }
+
+    fun toggleFavorite(listing: AddonListing) {
+        val record = listing.installed ?: return
+        val favorite = !record.favorite
+        val key = keyOf(listing)
+        installed = installed?.map { if (keyOf(it) == key) it.copy(installed = it.installed?.copy(favorite = favorite)) else it }
+        browseCache.patch(::refreshed)
+        if (mode == Mode.INSTALLED) show(installed.orEmpty())
+        scope.launch {
+            val saved = runCatching { withContext(Dispatchers.IO) { manager.setFavorite(record, favorite) } }.onFailure { if (it is CancellationException) throw it }
+            // A read that began before this change, or a star that couldn't be saved, would show the wrong state.
+            if (reading || saved.isFailure) readInstalled()
+        }
     }
 
     fun install(listing: AddonListing) {

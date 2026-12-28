@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.ScrollState
 import java.io.File
 import androidx.compose.ui.unit.Dp
@@ -452,6 +453,7 @@ private fun AddonList(c: AddonsController, state: LazyListState, rowFocus: Focus
                         c.install(listing)
                     },
                     onUpdate = { c.update(listing) },
+                    onFavorite = { c.toggleFavorite(listing) },
                     modifier = if (selected) Modifier.focusRequester(rowFocus) else Modifier,
                 )
             }
@@ -472,6 +474,7 @@ private fun AddonRow(
     onClick: () -> Unit,
     onInstall: () -> Unit,
     onUpdate: () -> Unit,
+    onFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val (remote, _, installed) = listing
@@ -512,6 +515,30 @@ private fun AddonRow(
                 Text(stringResource(if (status == RowStatus.UPDATED) R.string.fw_addon_updated else R.string.fw_installed), style = small.copy(color = Fw.Ok, fontWeight = FontWeight(630)), maxLines = 1)
             }
         }
+
+        if (!browse && installed != null) FavoriteStar(installed.favorite, onFavorite)
+    }
+}
+
+/** Its target is 48 dp, but it takes only the star's own room, so that lines up with the row's edge. */
+@Composable
+private fun FavoriteStar(on: Boolean, onToggle: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val label = stringResource(R.string.fw_addon_favorite)
+    Box(
+        Modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val inset = 13.dp.roundToPx()
+                layout(placeable.width - inset * 2, placeable.height) { placeable.place(-inset, 0) }
+            }
+            .size(48.dp)
+            .toggleable(on, interaction, indication = null, role = Role.Checkbox, onValueChange = { onToggle() })
+            .padding(4.dp)
+            .fwFocus(interaction, Fw.ButtonShape, lift = false),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(if (on) FwIcons.Star else FwIcons.StarOff, contentDescription = label, tint = if (on) Fw.Accent else Fw.Muted, modifier = Modifier.size(22.dp))
     }
 }
 

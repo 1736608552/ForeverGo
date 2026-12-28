@@ -208,6 +208,7 @@
     <string name="fw_addon_updated">Atualizado</string>
     <string name="fw_addon_auto_update">Atualizar addons automaticamente</string>
     <string name="fw_addon_auto_update_tip">Ao abrir o ForeverGo</string>
+    <string name="fw_addon_favorite">Favorito</string>
     <string name="fw_addon_job_failed_because">A última tentativa falhou: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">Na fila</string>

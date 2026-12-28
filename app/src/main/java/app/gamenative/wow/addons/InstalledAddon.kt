@@ -29,6 +29,8 @@ data class InstalledAddon(
     val dismissed: Boolean = false,
     /** The app's ForeverGo addon. Shown as built-in; not removed or replaced. */
     val bundled: Boolean = false,
+    /** Starred by the player: first in the installed list. */
+    val favorite: Boolean = false,
 ) {
     val linked: Boolean get() = source?.provider == ProviderIds.CURSEFORGE || source?.provider == ProviderIds.GITHUB
 

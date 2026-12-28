@@ -130,6 +130,7 @@
     <string name="fw_addon_updated">Обновлено</string>
     <string name="fw_addon_auto_update">Автообновление аддонов</string>
     <string name="fw_addon_auto_update_tip">При открытии ForeverGo</string>
+    <string name="fw_addon_favorite">Избранное</string>
     <string name="fw_addon_job_failed_because">Последняя попытка не удалась: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">В очереди</string>

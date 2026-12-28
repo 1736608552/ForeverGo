@@ -258,6 +258,7 @@
     <string name="fw_addon_updated">Actualizat</string>
     <string name="fw_addon_auto_update">Actualizează automat addonurile</string>
     <string name="fw_addon_auto_update_tip">La deschiderea ForeverGo</string>
+    <string name="fw_addon_favorite">Favorit</string>
     <string name="fw_addon_job_failed_because">Ultima încercare a eșuat: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">În coadă</string>

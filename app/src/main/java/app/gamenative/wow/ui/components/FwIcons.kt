@@ -58,6 +58,8 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.TouchApp
@@ -122,6 +124,8 @@ object FwIcons {
     val Search get() = Icons.Rounded.Search
     val Settings get() = Icons.Rounded.Settings
     val Share get() = Icons.Rounded.Share
+    val Star get() = Icons.Rounded.Star
+    val StarOff get() = Icons.Rounded.StarBorder
     val Stats get() = Icons.Rounded.BarChart
     val Storage get() = Icons.Rounded.Storage
     val Tips get() = Icons.Rounded.Lightbulb
