@@ -10,7 +10,8 @@ if not ns.app then return end
 -- survives a crash (layout: the app's DebugStrip.kt). Saved: ForeverGoDebug in SavedVariables, written at a reload or logout.
 -- Combat, health and spells never go out live (Beacon.lua says why): they are private lines, only in the saved copy.
 -- Never log chat, mail, typed text or a name.
-local COLUMNS, ROWS, CELL_PX = 160, 2, 4
+-- Half the beacon's cells (4 px), so the app's black cover over both is no wider while the log is on.
+local COLUMNS, ROWS, CELL_PX, BEACON_PX = 160, 2, 2, 4
 local CELLS, BYTES = COLUMNS * ROWS, COLUMNS * ROWS * 3 / 8
 local HEADER, MAGIC, VERSION, NO_START = 5, 0x44, 3, 255
 local TEXT = BYTES - HEADER - 2
@@ -138,9 +139,10 @@ end
 
 local function place()
 	local _, height = GetPhysicalScreenSize()
-	local size = CELL_PX * 768 / (height > 0 and height or 768)
+	local pixel = 768 / (height > 0 and height or 768)
+	local size = CELL_PX * pixel
 	strip:SetSize(COLUMNS * size, ROWS * size)
-	strip:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", 0, size)
+	strip:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", 0, BEACON_PX * pixel)
 	for i = 1, CELLS do
 		cells[i]:SetSize(size, size)
 		cells[i]:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", (i - 1) % COLUMNS * size, math.floor((i - 1) / COLUMNS) * size)

@@ -357,8 +357,9 @@ object WowTouchLayer {
                     val sx = if (xWidth > 0) (gr - gl).toFloat() / xWidth else 1f
                     val sy = if (xHeight > 0) (gb - gt).toFloat() / xHeight else sx
                     // While debugging, the addon's log flickers in rows of its own above the beacon's.
-                    val (columns, rows) = if (DebugTimeline.on) DebugStrip.COLUMNS to 1 + DebugStrip.ROWS else BeaconCodec.CELLS + BeaconV2.CELLS to 1
-                    val (mw, mh) = (columns * BeaconCodec.CELL_PX * sx).toInt() + 2 to (rows * BeaconCodec.CELL_PX * sy).toInt() + 2
+                    val (columns, rows) = (BeaconCodec.CELLS + BeaconV2.CELLS) * BeaconCodec.CELL_PX to BeaconCodec.CELL_PX
+                    val (pw, ph) = if (DebugTimeline.on) maxOf(columns, DebugStrip.COLUMNS * DebugStrip.CELL_PX) to rows + DebugStrip.ROWS * DebugStrip.CELL_PX else columns to rows
+                    val (mw, mh) = (pw * sx).toInt() + 2 to (ph * sy).toInt() + 2
                     // A pixel more on each side for the rounding: with bars it is black there anyway.
                     return@forEach child.layout((gl - 1).coerceAtLeast(0), gb - mh, gl + mw, (gb + 1).coerceAtMost(h))
                 }

@@ -418,9 +418,9 @@ for _, name in ipairs({ SWITCH, LURE, AGAIN, ASK, YES, INFO }) do assert(f(name)
 -- Every language has every text.
 for code, texts in pairs(ns.FishRow.STRINGS) do for key in pairs(ns.FishRow.STRINGS.enUS) do assert(texts[key], code .. ": " .. key) end end
 
--- Nothing runs by itself, looks at the bobber or the sound, or moves items other than by equipping them. BiteProbe measures sounds, in a logging build only.
+-- Nothing runs by itself, looks at the bobber or the sound, or moves items other than by equipping them.
 for _, name in ipairs(world.FISHING) do
-	if name ~= "Button" and name ~= "Bite" and name ~= "BiteProbe" then
+	if name ~= "Button" and name ~= "Bite" then
 		local source = assert(io.open("app/src/main/assets/wow/addons/ForeverGo_Fishing/" .. name .. ".lua")):read("a"):gsub("%-%-[^\n]*", "")
 		for _, word in ipairs({ "OnUpdate", "C_Timer", "NewTicker", "softinteract", "SOUND", "PlaySound", "EquipItemByName", "PickupContainerItem", "PickupInventoryItem", "UseContainerItem", "DeleteCursorItem", "UseInventoryItem", "Binding", "EnableKeyboard" }) do
 			assert(not source:find(word), name .. ": " .. word)

@@ -34,8 +34,8 @@ local function newFrame(_, name)
 	function f:RegisterUnitEvent(event, unit) assert(unit == "player") self.events[event] = true end
 	function f:UnregisterAllEvents() self.events = {} end
 	function f:SetFrameStrata() end
-	function f:SetSize() end
-	function f:SetPoint() end
+	function f:SetSize(w, h) self.w, self.h = w, h end
+	function f:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
 	function f:Show() self.shown = true end
 	function f:Hide() self.shown = false end
 	function f:IsShown() return self.shown end
@@ -133,6 +133,15 @@ end
 -- ---- on from the app's file ----
 ns, listener = load(true)
 assert(ns.debugOn and listener.events.ADDON_ACTION_BLOCKED and strip().shown, "on from Settings.lua")
+-- In screen pixels, lying and upright: the owner saw the black cover over it as a bar when it was 640 px wide.
+local lying = GetPhysicalScreenSize
+for _, height in ipairs({ 816, 1792 }) do
+	GetPhysicalScreenSize = function() return 1792 + 816 - height, height end
+	ns.Fire("FWT_SCREEN")
+	local s, px = strip(), 768 / height
+	assert(math.abs(s.w - 320 * px) < 1e-6 and math.abs(s.h - 4 * px) < 1e-6 and s.x == 0 and math.abs(s.y - 4 * px) < 1e-6, "the strip is 320 x 4 px, right above the beacon's 4")
+end
+GetPhysicalScreenSize = lying
 local function fire(event, ...) listener.scripts.OnEvent(listener, event, ...) end
 
 ns.Fire("ADDON_LOADED", "ForeverGo")

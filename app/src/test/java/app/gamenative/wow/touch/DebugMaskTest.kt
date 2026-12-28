@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.view.children
-import app.gamenative.wow.debug.DebugStrip
 import app.gamenative.wow.debug.DebugTimeline
 import com.winlator.renderer.XServerRenderer
 import com.winlator.xserver.ScreenInfo
@@ -44,15 +43,16 @@ class DebugMaskTest {
         shadowOf(Looper.getMainLooper()).idle()
         val layer = WowTouchLayer.root as ViewGroup
         val mask = layer.children.first { (it.background as? ColorDrawable)?.color == Color.BLACK }
-        fun covers(columns: Int, rows: Int) = mask.width >= columns * 4 * layer.width / 1414 && mask.height >= rows * 4 * layer.height / 652
+        // Game pixels to screen pixels: all of it covered, and no more than 3 px of the screen beyond (rounding and the seam).
+        fun covers(wide: Int, high: Int) = mask.width - wide * layer.width / 1414 in 0..3 && mask.height - high * layer.height / 652 in 0..3
 
-        assertTrue(layer.width > 0 && covers(BeaconCodec.CELLS + BeaconV2.CELLS, 1))
+        assertTrue(layer.width > 0 && covers(316, 4))
         val small = mask.width
 
         DebugTimeline.on = true
         TouchSession.debug(true)
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue("log strip uncovered", covers(DebugStrip.COLUMNS, 1 + DebugStrip.ROWS) && mask.width > small)
+        assertTrue("log strip: ${mask.width} x ${mask.height}", covers(320, 8))
 
         DebugTimeline.on = false
         TouchSession.debug(false)

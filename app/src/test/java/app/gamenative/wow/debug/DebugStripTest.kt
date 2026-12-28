@@ -22,9 +22,9 @@ class DebugStripTest {
 
     private fun picture(cells: IntArray, width: Int, height: Int, stride: Int, blueFirst: Boolean): ByteBuffer {
         val out = ByteBuffer.allocateDirect(stride * height * 4).order(ByteOrder.LITTLE_ENDIAN)
-        for (i in cells.indices) for (y in 0 until 4) for (x in 0 until 4) {
-            val row = height - 5 - 4 * (i / 160) - y - 1
-            val at = (row * stride + 4 * (i % 160) + x) * 4
+        for (i in cells.indices) for (y in 0 until 2) for (x in 0 until 2) {
+            val row = height - 4 - 2 * (i / 160) - y - 1
+            val at = (row * stride + 2 * (i % 160) + x) * 4
             // Not pure: scaling and colour settings leave some light in an off channel.
             fun channel(bit: Int) = (if (cells[i] shr bit and 1 == 1) 220 else 30).toByte()
             out.put(at, channel(if (blueFirst) 0 else 2)).put(at + 1, channel(1)).put(at + 2, channel(if (blueFirst) 2 else 0))
@@ -45,7 +45,7 @@ class DebugStripTest {
         val cells = fixture[0].cells.copyOf().also { it[200] = it[200] xor 2 }
         assertNull(DebugStrip.read(picture(cells, 1280, 720, 1280, false), 1280, 1280, 720))
         assertNull(DebugStrip.read(ByteBuffer.allocateDirect(1280 * 720 * 4), 1280, 1280, 720))
-        assertNull("a picture narrower than the strip", DebugStrip.read(ByteBuffer.allocateDirect(320 * 200 * 4), 320, 320, 200))
+        assertNull("a picture narrower than the strip", DebugStrip.read(ByteBuffer.allocateDirect(300 * 200 * 4), 300, 300, 200))
     }
 
     @Test fun framesBecomeLinesOnTheAppsClock() {

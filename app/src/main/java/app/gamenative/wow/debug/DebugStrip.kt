@@ -6,7 +6,7 @@ import java.nio.ByteOrder
 
 /**
  * The addon's log as it comes out of the game: ForeverGo/Debug.lua paints it as colour cells at the bottom left of the picture,
- * and this reads them from each frame the game presents. Two rows of [COLUMNS] cells above the beacon's, 4 px each, 3 bits a cell
+ * and this reads them from each frame the game presents. Two rows of [COLUMNS] cells above the beacon's, [CELL_PX] px each, 3 bits a cell
  * (red, green and blue on or off, most significant bit first), so one frame carries [BYTES] bytes:
  *
  * 'D', version 3, the frame's number (two bytes), where the first whole line starts in the text (255: none does),
@@ -24,8 +24,8 @@ internal object DebugStrip {
     const val TEXT = BYTES - HEADER - 2
     const val MAGIC = 0x44
     const val VERSION = 3
-    private const val CELL_PX = 4
-    private const val FIRST_ROW_FROM_BOTTOM = 7
+    const val CELL_PX = 2
+    private const val FIRST_ROW_FROM_BOTTOM = 6
     private const val ON = 127
     private const val NO_START = 255
     private const val FRAMES = 65_536
