@@ -3856,6 +3856,7 @@ private suspend fun extractGraphicsDriverFiles(
         if (graphicsDriver.startsWith("wrapper", ignoreCase = true) &&
             (ALWAYS_REEXTRACT || firstTimeBoot || installId != lastInstalled || archive?.installed(root) == false)
         ) {
+            val updatesInstalled = !ALWAYS_REEXTRACT && !firstTimeBoot && archive?.updatesInstalled(root, lastInstalled) == true
             // A failed switch may leave a mixture of files. Retry even if the user switches back.
             container.putExtra("lastInstalledMainWrapper", "")
             container.saveData()
@@ -3871,8 +3872,8 @@ private suspend fun extractGraphicsDriverFiles(
                 if (profile != null) manager.applyContent(profile)
                 else extractGraphicsDriverComponent(context, id, root)
             }
-            extractGraphicsDriverComponent(context, "extra_libs", root)
-            if (container.wineVersion.contains("arm64ec") && !graphicsDriverConfig.getBoolean("mali", false) &&
+            if (!updatesInstalled) extractGraphicsDriverComponent(context, "extra_libs", root)
+            if (!updatesInstalled && container.wineVersion.contains("arm64ec") && !graphicsDriverConfig.getBoolean("mali", false) &&
                 GPUInformation.getRenderer(null, null)?.contains("Mali") != true
             ) {
                 extractGraphicsDriverComponent(context, "zink_dlls", File(root, ImageFs.WINEPREFIX + "/drive_c/windows"))
