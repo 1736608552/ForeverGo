@@ -595,3 +595,8 @@ tools/trim_proton_i386.py.
 
 Settings can download more Turnip builds when the player asks for one. They are not part of the APK. They come from
 https://github.com/StevenMXZ/Adreno-Tools-Drivers and https://github.com/arusiasotto/wow-forever-a840.
+
+Turnip-Banners-A8xx-20261223-r3, for the Adreno 850, comes from https://github.com/jaredgei/wow-forever-android (GPL-3.0),
+commit 2751f9345a7e993053cc8d4c6b8db00634322f10. jaredgei built it from Mesa 874418e5f7 (mostly MIT) with the Adreno 8xx patches of
+https://github.com/The412Banner/Banners-Turnip (GPL-3.0). The build script is tools/build_turnip_a850.sh in that commit, and the
+ZIP carries the licence texts.

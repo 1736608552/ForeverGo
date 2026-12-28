@@ -296,6 +296,21 @@ class GraphicsPolicyTest {
         }
     }
 
+    @Test fun flushallComesOnlyWithTheAdreno850Build() {
+        val build = "Turnip-Banners-A8xx-20261223-r3"
+        val second = "$build-0123456789ab"
+        listOf(build, second, "Rutabaga-26.10.10", "My Turnip").forEach { addDriver(it, declared = it.removeSuffix("-0123456789ab")) }
+        val gpu = GpuProfile.ADRENO_85X
+        listOf(build, second).forEach { assertEquals(it, "noconform,flushall", plan(gpu, it).env("TU_DEBUG")) }
+        assertEquals("noconform,flushall,nolrz", plan(gpu, build, mapOf(GraphicsOption.LRZ to "off")).env("TU_DEBUG"))
+
+        assertEquals("Automatic stays on the phone's own driver", GraphicsDrivers.SYSTEM, plan(gpu).driver)
+        listOf(null, GraphicsDrivers.SYSTEM, "Rutabaga-26.10.10", "My Turnip").forEach { assertFalse("$it", plan(gpu, it).env.contains("TU_DEBUG")) }
+        // Other GPUs can't pick it, and keep their driver and flags.
+        (adreno - gpu).forEach { assertEquals(it.label, plan(it), plan(it, build)) }
+        (all - gpu).forEach { assertFalse(it.label, plan(it, build).env.contains("flushall")) }
+    }
+
     @Test fun gen8BuildsAlwaysRunWithoutLrz() {
         addDriver("Turnip Gen8 V41")
         listOf(emptyMap<GraphicsOption, String>(), everything).forEach { saved ->

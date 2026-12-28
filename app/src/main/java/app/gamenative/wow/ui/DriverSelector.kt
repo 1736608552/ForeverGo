@@ -77,6 +77,7 @@ internal fun driverNote(name: String): String = stringResource(
         "Turnip Gen8 V41" -> R.string.fw_driver_note_newest
         "Turnip v27.0.0-R1" -> R.string.fw_driver_note_newer
         "Turnip v27.0.0-R4" -> R.string.fw_driver_note_newest
+        TurnipCatalog.BANNERS_NAME -> R.string.fw_driver_note_newest
         "Rutabaga-26.10.10" -> R.string.fw_selector_rutabaga_note
         else -> R.string.fw_driver_note_added
     },

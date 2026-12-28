@@ -20,7 +20,7 @@ class TurnipCatalogTest {
         assertEquals(listOf("Turnip-V32-RP6sched") + recent, names(GpuProfile.ADRENO_8XX))
         assertEquals(recent, names(GpuProfile.ADRENO_8XX, 16384))
         assertEquals(recent, names(GpuProfile.ADRENO_8XX, -1))
-        assertEquals(listOf("Rutabaga-26.10.10"), names(GpuProfile.ADRENO_85X))
+        assertEquals(listOf("Turnip-Banners-A8xx-20261223-r3", "Rutabaga-26.10.10"), names(GpuProfile.ADRENO_85X))
         assertEquals(listOf("Turnip v27.0.0-R1", "Turnip v27.0.0-R4"), names(GpuProfile.ADRENO_740))
         assertEquals(names(GpuProfile.ADRENO_740), names(GpuProfile.ADRENO_750))
         // Other Adrenos run on the 740's settings, so they keep its builds too.
