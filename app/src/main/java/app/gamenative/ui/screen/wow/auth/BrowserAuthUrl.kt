@@ -10,6 +10,7 @@ internal object BrowserAuthUrl {
     private const val MAX_URL_LENGTH = 16_384
     private const val MAX_TICKET_LENGTH = 2_048
     private val PAGE_NAME = Regex("[a-z][a-z_-]{0,19}")
+    private val LOCALE = Regex("[a-z]{2}(-[a-z]{2})?", RegexOption.IGNORE_CASE)
     private val navigationDomains = listOf("battle.net", "blizzard.com", "battlenet.com.cn", "blizzard.cn")
 
     // Exact HTTPS auth hosts for Battle.net's third-party sign-in providers (Google, Apple, Discord, Facebook,
@@ -55,9 +56,19 @@ internal object BrowserAuthUrl {
 
     /** Whether [address] is Battle.net's login [step] page (`/login/authenticator`, `/login/en-us/password`, ...). */
     fun isLoginStep(address: String, step: String): Boolean {
-        if (!isBlizzardUrl(address)) return false
-        val segments = parse(address)?.path?.split('/')?.filter { it.isNotEmpty() } ?: return false
-        return segments.size in 2..3 && segments.first() == "login" && segments.last() == step
+        val segments = loginPath(address)
+        return segments.size in 2..3 && segments.last() == step
+    }
+
+    /** The email page has no name of its own: it is `/login` or `/login/en-us`. */
+    fun isEmailOrPasswordStep(address: String): Boolean {
+        val segments = loginPath(address)
+        return segments.size == 1 || (segments.size == 2 && LOCALE.matches(segments.last())) || isLoginStep(address, "password")
+    }
+
+    private fun loginPath(address: String): List<String> {
+        if (!isBlizzardUrl(address)) return emptyList()
+        return parse(address)?.path.orEmpty().split('/').filter { it.isNotEmpty() }.takeIf { it.firstOrNull() == "login" }.orEmpty()
     }
 
     fun isCodeStep(address: String) = isLoginStep(address, "authenticator") || isLoginStep(address, "email-otp")

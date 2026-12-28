@@ -268,7 +268,8 @@
     <string name="fw_browser_login_insecure">Loginsidens sikre forbindelse kunne ikke bekræftes.</string>
     <string name="fw_browser_login_launching">Starter WoW med Battle.net-sessionen…</string>
     <string name="fw_browser_login_load_failed">Loginsiden kunne ikke indlæses. Tjek din forbindelse, og prøv igen.</string>
-    <string name="fw_browser_login_sent_back">Battle.net sendte dig tilbage. Prøv igen, eller vælg sms.</string>
+    <string name="fw_browser_login_code_app">Bruger du en kode fra Battle.net-appen? Åbn den app først, og vent, til den er logget ind.</string>
+    <string name="fw_browser_login_sent_back">Battle.net sendte dig tilbage. Indtast din adgangskode igen, og brug en ny kode, eller vælg sms.</string>
     <string name="fw_browser_login_no_build">Kan ikke læse den installerede spilversion til browserlogin.</string>
     <string name="fw_browser_login_no_drive">Kan ikke finde spildrevet til browserlogin.</string>
     <string name="fw_browser_login_page_failed">Battle.net kunne ikke fuldføre denne loginside. Prøv igen senere.</string>

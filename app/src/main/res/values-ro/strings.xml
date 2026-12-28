@@ -318,7 +318,8 @@
     <string name="fw_browser_login_insecure">Conexiunea securizată a paginii de autentificare nu a putut fi verificată.</string>
     <string name="fw_browser_login_launching">Se pornește WoW cu sesiunea Battle.net…</string>
     <string name="fw_browser_login_load_failed">Pagina de autentificare nu s-a putut încărca. Verifică conexiunea și încearcă din nou.</string>
-    <string name="fw_browser_login_sent_back">Battle.net te-a trimis înapoi. Încearcă din nou sau alege SMS.</string>
+    <string name="fw_browser_login_code_app">Folosești un cod din aplicația Battle.net? Deschide mai întâi aplicația și așteaptă până se conectează.</string>
+    <string name="fw_browser_login_sent_back">Battle.net te-a trimis înapoi. Introdu din nou parola și folosește un cod nou sau alege SMS.</string>
     <string name="fw_browser_login_no_build">Nu se poate citi versiunea jocului instalat pentru autentificarea prin browser.</string>
     <string name="fw_browser_login_no_drive">Nu se poate găsi unitatea jocului pentru autentificarea prin browser.</string>
     <string name="fw_browser_login_page_failed">Battle.net nu a putut finaliza această pagină de autentificare. Încearcă mai târziu.</string>
