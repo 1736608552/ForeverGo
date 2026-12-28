@@ -1,6 +1,7 @@
 package app.gamenative.wow.ui
 
 import android.content.Context
+import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,8 +27,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
-/** The fishing mode's switch: on only after both steps, off at once. */
+private const val BOX = "I understand the risk and take responsibility"
+
+/** The fishing mode's switch: on only with the box ticked, off at once. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w891dp-h411dp-land-xhdpi")
 class FishingOptInTest {
@@ -47,7 +51,7 @@ class FishingOptInTest {
     private fun show() = rule.setContent { ForeverGoTheme { Column(Modifier.verticalScroll(rememberScrollState())) { ControlsPane {} } } }
 
     @Test
-    fun staysOffUnlessBothStepsAreConfirmed() {
+    fun staysOffUnlessTheBoxIsTicked() {
         show()
         row.performScrollTo().performClick()
         warning.assertExists()
@@ -56,20 +60,23 @@ class FishingOptInTest {
         assertFalse(FishingMode.wanted(context))
 
         row.performClick()
-        button("Continue").performClick()
-        rule.onNodeWithText("Turn on Fishing mode?").assertExists()
         button("Turn on").assertIsNotEnabled().performClick()
         assertFalse("not without the tick", FishingMode.wanted(context))
-        button("I understand the risk").performClick()
+        button(BOX).performClick()
         button("Cancel").performClick()
         row.assertIsOff()
         assertFalse(FishingMode.wanted(context))
 
-        // From the start again, with nothing ticked.
+        // Back leaves it off too, and each time the box starts unticked.
+        row.performClick()
+        button(BOX).assertIsOff().performClick()
+        rule.runOnUiThread { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
+        warning.assertDoesNotExist()
+        assertFalse(FishingMode.wanted(context))
+
         row.performClick()
         warning.assertExists()
-        button("Continue").performClick()
-        button("I understand the risk").assertIsOff().performClick()
+        button(BOX).assertIsOff().performClick()
         button("Turn on").performClick()
         row.assertIsOn()
         assertTrue(FishingMode.wanted(context))
@@ -81,8 +88,7 @@ class FishingOptInTest {
         show()
         start.assertDoesNotExist()
         row.performScrollTo().performClick()
-        button("Continue").performClick()
-        button("I understand the risk").performClick()
+        button(BOX).performClick()
         button("Turn on").performClick()
         start.performScrollTo().assertIsOff().performClick().assertIsOn()
         warning.assertDoesNotExist()

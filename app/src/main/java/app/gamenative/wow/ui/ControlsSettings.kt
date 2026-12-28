@@ -216,14 +216,11 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
     }
 }
 
-/** Asked each time the fishing mode is switched on: the warning, then a second step with a box to tick. */
+/** Asked each time the fishing mode is switched on: the warning, with a box to tick first. The mode is switched on nowhere else. */
 @Composable
 private fun FishingOptIn(onOn: () -> Unit, onCancel: () -> Unit) {
-    var warned by remember { mutableStateOf(false) }
     var understood by remember { mutableStateOf(false) }
-    if (!warned) return FwDialog(stringResource(R.string.fw_fishing_mode), stringResource(R.string.fw_fishing_warning), stringResource(R.string.fw_continue), { warned = true }, onCancel)
-
-    FwDialog(stringResource(R.string.fw_fishing_ask), null, stringResource(R.string.fw_fishing_turn_on), onOn, onCancel, confirmEnabled = understood) {
+    FwDialog(stringResource(R.string.fw_fishing_ask), stringResource(R.string.fw_fishing_warning), stringResource(R.string.fw_fishing_turn_on), onOn, onCancel, confirmEnabled = understood) {
         FwCheckbox(stringResource(R.string.fw_fishing_understand), understood, { understood = it }, maxLines = 3)
     }
 }

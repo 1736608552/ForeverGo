@@ -5,7 +5,7 @@
     <string name="fw_fishing_mode_refused">Das Spiel ließ sich nicht hochkant drehen</string>
     <string name="fw_fishing_warning">Das verstößt möglicherweise gegen die Bedingungen von Blizzard. Wir sind nicht sicher. Du nutzt es auf eigene Gefahr.</string>
     <string name="fw_fishing_ask">Angelmodus einschalten?</string>
-    <string name="fw_fishing_understand">Ich verstehe das Risiko</string>
+    <string name="fw_fishing_understand">Ich verstehe das Risiko und übernehme die Verantwortung</string>
     <string name="fw_fishing_turn_on">Einschalten</string>
     <string name="fw_fishing_start">Spiel im Angelmodus starten</string>
     <string name="fw_fishing_bite">Bei Biss vibrieren</string>

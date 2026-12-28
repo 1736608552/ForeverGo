@@ -30,7 +30,7 @@
     <string name="fw_fishing_mode_tip">Adds a button to the Quick Menu and the gear menu: play upright, with Fishing on the main button</string>
     <string name="fw_fishing_warning">This may break Blizzard\'s terms. We are not sure. You use it at your own risk.</string>
     <string name="fw_fishing_ask">Turn on Fishing mode?</string>
-    <string name="fw_fishing_understand">I understand the risk</string>
+    <string name="fw_fishing_understand">I understand the risk and take responsibility</string>
     <string name="fw_fishing_turn_on">Turn on</string>
     <string name="fw_fishing_start">Start game in fishing mode</string>
     <string name="fw_fishing_bite">Vibrate on a bite</string>
