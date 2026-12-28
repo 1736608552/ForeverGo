@@ -112,13 +112,15 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
         }
     }
 
+    FwGroup {
+        FwNavRow(stringResource(R.string.fw_qm_ui_mode_virtual_pad), { onOpen(SettingsPage.VIRTUAL_PAD) }, tall, tip = stringResource(R.string.fw_set_virtual_pad_tip), icon = FwIcons.Phone)
+    }
+
     MicrophoneSection { voiceChat, problem ->
         SettingsPair(
             {
                 FwGroup {
                     FwNavRow(stringResource(R.string.fw_touch_controls), { onOpen(SettingsPage.TOUCH) }, tall, tip = stringResource(R.string.fw_set_touch_controls_tip), icon = FwIcons.Layout)
-
-                    FwNavRow(stringResource(R.string.fw_qm_ui_mode_virtual_pad), { onOpen(SettingsPage.VIRTUAL_PAD) }, tall, tip = stringResource(R.string.fw_set_virtual_pad_tip), icon = FwIcons.Phone)
 
                     FwNavRow(
                         stringResource(R.string.fw_qm_ui_mode_pad),

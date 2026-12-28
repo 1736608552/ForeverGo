@@ -76,7 +76,7 @@ object WowTouchLayer {
         layer.addView(layer.shield)
         val deck = VirtualGamepadDeckView(
             context,
-            onState = { xServer.winHandler?.sendVirtualDeckState(it) },
+            onState = { if (layer.virtualPadActive) xServer.winHandler?.sendVirtualDeckState(it) },
             onQuickMenu = { quickOptions() },
             onToggleKeyboard = { layer.toggleKeyboard(sink) },
         ).apply {
@@ -269,10 +269,10 @@ object WowTouchLayer {
             handler.removeCallbacks(panPoll)
             hingeTracker.stop()
             deck.releaseAll()
-            xServer.winHandler?.setVirtualDeckActive(false)
             if (virtualPadOn) {
                 virtualPadOn = false
                 layer.virtualPadActive = false
+                xServer.winHandler?.setVirtualDeckActive(false)
                 layer.restoreGameViewport()
                 PluviaApp.events.emit(AndroidEvent.SetAllowedOrientation(PrefManager.allowedOrientation))
             }

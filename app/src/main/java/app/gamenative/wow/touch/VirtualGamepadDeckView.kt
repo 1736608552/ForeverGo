@@ -207,6 +207,7 @@ internal class VirtualGamepadDeckView(
     private val model = VirtualPadModel()
     private val outState = GamepadState()
     private var lastHash = 0L
+    private var emittedActive = false
 
     var overlayMode: Boolean = false
         set(value) {
@@ -292,12 +293,16 @@ internal class VirtualGamepadDeckView(
     }
 
     fun releaseAll() {
+        val hadState = emittedActive || pointers.isNotEmpty() || qmPressed || kbPressed
         pointers.clear()
         qmPressed = false
         kbPressed = false
         model.reset()
-        emit(force = true)
-        invalidate()
+        if (hadState) {
+            emittedActive = false
+            emit(force = true)
+            invalidate()
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -731,6 +736,7 @@ internal class VirtualGamepadDeckView(
         val h = stateHash(outState)
         if (!force && h == lastHash) return
         lastHash = h
+        if (h != 0L) emittedActive = true
         onState(outState)
     }
 
