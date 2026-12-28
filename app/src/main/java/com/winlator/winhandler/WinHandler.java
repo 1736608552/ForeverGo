@@ -642,7 +642,9 @@ public class WinHandler {
                 if (!useVirtualGamepad && ((externalController = this.currentController) == null || !externalController.isConnected())) {
                     this.currentController = ExternalController.getController(0);
                 }
-                boolean enabled2 = this.currentController != null || useVirtualGamepad;
+                // The actions below run later, when a disconnect may have cleared the field.
+                final ExternalController gamepad = this.currentController;
+                boolean enabled2 = gamepad != null || useVirtualGamepad;
                 if (enabled2) {
                     switch (this.preferredInputApi) {
                         case DINPUT:
@@ -682,9 +684,9 @@ public class WinHandler {
                         this.sendData.rewind();
                         this.sendData.put((byte) RequestCodes.GET_GAMEPAD);
                         if (finalEnabled) {
-                            this.sendData.putInt(!useVirtualGamepad ? this.currentController.getDeviceId() : profile.id);
+                            this.sendData.putInt(!useVirtualGamepad ? gamepad.getDeviceId() : profile.id);
                             this.sendData.put(this.dinputMapperType);
-                            String originalName = (useVirtualGamepad ? profile.getName() : currentController.getName());
+                            String originalName = (useVirtualGamepad ? profile.getName() : gamepad.getName());
                             byte[] originalBytes = originalName.getBytes();
                             final int MAX_NAME_LENGTH = 54;
                             byte[] bytesToWrite;
@@ -715,9 +717,9 @@ public class WinHandler {
                     this.sendData.rewind();
                     this.sendData.put((byte) 8);
                     if (finalEnabled2) {
-                        this.sendData.putInt(!useVirtualGamepad ? this.currentController.getDeviceId() : profile.id);
+                        this.sendData.putInt(!useVirtualGamepad ? gamepad.getDeviceId() : profile.id);
                         this.sendData.put(this.dinputMapperType);
-                        byte[] bytes2 = (useVirtualGamepad ? profile.getName() : this.currentController.getName()).getBytes();
+                        byte[] bytes2 = (useVirtualGamepad ? profile.getName() : gamepad.getName()).getBytes();
                         this.sendData.putInt(bytes2.length);
                         this.sendData.put(bytes2);
                     } else {
@@ -732,7 +734,7 @@ public class WinHandler {
                 final int gamepadId = this.receiveData.getInt();
                 final ControlsProfile profile2 = inputControlsView.getProfile();
                 final boolean useVirtualGamepad2 = inputControlsView != null && profile2 != null && profile2.isVirtualGamepad();
-                ExternalController externalController2 = this.currentController;
+                final ExternalController externalController2 = this.currentController;
                 final boolean enabled3 = externalController2 != null || useVirtualGamepad2;
                 if (externalController2 != null && externalController2.getDeviceId() != gamepadId) {
                     this.currentController = null;
@@ -744,9 +746,9 @@ public class WinHandler {
                     if (enabled3) {
                         this.sendData.putInt(gamepadId);
                         if (useVirtualGamepad2) {
-                            inputControlsView.getProfile().getGamepadState().writeTo(this.sendData);
+                            profile2.getGamepadState().writeTo(this.sendData);
                         } else {
-                            this.currentController.state.writeTo(this.sendData);
+                            externalController2.state.writeTo(this.sendData);
                         }
                     }
                     sendPacket(port);
@@ -991,7 +993,9 @@ public class WinHandler {
         }
         final ControlsProfile profile = inputControlsView != null ? inputControlsView.getProfile() : null;
         final boolean useVirtualGamepad = isVirtualGamepadActive();
-        final boolean enabled = this.currentController != null || useVirtualGamepad;
+        // The actions run later on the send thread, when a disconnect may have cleared the field.
+        final ExternalController controller = this.currentController;
+        final boolean enabled = controller != null || useVirtualGamepad;
         Iterator<Integer> it = this.gamepadClients.iterator();
         while (it.hasNext()) {
             final int port = it.next().intValue();
@@ -1000,11 +1004,11 @@ public class WinHandler {
                 sendData.put(RequestCodes.GET_GAMEPAD_STATE);
                 sendData.put((byte)(enabled ? 1 : 0));
                 if (enabled) {
-                    this.sendData.putInt(!useVirtualGamepad ? this.currentController.getDeviceId() : inputControlsView.getProfile().id);
+                    this.sendData.putInt(!useVirtualGamepad ? controller.getDeviceId() : profile.id);
                     if (useVirtualGamepad) {
-                        inputControlsView.getProfile().getGamepadState().writeTo(sendData);
+                        profile.getGamepadState().writeTo(sendData);
                     } else {
-                        this.currentController.state.writeTo(this.sendData);
+                        controller.state.writeTo(this.sendData);
                     }
                 }
                 sendPacket(port);
@@ -1055,7 +1059,7 @@ public class WinHandler {
                 Timber.d("WinHandler.onGenericMotionEvent: adopted controller %s(#%d)", adopted.getName(), adopted.getDeviceId());
             }
         }
-        if (externalController != null && externalController.getDeviceId() == event.getDeviceId() && (handled = this.currentController.updateStateFromMotionEvent(event))) {
+        if (externalController != null && externalController.getDeviceId() == event.getDeviceId() && (handled = externalController.updateStateFromMotionEvent(event))) {
             if (handled) {
                 sendGamepadState();
                 sendMemoryFileState();
@@ -1139,11 +1143,11 @@ public class WinHandler {
         if (externalController != null && externalController.getDeviceId() == event.getDeviceId() && event.getRepeatCount() == 0) {
             int action = event.getAction();
             if (action == KeyEvent.ACTION_DOWN) {
-                handled = this.currentController.updateStateFromKeyEvent(event);
+                handled = externalController.updateStateFromKeyEvent(event);
             } else if (action == KeyEvent.ACTION_UP) {
-                handled = this.currentController.updateStateFromKeyEvent(event);
+                handled = externalController.updateStateFromKeyEvent(event);
             }
-            sendMemoryFileState(this.currentController, buffer, 0);
+            sendMemoryFileState(externalController, buffer, 0);
             if (handled) {
                 sendGamepadState();
             }
