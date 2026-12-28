@@ -328,8 +328,6 @@ object TouchSession {
     /** The addon follows Debug Log while the game runs; Settings.lua carries it from the next UI load. */
     fun debug(on: Boolean) = handler.post {
         sink?.control(if (on) Control.DEBUG_ON else Control.DEBUG_OFF)
-        // The black mask over the addon's strips is taller and wider while debugging; only a layout pass resizes it.
-        WowTouchLayer.root?.requestLayout()
     }
 
     /**

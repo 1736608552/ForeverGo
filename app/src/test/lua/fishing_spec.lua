@@ -67,7 +67,7 @@ local function boot(char, fishing, screen, db, frames)
 	RegisterAttributeDriver = nil
 	ns = world.boot({
 		char = char, db = db, forms = 3, fishing = fishing, screen = screen or flat(), pixels = screen and { screen.w, screen.h } or { 1360, 628 },
-		screens = fishing and { screen and flat() or upright() } or nil, core = { "Control", "Beacon", "Haptics" }, frames = frames,
+		screens = fishing and { screen and flat() or upright() } or nil, core = { "Line", "Control", "Beacon", "Haptics" }, frames = frames,
 		setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end,
 	})
 	return ns
@@ -118,11 +118,11 @@ local function tap(held)
 end
 local function shown(name) return world.named[name]:IsVisible() end
 local function feel() return tostring(cvars.SoftTargetInteract) .. " " .. tostring(cvars.SoftTargetInteractArc) .. " " .. tostring(cvars.SoftTargetInteractRange) end
--- The strips are laid out for each screen, and the mode's own frames are never seen. A tooltip goes where it is shown. A grid never lays out
+-- The signal line is laid out for each screen, and the mode's own frames are never seen. A tooltip goes where it is shown. A grid never lays out
 -- the wheel's header and rows, so there only what shows counts.
 local function snapshot()
 	return world.snapshot(function(name)
-		return name:find("Fishing") or name == "ForeverGoChatPanel" or name:find("Beacon") or name:find("Tip") or name:find("Tooltip") or ns.char.mode == "grid" and not (name ~= "ForeverywhereTouchWheel" and world.named[name] and world.named[name]:IsVisible())
+		return name:find("Fishing") or name == "ForeverGoChatPanel" or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or ns.char.mode == "grid" and not (name ~= "ForeverywhereTouchWheel" and world.named[name] and world.named[name]:IsVisible())
 	end)
 end
 local function same(a, b, what)
@@ -205,8 +205,8 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	assert(rects.chat.r - rects.chat.l > W * 0.88)
 
 	-- The beacon gives the app the main button's place, and says the same whatever happens to the line.
-	local function beacon() return ns.BeaconBits() .. " " .. table.concat(ns.BeaconV2.Payload(), ",") end
-	local payload, l, _, r = ns.BeaconV2.Payload(), world.touch(world.named[MAIN])
+	local function beacon() return ns.BeaconBits() .. " " .. table.concat(ns.BeaconPayload(), ",") end
+	local payload, l, _, r = ns.BeaconPayload(), world.touch(world.named[MAIN])
 	assert(payload[1] == 12 and ns.BeaconBits():sub(20, 20) == "1")
 	assert(math.abs((payload[2] * 256 + payload[3]) / 65535 - l / W) < 0.002 and math.abs((payload[6] * 256 + payload[7]) / 65535 - r / W) < 0.002)
 
@@ -346,7 +346,7 @@ for name, case in pairs({ turn = { ultra, ultraUp, { 1414, 652 }, { 652, 1414 },
 	for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 		local first, second = case[3], case[4]
 		cvars, chords, profession = {}, {}, 4
-		ns = world.boot({ char = char(), forms = 3, fishing = case[5], screen = case[1](), pixels = first, screens = { case[2]() }, core = { "Control", "Beacon", "Haptics" },
+		ns = world.boot({ char = char(), forms = 3, fishing = case[5], screen = case[1](), pixels = first, screens = { case[2]() }, core = { "Line", "Control", "Beacon", "Haptics" },
 			setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end })
 		world.resize(first[1], first[2])
 		local JUMP = "ForeverywhereTouchKeyJUMP"
@@ -416,7 +416,7 @@ for _, fight in ipairs({ false, true }) do
 		end
 		return table.concat(out)
 	end
-	local function chat() return ns.BeaconV2.Payload()[1] >= 16 end
+	local function chat() return ns.BeaconPayload()[1] >= 16 end
 	local home = spots()
 	chord("CTRL-SHIFT-F9")
 	assert(spots() == home and not panel:IsShown(), "the key does nothing in landscape")
@@ -457,7 +457,7 @@ for _, on in ipairs({ true, false }) do
 		newest = newest + 1
 		loud[newest] = level * volume
 	end
-	local function flip() return math.floor(ns.BeaconV2.Payload()[1] / 32) % 2 end
+	local function flip() return math.floor(ns.BeaconPayload()[1] / 32) % 2 end
 	-- The haptics after a sound this loud, half a second long.
 	local function felt(level)
 		local count, last, press = 0, flip(), ns.BeaconBits()
@@ -539,9 +539,9 @@ for _, on in ipairs({ false, true }) do
 	if on then turn(true) end
 	world.click(world.named.ForeverywhereTouchMenu)
 	assert(ns.railOpen and rail():IsVisible(), "in the gear's list, upright " .. tostring(on))
-	local taps = ns.BeaconV2.Payload()[11]
+	local taps = ns.BeaconPayload()[11]
 	world.click(rail())
-	assert(ns.BeaconV2.Payload()[11] == taps + 1 and ns.Fishing() == on, "the app turns the phone, not the addon")
+	assert(ns.BeaconPayload()[11] == taps + 1 and ns.Fishing() == on, "the app turns the phone, not the addon")
 	if ns.railOpen then world.click(world.named.ForeverywhereTouchMenu) end
 end
 assert(text(ns.char.menuOrder) == text(order), "a saved order stays")
