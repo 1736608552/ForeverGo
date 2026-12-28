@@ -1760,7 +1760,7 @@ fun XServerScreen(
             } else {
                 XServerView(context, xServerToUse, container.displayRenderer)
             }
-            (xServerViewInstance as? XServerView)?.let { GameScreen.attach(context, xServerToUse, xServerState.value.screenSize, it.holder) }
+            (xServerViewInstance as? XServerView)?.let { GameScreen.attach(context, xServerToUse, xServerState.value.screenSize, it) }
             val xServerView = xServerViewInstance.apply {
                 xServerView = this
                 // Before the setup below starts the game, so it never runs uncapped.

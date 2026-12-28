@@ -31,6 +31,8 @@ import timber.log.Timber
  * one JSON object under the key `json`, always with `ok` and, when that is false, `error`. The values are applied by the functions the
  * screens use.
  *
+ * The renderer_ switches ([RendererSwitches.ALLOWED]) are trials of the renderer. They are stored, and used from the next game start.
+ *
  * `--method mark` is the Quick Menu's Mark problem and answers with `mark`, its number. `--method report` makes the zip of Share debug
  * report, with every picture, and answers with `report`, its path for `adb pull`. Only the newest one is kept.
  *
@@ -99,6 +101,7 @@ class DevControlProvider : ContentProvider() {
             .put(FG_SPACING, if (VulkanRenderer.isEvenFrameSpacing()) "even" else "off")
             .put(DEBUG_LOG, if (DebugLog.isEnabled(context)) "on" else "off")
             .put("status", DevStatus.load(context)?.json(System.currentTimeMillis()) ?: "off")
+            .apply { RendererSwitches.load(context).forEach { (name, value) -> put(name, value) } }
             .put(FG_MULTIPLIER, container?.let(LsfgVkManager::multiplier)?.let { if (it < 2) "off" else "$it" } ?: "none")
     }
 
@@ -167,6 +170,7 @@ class DevControlProvider : ContentProvider() {
         if (engine == FrameGenEngine.LSFG && !FrameGeneration.hasDll(context)) refuse("LSFG needs Lossless.dll, add it in Settings")
         if (engine != null && engine != FrameGenEngine.LSFG && !LosslessScaling.supportsFrameGeneration(context, engine.id)) refuse("this phone's driver doesn't support ${engine.label}")
 
+        RendererSwitches.save(context, wanted)
         onMain {
             wanted[FG_SPACING]?.let { VulkanRenderer.setEvenFrameSpacing(it == "even") }
             wanted[DEBUG_LOG]?.let { DebugLog.setEnabled(context, it == "on") }
@@ -223,6 +227,6 @@ class DevControlProvider : ContentProvider() {
             FG_MULTIPLIER to listOf("off", "2", "3", "4"),
             FG_SPACING to listOf("even", "off"),
             DEBUG_LOG to listOf("on", "off"),
-        )
+        ) + RendererSwitches.ALLOWED
     }
 }

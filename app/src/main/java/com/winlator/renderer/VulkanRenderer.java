@@ -7,6 +7,7 @@ import android.view.Surface;
 import android.widget.Toast;
 
 import app.gamenative.R;
+import app.gamenative.wow.debug.RendererSwitches;
 import com.winlator.widget.FrameRating;
 import com.winlator.widget.XServerRendererView;
 import com.winlator.widget.XServerView;
@@ -94,12 +95,25 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     private android.view.Surface        scanoutGameSurface;
     private android.view.Surface        scanoutCursorSurface;
 
+    // The Dev build's trial switches as they were when the game started, null in a normal build.
+    private final RendererSwitches.Choice switches;
+
     public VulkanRenderer(XServerView xServerView, XServer xServer) {
         this.xServerView = xServerView;
+        switches = app.gamenative.BuildConfig.DEV ? RendererSwitches.start(xServerView.getContext()) : null;
         this.xServer = xServer;
         rootCursorDrawable = createRootCursorDrawable();
         xServer.windowManager.addOnWindowModificationListener(this);
         xServer.pointer.addOnPointerMotionListener(this);
+    }
+
+    public boolean isGameSizeTrial() { return switches != null && switches.isOn("renderer_game_size"); }
+
+    /** Frame generation and the screen effects work on the screen's own pixels, and Nearest would be smoothed by the display. */
+    public boolean needsNativeSurface() { return nativeMode || computeEffectsRequireCompositor(); }
+
+    private void updateSurfaceSize() {
+        if (isGameSizeTrial()) xServerView.post(xServerView::updateSurfaceSize);
     }
 
     private Drawable createRootCursorDrawable() {
@@ -618,6 +632,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                     updateTransform();
                 }
             }
+            updateSurfaceSize();
             queueSceneUpdate();
         });
     }
@@ -692,6 +707,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
         } else {
             tearDownScanout();
         }
+        updateSurfaceSize();
         xServerView.queueEvent(this::updateScene);
         final String msg = mode ? "Native Rendering+ Enabled" : "Native Rendering+ Disabled";
         xServerView.post(() -> Toast.makeText(xServerView.getContext(), msg, Toast.LENGTH_SHORT).show());
@@ -774,6 +790,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     public void setFilterMode(int mode) {
         pendingFilterMode = mode;
         synchronized (lock) { if (nativeHandle != 0) nativeSetFilterMode(nativeHandle, mode); }
+        updateSurfaceSize();
     }
 
     public void setSwapRB(boolean enabled) {
@@ -811,6 +828,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                 updateTransform();
             }
         }
+        updateSurfaceSize();
         // If the effect state crossed the compositor/scanout boundary, switch
         // presentation paths so shader work actually reaches the screen.
         if (nativeMode && wasRequireCompositor != effectsRequireCompositor) {
@@ -860,6 +878,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                 else establishScanout();
             }
         }
+        updateSurfaceSize();
     }
 
     public boolean isFrameGenerationSupported() {
