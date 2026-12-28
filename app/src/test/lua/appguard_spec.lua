@@ -22,7 +22,7 @@ assert(files[1] == "Settings.lua" and #files > 5, "core TOC read")
 local touchFiles, padFiles, fishingFiles = toc("ForeverGo_Touch"), toc("ForeverGo_Controller"), toc("ForeverGo_Fishing")
 assert(touchFiles[1] == "TouchCore.lua" and #touchFiles > 15, "touch TOC read")
 assert(#padFiles == 1, "controller TOC read")
-assert(#fishingFiles == 2, "fishing TOC read")
+assert(#fishingFiles == 3, "fishing TOC read")
 
 local function boot(settings)
 	local touched, printed = {}, {}

@@ -471,6 +471,49 @@ for _, on in ipairs({ true, false }) do
 	assert(not bit(), "back in landscape")
 end
 
+-- The sound measurement for test builds: nothing without the logging, and with it only private lines.
+do
+	boot(wheelChar(), true)
+	world.resize(1360, 628)
+	local probe, newest, loud, noted, plain = nil, 100, {}, {}, CreateFrame
+	local function load()
+		CreateFrame = function(...) probe = plain(...) return probe end
+		assert(loadfile("app/src/main/assets/wow/addons/ForeverGo_Fishing/BiteProbe.lua"))("ForeverGo_Fishing", {})
+		CreateFrame = plain
+	end
+	GetCVar, StopSound = function() return "1" end, function() end
+	PlaySound = function(_, _, _, _, _, volume)
+		assert(volume == 0, "heard by nobody")
+		newest = newest + 1
+		return true, newest
+	end
+	C_Sound = { GetSoundScaledVolume = function(n) return loud[n] or 0 end }
+	load()
+	assert(not probe, "off without the logging")
+	ns.debugOn, ns.Debug = true, function(_, text, _, private) assert(private) noted[#noted + 1] = text end
+	load()
+	ns.debugOn = nil
+	local function look() probe.scripts.OnUpdate(probe, 0.2) end
+	turn(true)
+	assert(not probe:IsShown(), "no line out")
+	channel(FISHING)
+	assert(probe:IsShown() and #noted == 1)
+	look()
+	look()
+	assert(#noted == 1, "its own sounds are no news")
+	newest = newest + 1
+	loud[newest] = 0.4
+	look()
+	look()
+	assert(#noted == 2 and noted[2]:find("volume 0.400", 1, true), "one line for a new sound")
+	assert(math.floor(ns.BeaconV2.Payload()[1] / 32) % 2 == 0, "and no bite from it")
+	PlaySound = function() end
+	look()
+	assert(#noted == 3 and not probe:IsShown(), "no sound, no more looks")
+	channel(false)
+	GetCVar, StopSound, PlaySound, C_Sound = nil, nil, nil, nil
+end
+
 -- A character that can't fish: the main button is always the wheel's own.
 boot(wheelChar(), true)
 profession = nil
