@@ -438,18 +438,17 @@ for _, fight in ipairs({ false, true }) do
 end
 CHAT_FRAMES, ChatFrame1, ChatFrame3, GeneralDockManager = nil, nil, nil, nil
 
--- A bite: one tap in the app, the same a press sends, once a line and only on the player's own line, upright, with the switch on.
+-- A bite: one strong haptic, once a line and only on the player's own line, upright, with the switch on.
 for _, on in ipairs({ true, false }) do
 	boot(wheelChar(), true)
 	world.resize(1360, 628)
 	ns.app.fishingBite = on or nil
 	local function taps()
-		local press, count = ns.BeaconPress, 0
-		world.now = world.now + 1
-		ns.BeaconPress = function() count = count + 1 press() end
+		local function flip() return math.floor(ns.BeaconV2.Payload()[1] / 32) % 2 end
+		local before, press = flip(), ns.BeaconBits()
 		ns.FishingBite()
-		ns.BeaconPress = press
-		return count
+		assert(ns.BeaconBits() == press, "no tap")
+		return flip() ~= before and 1 or 0
 	end
 	assert(taps() == 0, "landscape")
 	turn(true)
@@ -460,7 +459,7 @@ for _, on in ipairs({ true, false }) do
 	local bound, before = text(world.bindings), saved()
 	did = {}
 	assert(taps() == (on and 1 or 0), "the bite")
-	assert(taps() == 0 and #did == 0 and text(world.bindings) == bound and saved() == before, "once, and nothing but the tap")
+	assert(taps() == 0 and #did == 0 and text(world.bindings) == bound and saved() == before, "once, and nothing but the haptic")
 	channel(false)
 	channel(FISHING)
 	assert(taps() == (on and 1 or 0), "the next line")
@@ -504,13 +503,13 @@ do
 	look()
 	look()
 	assert(#noted == 1, "its own sounds are no news")
-	local sent = ns.BeaconBits()
+	local sent = ns.BeaconV2.Payload()[1]
 	newest = newest + 1
 	loud[newest] = 0.4
 	look()
 	look()
 	assert(#noted == 2 and noted[2]:find("volume 0.400", 1, true), "one line for a new sound")
-	assert(ns.BeaconBits() == sent, "and no bite from it")
+	assert(ns.BeaconV2.Payload()[1] == sent, "and no bite from it")
 	PlaySound = function() end
 	look()
 	assert(#noted == 3 and not probe:IsShown(), "no sound, no more looks")
