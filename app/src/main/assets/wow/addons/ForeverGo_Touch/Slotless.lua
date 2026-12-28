@@ -20,7 +20,7 @@ if not (ns and ns.app) then return end
 local S = { buttons = {} }
 ns.Slotless = S
 
-local RANGE_POLL, MASK_INSET, ALERT_SCALE = 0.2, 3, 1.4
+local RANGE_POLL, REPAINT_POLL, MASK_INSET, ALERT_SCALE = 0.2, 1, 3, 1.4
 local KEYS = { "type", "spell", "item", "macro", "action" }
 local NO_MANA, UNUSABLE, OUT = { 0.5, 0.5, 1 }, { 0.4, 0.4, 0.4 }, { 0.8, 0.1, 0.1 }
 -- The retail-style alert (ActionButtonSpellAlertManager's) first, then the classic overlay glow (ActionButton_ShowOverlayGlow's).
@@ -856,7 +856,9 @@ local dirty = false
 local function updateAll()
 	dirty = false
 	for _, button in ipairs(S.buttons) do
-		if button:IsVisible() then
+		-- Hidden, it misses this change: the next poll that finds it visible paints it.
+		button.fgStale = not button:IsVisible()
+		if not button.fgStale then
 			S.Update(button)
 			S.Range(button)
 		end
@@ -864,9 +866,13 @@ local function updateAll()
 end
 S.UpdateAll = updateAll
 
-local function updateRangeAll()
+local function poll()
 	for _, button in ipairs(S.buttons) do
-		if button:IsVisible() then S.Range(button) end
+		if button:IsVisible() then
+			if button.fgStale then S.Update(button) end
+			button.fgStale = false
+			S.Range(button)
+		end
 	end
 end
 
@@ -911,21 +917,22 @@ end
 local COALESCED_EVENTS = { "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "BAG_UPDATE",
 	"CURRENT_SPELL_CAST_CHANGED", "ACTIONBAR_UPDATE_STATE",
 	"START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PLAYER_ENTER_COMBAT", "PLAYER_LEAVE_COMBAT", "PLAYER_SOFT_ENEMY_CHANGED",
-	"ACTIONBAR_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_USABLE" }
+	"ACTIONBAR_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_USABLE", "UPDATE_SHAPESHIFT_FORM" }
 for _, event in ipairs(COALESCED_EVENTS) do
 	ns.Listen(event, queueUpdateAll)
 end
 ns.Listen("UNIT_POWER_FREQUENT", function(unit) if unit == "player" then queueUpdateAll() end end)
 
-local since = 0
+-- Not every state has an event here (a macro's condition, a cooldown that ends), so everything is painted once a second as well.
+local since, painted = 0, 0
 CreateFrame("Frame"):SetScript("OnUpdate", function(_, dt)
-	since = since + (dt or 0)
-	if dirty then
-		since = 0
+	since, painted = since + (dt or 0), painted + (dt or 0)
+	if dirty or painted >= REPAINT_POLL then
+		since, painted = 0, 0
 		return updateAll()
 	end
 	if since < RANGE_POLL then return end
 
 	since = 0
-	updateRangeAll()
+	poll()
 end)

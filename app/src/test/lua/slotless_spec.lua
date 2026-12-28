@@ -23,7 +23,8 @@ local function frame(kind)
 	function f:IsVisible() return self.shown end
 	return f
 end
-CreateFrame = function(kind, _, _, template) local f = frame(kind) f.template = template return f end
+local made = {}
+CreateFrame = function(kind, _, _, template) local f = frame(kind) f.template = template made[#made + 1] = f return f end
 InCombatLockdown = function() return combat end
 GetTime = function() return 50 end
 GetCursorInfo = function() if cursor then return cursor[1], cursor[2], cursor[3], cursor[4] end end
@@ -529,5 +530,20 @@ do
 	C_SpellBook = nil ns.Fire("SPELLS_CHANGED") S.Set(b, rend) eq(tap(b), "", "a client that can't tell")
 	C_Item.GetItemCount, C_Item.IsEquippedItem = itemCount, nil
 	for _, name in ipairs(FIELDS) do _G[name] = saved[name] end
+end
+-- Pictures between the game's events: on the next frame after one, on the next poll for a button that was hidden then, and once a second.
+do
+	local poller
+	for _, f in ipairs(made) do if f.kind == "Frame" and f.scripts.OnUpdate then poller = f end end
+	local look, texture = "stance", C_Spell.GetSpellTexture
+	C_Spell.GetSpellTexture = function() return look end
+	local function pass(dt) poller.scripts.OnUpdate(poller, dt) end
+	S.buttons = { b }
+	S.Set(b, REND_1) pass(1) eq(b.icon.texture, "stance")
+	look = "wolf" ns.Fire("UPDATE_SHAPESHIFT_FORM") pass(0.01) eq(b.icon.texture, "wolf", "a form, on the next frame")
+	look, b.shown = "stance", false ns.Fire("SPELL_UPDATE_USABLE") pass(0.01) eq(b.icon.texture, "wolf", "hidden")
+	b.shown = true pass(0.2) eq(b.icon.texture, "stance", "shown again")
+	look = "quiet" pass(0.2) eq(b.icon.texture, "stance", "no event") pass(0.9) eq(b.icon.texture, "quiet", "within a second")
+	C_Spell.GetSpellTexture = texture
 end
 print("slotless_spec ok")

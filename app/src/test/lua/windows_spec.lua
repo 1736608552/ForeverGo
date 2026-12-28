@@ -463,6 +463,9 @@ side.shown = false
 tick()
 fire("FWT_SETTING", "windowScale")
 assert(map.scale > withSide, "refit without the panel")
+side.shown = true
+poller.click(poller, 0.001)
+assertMap(map, 1098, 500, 1468, "a side panel that opens beside an open window, in the same frame")
 side.shown, side.right = true, 100 + 1098 + 800
 fire("FWT_SETTING", "windowScale")
 assertMap(map, 1098, 500, 1898, "wide side panel")

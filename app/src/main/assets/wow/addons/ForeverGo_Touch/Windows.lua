@@ -17,7 +17,7 @@ if not (ns and ns.app) then return end
 
 -- POLL 0: every frame. OnUpdate runs before the frame is drawn, so a window Blizzard showed this frame is docked before it is
 -- ever seen in its stock place (at 0.1 s it showed there for several frames, then jumped).
-local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, CHILD_POLL, SCAN, MAP_EDGE = 1.3, 1.5, 44, 0.75, 0, 0.1, 1.0, 0.05
+local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.3, 1.5, 44, 0.75, 0, 1.0, 0.05
 local SHEET_ALPHA, DIM_ALPHA = 0.25, 0.45
 ns.SHEET_ALPHA = SHEET_ALPHA
 -- A loot list is short: scale it so one row is a touch-sized LOOT_ROW_DP tall instead of filling the sheet. The fallback is the stock row height.
@@ -650,9 +650,9 @@ local function register(name, kind)
 	known[frame] = true
 end
 
--- What the poller compares: cheap frame geometry every frame (no string allocations or child walks while steady), and attached
--- side panels / bottom tabs / open letters / popups on geometry change or every CHILD_POLL seconds (~10 Hz).
-local function checkWindow(name, checkChildren)
+-- What the poller compares, without making a string while nothing changes. Side panels, bottom tabs, open letters and popups are
+-- walked every frame too: at 10 Hz one that opens beside its window was drawn in the wrong place first. A closed window costs nothing.
+local function checkWindow(name)
 	local entry = info[name]
 	local frame = entry.frame
 	local prev = entry.state
@@ -670,12 +670,11 @@ local function checkWindow(name, checkChildren)
 	x, y = num(x), num(y)
 	local xi = x and math.floor(x + 0.5)
 	local yi = y and math.floor(y + 0.5)
-	local scale = frame:GetScale()
+	local scale = num(frame:GetScale())
 
 	local wasOpen = prev ~= nil
 	local baseChanged = not prev or prev.beside ~= beside or prev.gear ~= gear or prev.map ~= map
 		or prev.w ~= w or prev.h ~= h or prev.x ~= xi or prev.y ~= yi or prev.scale ~= scale
-	if not baseChanged and not checkChildren then return false, true end
 
 	local uw = w and unionWidth(name, w)
 	local uh = h and unionHeight(name, h)
@@ -709,11 +708,11 @@ local SHORTCUTS = {
 }
 
 -- Show, hide, resize and side panels are read every POLL seconds instead of hooked (see the header).
-local bagsOpen, gameOpen, elapsed, childElapsed, scanElapsed = false, false, 0, 0, 0
+local bagsOpen, gameOpen, elapsed, scanElapsed = false, false, 0, 0
 local poller = CreateFrame("Frame")
 poller:SetScript("OnUpdate", function(_, dt)
 	local step = dt or 0
-	scanElapsed, childElapsed, elapsed = scanElapsed + step, childElapsed + step, elapsed + step
+	scanElapsed, elapsed = scanElapsed + step, elapsed + step
 	if scanElapsed >= SCAN and loggedIn then
 		scanElapsed = 0
 		safe(scanCloses)
@@ -721,18 +720,16 @@ poller:SetScript("OnUpdate", function(_, dt)
 	if elapsed < POLL or not loggedIn then return end
 
 	elapsed = 0
-	local checkChildren = childElapsed >= CHILD_POLL
-	if checkChildren then childElapsed = 0 end
 	local changed = false
 	for name in pairs(info) do
-		local diff, isOpen, wasOpen = checkWindow(name, checkChildren)
+		local diff, isOpen, wasOpen = checkWindow(name)
 		if diff then
 			if isOpen and not wasOpen then current = name end
 			if not isOpen then info[name].noted = nil end
 			if info[name].kind == "panel" and wasOpen ~= isOpen and (isOpen or SHORTCUTS[name]) then closeHudMenu() end
 			changed = true
 			safe(apply, name)
-			checkWindow(name, true)
+			checkWindow(name)
 		end
 	end
 	local bags = not not bagsShown()
@@ -745,7 +742,7 @@ poller:SetScript("OnUpdate", function(_, dt)
 	if not changed then return end
 
 	safe(refresh)
-	-- A window just opened or moved: its close button grows now, not at the next half-second scan.
+	-- A window just opened or moved: its close button grows now, not at the next scan.
 	if loggedIn then safe(scanCloses) end
 end)
 
