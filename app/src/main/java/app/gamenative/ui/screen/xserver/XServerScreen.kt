@@ -80,6 +80,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.gamenative.PluviaApp
+import app.gamenative.SessionCleanupJob
 import app.gamenative.PrefManager
 import app.gamenative.data.ShooterModeConfig
 import app.gamenative.events.AndroidEvent
@@ -238,6 +239,9 @@ internal object GameLaunch {
     @Synchronized fun current() = id
 
     @Synchronized fun isCurrent(launch: Long) = live && launch == id
+
+    /** A game is starting, running or closing. */
+    @Synchronized fun isLive() = live
 
     /** A newer start has begun since [launch]. */
     @Synchronized fun superseded(launch: Long) = launch != id
@@ -1994,6 +1998,7 @@ fun XServerScreen(
                     wineSetup.submit {
                         try {
                             if (!GameLaunch.isCurrent(launch)) return@submit
+                            SessionCleanupJob.onSessionStarted(context)
                             val containerManager = ContainerManager(context)
                             // Configure WinHandler with container's input API settings
                             val handler = getxServer().winHandler
@@ -2143,6 +2148,8 @@ fun XServerScreen(
                                 Timber.e(cleanupEx, "Error cleaning up environment after setup failure")
                             }
                             PluviaApp.xEnvironment = null
+                            // exit() may never run for it, and SessionCleanupJob leaves a live launch alone.
+                            GameLaunch.end()
                             onGameLaunchError?.invoke("Failed to setup wine: ${e.message}")
                             SnackbarManager.show(context.getString(R.string.fw_game_setup_failed))
                         }
@@ -3057,7 +3064,10 @@ private fun endSession(
         if (!GameLaunch.superseded(ended)) runCatching { app.gamenative.wow.touch.TouchCVars.restoreLast() }.onFailure { Timber.e(it, "CVar restore failed") }
         app.gamenative.wow.debug.SessionTelemetry.flushNow()
         app.gamenative.wow.debug.WineFlightRecorder.flushNow()
-        if (!GameLaunch.superseded(ended)) PluviaApp.stopSessionService()
+        if (GameLaunch.superseded(ended)) return@launch
+
+        SessionCleanupJob.onSessionEnded(PluviaApp.instance)
+        PluviaApp.stopSessionService()
     }
 }
 
