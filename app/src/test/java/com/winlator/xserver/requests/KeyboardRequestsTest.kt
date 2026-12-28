@@ -87,8 +87,33 @@ class KeyboardRequestsTest {
         assertThrows(BadValue::class.java) { keyboardMapping(255, 2) }
     }
 
+    @Test
+    fun theModifierTableNamesTheKeysBehindEachStateBit() {
+        val reply = reply { KeyboardRequests.getModifierMapping(client, mockk(), it) }
+
+        val perModifier = checkHeader(reply)
+        assertEquals("reply length", 2 * perModifier, reply.getInt(4))
+        val rows = List(8) { row -> List(perModifier) { reply.get(HEADER + row * perModifier + it) }.filter { it != 0.toByte() } }
+        assertEquals(listOf(XKeycode.KEY_CAPS_LOCK.id), rows[1])
+        assertEquals(listOf(XKeycode.KEY_NUM_LOCK.id), rows[4])
+        rows.forEachIndexed { row, keys -> keys.forEach { assertEquals("key $it", 1 shl row, Keyboard.getModifierFlag(it)) } }
+        val modifiers = (8..127).map { it.toByte() }.filter { Keyboard.isModifier(it) }
+        assertEquals(modifiers.toSet(), rows.flatten().toSet())
+    }
+
+    /** With Num Lock on, X takes the second symbol of a number pad key, so it has to be the digit too. */
+    @Test
+    fun theNumberPadGivesDigitsWithNumLockOnAndOff() {
+        val pad = listOf("KEY_KP_0", "KEY_KP_1", "KEY_KP_2", "KEY_KP_3", "KEY_KP_4", "KEY_KP_5", "KEY_KP_6", "KEY_KP_7", "KEY_KP_8", "KEY_KP_9")
+        pad.forEachIndexed { digit, name ->
+            val reply = keyboardMapping(XKeycode.valueOf(name).id.toInt(), 1)
+            assertEquals(name, listOf(XK_KP_0 + digit, XK_KP_0 + digit), listOf(keysym(reply, 0), keysym(reply, 1)))
+        }
+    }
+
     private companion object {
         const val HEADER = 32
+        const val XK_KP_0 = 0xFFB0
         const val SEQUENCE: Short = 0x1234
     }
 }
