@@ -781,5 +781,5 @@ private fun sourceName(id: String, localSource: String) = when (id) {
     else -> id
 }
 
-internal fun addonsControllerFor(root: String, product: app.gamenative.wow.product.WowProduct?, scope: kotlinx.coroutines.CoroutineScope, context: android.content.Context): AddonsController? =
-    product?.let { AddonsController(File(root), it, scope, context) }
+internal fun addonsControllerFor(root: String, product: app.gamenative.wow.product.WowProduct?, scope: kotlinx.coroutines.CoroutineScope, context: android.content.Context, gameRunning: () -> Boolean): AddonsController? =
+    product?.let { AddonsController(File(root), it, scope, context, gameRunning) }

@@ -11,6 +11,7 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -51,6 +52,8 @@ class AddonManager(
     private val providers: List<AddonProvider>,
     private val http: OkHttpClient,
     private val target: AddonTarget = AddonTarget.FOREVER,
+    /** While it says true no addon folder is written, moved or deleted; what was asked for ends with [GameRunning]. */
+    private val gameRunning: () -> Boolean = { false },
 ) {
     private companion object {
         const val DOWNLOAD_PREFIX = ".forevergo-download-"
@@ -159,6 +162,7 @@ class AddonManager(
 
     /** Removes [addon] and every folder of it that no other installed addon lists. */
     suspend fun remove(addon: InstalledAddon): Unit = lock.withLock {
+        stopIfGameRuns()
         if (addon.bundled || addon.folders.any(::isBundledAddonFolder)) throw BundledAddonProtected()
         val records = syncDb()
         val record = records.firstOrNull { it.id == addon.id } ?: addon
@@ -214,7 +218,7 @@ class AddonManager(
      * with the same id as an older record is folded into it, see [mergeSameId].
      */
     suspend fun installFromZip(zip: File): List<InstalledAddon> = lock.withLock {
-        val folders = withContext(Dispatchers.IO) { AddonArchive.install(zip, addonsDir) }.toSet()
+        val folders = withContext(Dispatchers.IO) { AddonArchive.install(zip, addonsDir, ::stopIfGameRuns) }.toSet()
         val records = db.load()
         db.save(records.filterNot { folders.containsAll(it.folders) })
         val synced = syncDb()
@@ -423,12 +427,16 @@ class AddonManager(
             withContext(Dispatchers.IO) { download(url, onStep, newDownload().also { zip = it }) }
             onStep(Step.Unpacking)
             return lock.withLock {
-                val folders = withContext(Dispatchers.IO) { AddonArchive.install(zip!!, addonsDir) }
-                record(folders)
+                // The launcher's scope ends when the game starts; folders swapped in by then still get their record.
+                withContext(Dispatchers.IO + NonCancellable) { record(AddonArchive.install(zip!!, addonsDir, ::stopIfGameRuns)) }
             }
         } finally {
             zip?.let(::discard)
         }
+    }
+
+    private fun stopIfGameRuns() {
+        if (gameRunning()) throw GameRunning()
     }
 
     private val downloadFolder get() = addonsDir.absoluteFile.parentFile ?: addonsDir
@@ -458,6 +466,7 @@ class AddonManager(
                 val buffer = ByteArray(64 * 1024)
                 var bytes = 0L
                 while (true) {
+                    stopIfGameRuns()
                     val read = input.read(buffer)
                     if (read < 0) break
                     out.write(buffer, 0, read)
@@ -517,6 +526,9 @@ class AddonManager(
         null
     }
 }
+
+/** The game runs or is about to, so its addons stay as they are. */
+class GameRunning : IOException("WoW is running")
 
 /** The TOC's `## Notes` (or its enUS variant) without UI escape codes; the only description a local addon has. */
 internal fun tocNotes(toc: Toc?): String = (toc?.raw?.get("notes") ?: toc?.raw?.get("notes-enus"))?.let(TocParser::stripFormatting).orEmpty()

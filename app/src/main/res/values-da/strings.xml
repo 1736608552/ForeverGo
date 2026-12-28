@@ -206,6 +206,8 @@
     <string name="fw_addon_job_downloading_of">Henter %1$s af %2$s MB</string>
     <string name="fw_addon_job_failed">Mislykkedes</string>
     <string name="fw_addon_updated">Opdateret</string>
+    <string name="fw_addon_auto_update">Opdater addons automatisk</string>
+    <string name="fw_addon_auto_update_tip">Når ForeverGo åbner</string>
     <string name="fw_addon_job_failed_because">Sidste forsøg mislykkedes: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">I kø</string>

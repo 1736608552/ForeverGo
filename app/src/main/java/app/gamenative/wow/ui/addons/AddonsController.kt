@@ -8,12 +8,14 @@ import androidx.compose.runtime.setValue
 import app.gamenative.BuildConfig
 import app.gamenative.R
 import app.gamenative.utils.Net
+import app.gamenative.wow.addons.AddonAutoUpdate
 import app.gamenative.wow.addons.AddonCategory
 import app.gamenative.wow.addons.AddonDb
 import app.gamenative.wow.addons.AddonFlavor
 import app.gamenative.wow.addons.AddonListing
 import app.gamenative.wow.addons.AddonManager
 import app.gamenative.wow.addons.BundledAddonProtected
+import app.gamenative.wow.addons.GameRunning
 import app.gamenative.wow.addons.ProviderIds
 import app.gamenative.wow.addons.SourceRef
 import app.gamenative.wow.addons.addonProviders
@@ -82,6 +84,9 @@ internal fun rowStatus(listing: AddonListing, job: AddonJob?): RowStatus {
 /** CurseForge project of Forever Smart Graphics, the addon the Addons screen recommends. */
 private const val SMART_GRAPHICS_ID = "1812448"
 
+/** Coming back to the app within this time doesn't look for updates again. */
+private const val AUTO_UPDATE_PAUSE_MS = 15 * 60_000L
+
 internal data class BrowseCacheKey(val category: AddonCategory?, val query: String)
 
 /**
@@ -132,10 +137,11 @@ class AddonsController internal constructor(
     private val scope: CoroutineScope,
     private val context: Context,
     private val providers: List<AddonProvider> = addonProviders(BuildConfig.CURSEFORGE_API_KEY, BuildConfig.CURSEFORGE_PROXY, version.addonTarget()),
+    private val gameRunning: () -> Boolean = { false },
 ) {
     /** The addons of one of the app's own installs. */
-    constructor(gameRoot: File, product: WowProduct, scope: CoroutineScope, context: Context) :
-        this(File(gameRoot, "${product.flavorDir}/Interface/AddOns"), GameVersion.of(product), scope, context)
+    constructor(gameRoot: File, product: WowProduct, scope: CoroutineScope, context: Context, gameRunning: () -> Boolean) :
+        this(File(gameRoot, "${product.flavorDir}/Interface/AddOns"), GameVersion.of(product), scope, context, gameRunning = gameRunning)
 
     enum class Mode { INSTALLED, BROWSE }
 
@@ -149,6 +155,7 @@ class AddonsController internal constructor(
         providers = providers,
         http = Net.http,
         target = target,
+        gameRunning = gameRunning,
     )
 
     var mode by mutableStateOf(Mode.INSTALLED)
@@ -232,6 +239,25 @@ class AddonsController internal constructor(
     /** Reads the AddOns folder again, for addons added or deleted outside the app. Does nothing while it is being read. */
     fun refreshInstalled() {
         if (!reading) readInstalled()
+    }
+
+    private var autoUpdateDue = false
+    private var autoUpdatedAtMs: Long? = null
+
+    /** The app was opened: once the folder and the versions are read, the addons with a newer one are updated. */
+    fun updateOnOpen() {
+        val now = clockMs()
+        val recent = autoUpdatedAtMs?.let { now - it < AUTO_UPDATE_PAUSE_MS } == true
+        if (recent || gameRunning() || !AddonAutoUpdate.isOn(context)) return
+
+        autoUpdatedAtMs = now
+        autoUpdateDue = true
+        refreshInstalled()
+    }
+
+    private fun updateByItself() {
+        if (gameRunning()) return
+        installed.orEmpty().filter { it.updateAvailable && it.installed?.updatesByItself == true }.forEach(::update)
     }
 
     fun switchMode(newMode: Mode) {
@@ -372,6 +398,9 @@ class AddonsController internal constructor(
                 if (BuildConfig.DEV) DevLog.session("addon ${if (update) "update" else "install"} $name: done")
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: GameRunning) {
+                // Nothing went wrong with the addon: its row offers the update again.
+                dismiss(key)
             } catch (e: Exception) {
                 Timber.w(e, "Addon job $name")
                 put(key, (jobs[key] ?: AddonJob(name, update)).copy(state = AddonJob.State.FAILED, error = failure(e)))
@@ -502,6 +531,10 @@ class AddonsController internal constructor(
             if (mode == Mode.INSTALLED) show(installed.orEmpty()) else show(listings.map { l -> refreshed(l) })
             // Not in a finally: a replaced read would end the "reading" of the one that replaced it.
             reading = false
+            if (autoUpdateDue) {
+                autoUpdateDue = false
+                updateByItself()
+            }
         }
     }
 

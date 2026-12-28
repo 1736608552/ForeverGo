@@ -257,6 +257,8 @@
     <string name="fw_addon_job_downloading_of">%1$s / %2$s MB 다운로드 중</string>
     <string name="fw_addon_job_failed">실패</string>
     <string name="fw_addon_updated">업데이트됨</string>
+    <string name="fw_addon_auto_update">애드온 자동 업데이트</string>
+    <string name="fw_addon_auto_update_tip">ForeverGo를 열 때</string>
     <string name="fw_addon_job_failed_because">마지막 시도 실패: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">대기 중</string>

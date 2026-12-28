@@ -555,6 +555,8 @@
     <string name="fw_addon_job_unpacking">Unpacking</string>
     <string name="fw_addon_job_failed">Failed</string>
     <string name="fw_addon_updated">Updated</string>
+    <string name="fw_addon_auto_update">Auto-update addons</string>
+    <string name="fw_addon_auto_update_tip">When ForeverGo opens</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_downloading">Downloading %1$s MB</string>
     <string name="fw_addon_job_downloading_of">Downloading %1$s of %2$s MB</string>
