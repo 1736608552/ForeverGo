@@ -12,6 +12,7 @@ static constexpr int64_t REFRESH_CHECK_NS = 1'000'000'000;
 
 std::atomic<int> VulkanRendererContext::spacingMode{SPACING_NONE};
 std::atomic<bool> VulkanRendererContext::plainCounting{false};
+std::atomic<bool> VulkanRendererContext::gameSizeSwapchain{false};
 
 int64_t VulkanRendererContext::spacingClock() {
     timespec t{};

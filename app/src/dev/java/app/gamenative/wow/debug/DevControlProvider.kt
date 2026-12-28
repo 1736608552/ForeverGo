@@ -32,7 +32,8 @@ import timber.log.Timber
  * one JSON object under the key `json`, always with `ok` and, when that is false, `error`. The values are applied by the functions the
  * screens use.
  *
- * The renderer_ switches ([RendererSwitches.ALLOWED]) are trials of the renderer. They are stored, and used from the next game start.
+ * renderer_game_size=on|off and refresh_vote=on|off ([RendererSwitches.ALLOWED]) are trials of the renderer. They are stored, and used
+ * from the next game start.
  *
  * `--method mark` is the Quick Menu's Mark problem and answers with `mark`, its number. `--method report` makes the zip of Share debug
  * report, with every picture, and answers with `report`, its path for `adb pull`. Only the newest one is kept.

@@ -341,6 +341,11 @@ Java_com_winlator_renderer_VulkanRenderer_nativeCountPlainFrames(JNIEnv*, jclass
     VulkanRendererContext::plainCounting.store(on);
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_winlator_renderer_VulkanRenderer_nativeSetGameSizeSwapchain(JNIEnv*, jclass, jboolean on) {
+    VulkanRendererContext::gameSizeSwapchain.store(on);
+}
+
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_winlator_renderer_VulkanRenderer_nativeTakePlainCounts(JNIEnv* env, jobject, jlong handle) {
     int64_t counts[2 + VulkanRendererContext::PLAIN_GAPS];

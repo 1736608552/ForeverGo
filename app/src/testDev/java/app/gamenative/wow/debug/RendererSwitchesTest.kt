@@ -19,6 +19,7 @@ class RendererSwitchesTest {
 
         RendererSwitches.save(context, mapOf("renderer_game_size" to "on", "debug_log" to "on"))
         assertTrue(RendererSwitches.Choice(RendererSwitches.load(context)).isOn("renderer_game_size"))
+        assertEquals("off", RendererSwitches.load(context)["refresh_vote"])
         assertFalse("debug_log" in RendererSwitches.load(context))
     }
 

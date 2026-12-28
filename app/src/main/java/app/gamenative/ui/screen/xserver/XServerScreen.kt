@@ -1335,12 +1335,15 @@ fun XServerScreen(
         onDispose { dm?.unregisterDisplayListener(listener) }
     }
 
+    // vsync.txt is only read by the legacy LSFG layer; skip 1 Hz disk writes on the native backend. The player can switch in the game.
+    fun syncVsyncClock() {
+        if (isLsfgAvailable && !LsfgVkManager.isNativeBackend(container)) LsfgVkManager.startVsyncClock(context, container)
+        else LsfgVkManager.stopVsyncClock()
+    }
+
     DisposableEffect(container) {
         registerBackAction(gameBack)
-        // vsync.txt is only read by the legacy LSFG layer; skip 1 Hz disk writes on the native backend.
-        if (isLsfgAvailable && !LsfgVkManager.isNativeBackend(container)) {
-            LsfgVkManager.startVsyncClock(context, container)
-        }
+        syncVsyncClock()
         onDispose {
             Timber.d("XServerScreen leaving, clearing back action")
             LsfgVkManager.stopVsyncClock()
@@ -1784,7 +1787,7 @@ fun XServerScreen(
             } else {
                 XServerView(context, xServerToUse, container.displayRenderer)
             }
-            (xServerViewInstance as? XServerView)?.let { GameScreen.attach(context, xServerToUse, xServerState.value.screenSize, it) }
+            (xServerViewInstance as? XServerView)?.let { GameScreen.attach(context, xServerToUse, xServerState.value.screenSize, it.holder) }
             val xServerView = xServerViewInstance.apply {
                 xServerView = this
                 // Before the setup below starts the game, so it never runs uncapped.
@@ -2441,7 +2444,10 @@ fun XServerScreen(
                 onFlowScaleChanged = ::applyLsfgFlowScale,
                 onPerformanceModeChanged = ::applyLsfgPerformanceMode,
                 // The Present pacer is on for native and off for legacy.
-                onBackendApplied = { applyFpsLimiterToEngines(effectiveFpsLimit()) },
+                onBackendApplied = {
+                    applyFpsLimiterToEngines(effectiveFpsLimit())
+                    syncVsyncClock()
+                },
             ),
             onAnimationComplete = { isMenuVisible ->
                 if (isMenuVisible) {

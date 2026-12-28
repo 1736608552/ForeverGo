@@ -10,7 +10,7 @@ object RendererSwitches {
     private const val PREFS = "renderer_switches"
 
     /** Each switch and its values. The first value is how a normal build works. */
-    val ALLOWED = mapOf("renderer_game_size" to listOf("off", "on"))
+    val ALLOWED = mapOf("renderer_game_size" to listOf("off", "on"), "refresh_vote" to listOf("off", "on"))
 
     class Choice(private val values: Map<String, String>) {
         fun isOn(name: String) = values[name] == "on"

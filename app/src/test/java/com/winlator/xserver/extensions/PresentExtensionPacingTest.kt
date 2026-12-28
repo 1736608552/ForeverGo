@@ -62,6 +62,32 @@ class PresentExtensionPacingTest {
         assertEquals("a limit that doesn't fit", refreshesHeld(35, 8_333_333L, steps = false), refreshesHeld(35, 8_333_333L, steps = true))
     }
 
+    /** How long each frame at 40 fps is held, in ms, on a screen that goes from 120 Hz down to 40 after a second, as a frame rate vote makes it. */
+    private fun heldWhileTheScreenStepsDown(steps: Boolean): Map<Double, Int> {
+        val fast = (1e9 / 119.88).toLong()
+        val vsyncs = (1..120).map { it * fast }.let { it + (1..1_200).map { n -> it.last() + n * 3 * fast } }
+        val meter = PresentExtension.RefreshMeter()
+        val held = mutableListOf<Double>()
+        var next = 0L
+        var released = 0L
+        vsyncs.zipWithNext { before, vsync ->
+            meter.add(vsync - before)
+            if (vsync < next - 700_000L) return@zipWithNext
+            if (released > 0) held += Math.round((vsync - released) / 1e5) / 10.0
+            released = vsync
+            val refreshes = if (steps) PresentExtension.refreshesPerFrame(40, meter.refreshNs) else 0
+            val frameNs = if (refreshes > 0) refreshes * meter.refreshNs else 25_000_000L
+            next = PresentExtension.computeNextIdleNs(next, vsync + 2_000_000L, vsync, frameNs, if (refreshes > 0) meter.refreshNs else 0)
+        }
+        return held.groupingBy { it }.eachCount()
+    }
+
+    @Test
+    fun refreshStepsStayEvenWhenTheScreenStepsDown() {
+        val even = heldWhileTheScreenStepsDown(steps = true).filterKeys { it != 25.0 }
+        assertTrue("only the first frames, before the refresh time is known: $even", even.values.sum() <= 4)
+    }
+
     @Test
     fun theRefreshStepIsPutOnTheLastVsync() {
         val refresh = 8_341_000L

@@ -391,7 +391,7 @@ VkExtent2D VulkanRendererContext::windowExtent(const VkSurfaceCapabilitiesKHR& c
 }
 
 bool VulkanRendererContext::reducedSwapchainAllowed() const {
-    if (reducedSwapchainDisabled) return false;
+    if (!gameSizeSwapchain.load() || reducedSwapchainDisabled) return false;
     if (filterMode != 0 || activeEffectId != 0 || activeEffectMask != 0) return false;
     if (activeBrightness != 0.0f || activeContrast != 0.0f || activeGamma != 1.0f) return false;
     if (framegenOn() && framegenNow.kind != FRAMEGEN_ZEROFG) return false;
@@ -402,6 +402,19 @@ bool VulkanRendererContext::reducedSwapchainAllowed() const {
 bool VulkanRendererContext::extentFitsSurfaceCaps(VkExtent2D ext) const {
     return ext.width >= lastSurfaceCapsMin.width && ext.width <= lastSurfaceCapsMax.width
         && ext.height >= lastSurfaceCapsMin.height && ext.height <= lastSurfaceCapsMax.height;
+}
+
+// On a rotated phone a present that works answers SUBOPTIMAL each time, so that counts as working too.
+void VulkanRendererContext::presentWorked() {
+    reducedOutOfDateStreak = 0;
+    rebuildRedraws = REBUILD_REDRAWS;
+}
+
+void VulkanRendererContext::countReducedOutOfDate() {
+    if (!swapchainReduced || ++reducedOutOfDateStreak < 3) return;
+    RLOG("reduced swapchain %dx%d repeated OUT_OF_DATE, failing over to full %dx%d",
+        swapchainExt.width, swapchainExt.height, swapchainFullExt.width, swapchainFullExt.height);
+    reducedSwapchainDisabled = true;
 }
 
 FramegenView VulkanRendererContext::planSwapchainView(VkExtent2D fullExt) {
@@ -424,7 +437,6 @@ void VulkanRendererContext::createSwapchain() {
     FramegenView planned = planSwapchainView(fullExt);
     bool useReduced = planned.reduced && extentFitsSurfaceCaps({planned.width, planned.height});
     swapchainExt = useReduced ? VkExtent2D{planned.width, planned.height} : fullExt;
-    swapchainView = planned;
     swapchainReduced = useReduced;
 
     uint32_t fmtN=0; vk_.GetPhysicalDeviceSurfaceFormatsKHR(physicalDevice,surface,&fmtN,nullptr);
@@ -495,8 +507,8 @@ void VulkanRendererContext::createSwapchain() {
     if (retirement.waiting()>4) { vk_.DeviceWaitIdle(device); destroyRetired(retirement.all()); }
     swapchain=created==VK_SUCCESS?made:VK_NULL_HANDLE;
     if (created!=VK_SUCCESS) throw std::runtime_error("swapchain");
-    RLOG("swapchain created: %dx%d format=%d presentMode=%d compositeAlpha=%d imgCount=%u",
-        swapchainExt.width,swapchainExt.height,(int)swapchainFmt,(int)presentMode,(int)compositeAlpha,imgCount);
+    RLOG("swapchain created: %dx%d screen=%dx%d format=%d presentMode=%d compositeAlpha=%d imgCount=%u",
+        swapchainExt.width,swapchainExt.height,fullExt.width,fullExt.height,(int)swapchainFmt,(int)presentMode,(int)compositeAlpha,imgCount);
     vk_.GetSwapchainImagesKHR(device,swapchain,&imgCount,nullptr);
     swapchainImages.resize(imgCount); vk_.GetSwapchainImagesKHR(device,swapchain,&imgCount,swapchainImages.data());
     retirement.swapchain(imgCount);
@@ -1266,9 +1278,9 @@ void VulkanRendererContext::flushDeleteQueue() {
 void VulkanRendererContext::renderFrame() {
     std::shared_lock<std::shared_mutex> frameLock(frameMutex);
 
-    needsRender.store(false,std::memory_order_relaxed);
-    cursorMoved.store(false,std::memory_order_relaxed);
-    configDirty.store(false,std::memory_order_relaxed);
+    const bool wanted = needsRender.exchange(false);
+    cursorMoved.store(false);
+    configDirty.store(false);
 
     if (surfaceDetached.load(std::memory_order_acquire)) return;
     if (scanoutActive.load()) {
@@ -1289,9 +1301,9 @@ void VulkanRendererContext::renderFrame() {
 
     takeFramegenSettings();
     if (!fbResized.load() && swapchainFullExt.width > 0 && swapchainFullExt.height > 0) {
-        const FramegenView wanted = planSwapchainView(swapchainFullExt);
-        const bool wantReduced = wanted.reduced && extentFitsSurfaceCaps({wanted.width, wanted.height});
-        const VkExtent2D wantedExt = wantReduced ? VkExtent2D{wanted.width, wanted.height} : swapchainFullExt;
+        const FramegenView planned = planSwapchainView(swapchainFullExt);
+        const bool wantReduced = planned.reduced && extentFitsSurfaceCaps({planned.width, planned.height});
+        const VkExtent2D wantedExt = wantReduced ? VkExtent2D{planned.width, planned.height} : swapchainFullExt;
         if (wantedExt.width != swapchainExt.width || wantedExt.height != swapchainExt.height) {
             fbResized.store(true);
         }
@@ -1303,7 +1315,13 @@ void VulkanRendererContext::renderFrame() {
         if (framegenFailed.load()) destroyFramegen();
         // Cleared first, so a resize that arrives during the rebuild gets one of its own.
         fbResized.store(false);
-        if (rebuildSwapchain()) return;
+        if (rebuildSwapchain()) {
+            // The new images are empty, and a game that stands still sends no picture to fill them. Counted, so a surface that
+            // stays out of date doesn't redraw forever.
+            if (wanted || rebuildRedraws > 0) needsRender.store(true);
+            if (rebuildRedraws > 0) rebuildRedraws--;
+            return;
+        }
         fbResized.store(true);
 
         frameLock.unlock();
@@ -1385,11 +1403,7 @@ void VulkanRendererContext::renderFrame() {
     if (!toXr) {
         res=vk_.AcquireNextImageKHR(device,swapchain,UINT64_MAX,imgAvailSems[currentFrame],VK_NULL_HANDLE,&imgIdx);
         if (res==VK_ERROR_OUT_OF_DATE_KHR||res==VK_ERROR_SURFACE_LOST_KHR){
-            if (swapchainReduced && res==VK_ERROR_OUT_OF_DATE_KHR && ++reducedOutOfDateStreak >= 3) {
-                RLOG("renderFrame: acquire reduced swapchain %dx%d repeated OUT_OF_DATE, failing over to full %dx%d",
-                    swapchainExt.width, swapchainExt.height, swapchainFullExt.width, swapchainFullExt.height);
-                reducedSwapchainDisabled = true;
-            }
+            if (res==VK_ERROR_OUT_OF_DATE_KHR) countReducedOutOfDate();
             fbResized.store(true);
             return;
         }
@@ -1499,12 +1513,11 @@ void VulkanRendererContext::renderFrame() {
 
         // Everything updated under renderMutex up to this snapshot is being rendered in this pass.
         // Clearing needsRender here avoids a duplicate redraw when a new AHB arrived during fence/acquire waits.
-        if (!configDirty.load(std::memory_order_acquire)) {
-            needsRender.store(false, std::memory_order_release);
-        }
-        if (pointerX.load() == ptrX && pointerY.load() == ptrY && cursorVisible.load() == curVis) {
-            cursorMoved.store(false, std::memory_order_release);
-        }
+        // Cleared first and checked after: a change that lands in between is seen by the check or sets the flag again.
+        needsRender.store(false);
+        if (configDirty.load()) needsRender.store(true);
+        cursorMoved.store(false);
+        if (pointerX.load() != ptrX || pointerY.load() != ptrY || cursorVisible.load() != curVis) cursorMoved.store(true);
     }
 
     if (hasCurUpload && cursorStgP && !cursorPixels.empty())
@@ -1523,8 +1536,15 @@ void VulkanRendererContext::renderFrame() {
             sx = view.scene.scaleX; sy = view.scene.scaleY;
         }
     } else if (swapchainReduced) {
-        ox = swapchainView.scene.offsetX; oy = swapchainView.scene.offsetY;
-        sx = swapchainView.scene.scaleX; sy = swapchainView.scene.scaleY;
+        // Planned from this frame's scene: the game's shape can change and leave the swapchain's size as it was.
+        const FramegenView now = framegenView({cw, ch, ox, oy, sx, sy}, swapchainFullExt.width, swapchainFullExt.height, true);
+        if (now.reduced && now.width == swapchainExt.width && now.height == swapchainExt.height) {
+            ox = now.scene.offsetX; oy = now.scene.offsetY;
+            sx = now.scene.scaleX; sy = now.scene.scaleY;
+        } else {
+            // The screen's own scene still lands in the right place, and the next frame gets a swapchain that fits.
+            needsRender.store(true);
+        }
     }
 
     recordCmdBuf(cmdBufs[currentFrame], finalFb, finalPass, finalExt, frameDraws,
@@ -1650,6 +1670,8 @@ void VulkanRendererContext::renderFrame() {
             if (plainOn) plainStamp(pi, plainTimes, source);
             res=vk_.QueuePresentKHR(graphicsQueue,&pi);
             retirement.presented(imgIdx);
+            if (res==VK_SUCCESS||res==VK_SUBOPTIMAL_KHR) presentWorked();
+            if (res==VK_ERROR_OUT_OF_DATE_KHR) countReducedOutOfDate();
             if (res==VK_ERROR_OUT_OF_DATE_KHR||res==VK_ERROR_SURFACE_LOST_KHR) fbResized.store(true);
         } else {
             // The XR session samples xrAhb from its own GL context with no fence handoff;
@@ -1748,16 +1770,10 @@ void VulkanRendererContext::renderFrame() {
         retirement.presented(imgIdx);
         if (res == VK_SUCCESS || res == VK_SUBOPTIMAL_KHR) {
             presentedFrames.fetch_add(1, std::memory_order_relaxed);
-            if (res == VK_SUCCESS) reducedOutOfDateStreak = 0;
+            if (!genPresentOutOfDate) presentWorked();
         }
         if (res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_ERROR_SURFACE_LOST_KHR || genPresentOutOfDate) {
-            if (swapchainReduced && (res == VK_ERROR_OUT_OF_DATE_KHR || genPresentOutOfDate)) {
-                if (++reducedOutOfDateStreak >= 3) {
-                    RLOG("renderFrame: reduced swapchain %dx%d repeated OUT_OF_DATE, failing over to full %dx%d",
-                        swapchainExt.width, swapchainExt.height, swapchainFullExt.width, swapchainFullExt.height);
-                    reducedSwapchainDisabled = true;
-                }
-            }
+            if (res == VK_ERROR_OUT_OF_DATE_KHR || genPresentOutOfDate) countReducedOutOfDate();
             fbResized.store(true);
         }
     } else {

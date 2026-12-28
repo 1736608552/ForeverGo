@@ -17,7 +17,6 @@ import app.gamenative.wow.debug.DevLog
 import app.gamenative.wow.touch.TouchAddonInstaller
 import app.gamenative.wow.touch.TouchSession
 import com.winlator.core.WineRegistryEditor
-import com.winlator.widget.XServerView
 import com.winlator.xenvironment.components.BionicProgramLauncherComponent
 import com.winlator.xserver.Window
 import com.winlator.xserver.WindowManager
@@ -252,18 +251,16 @@ class GameScreen internal constructor(
             if (follows(context) && userReg.isFile) WineRegistryEditor(userReg).use { it.removeValue("Software\\Wine\\Explorer\\Desktops", "Default") }
         }
 
-        /** Main thread. [view] is what the game is drawn in; the activity can bring a new one for a game that runs already. */
-        fun attach(context: Context, xServer: XServer, fitted: String, view: XServerView) {
+        /** Main thread. [holder] is the view the game is drawn in; the activity can bring a new one for a game that runs already. */
+        fun attach(context: Context, xServer: XServer, fitted: String, holder: SurfaceHolder) {
             if (!follows(context)) return
             xServer.windowManager.setScreenFollowsGame(true)
             val screen = current?.takeIf { it.xServer === xServer }
                 ?: GameScreen(context.applicationContext, xServer, fitted).also { xServer.windowManager.addOnWindowModificationListener(it) }
             current = screen
-            view.holder.addCallback(object : SurfaceHolder.Callback {
+            holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) = Unit
-                // A surface at the game's size is made from that size, and would feed it back here.
-                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) =
-                    if (view.isGameSizeTrial) screen.onSurface(view.width, view.height) else screen.onSurface(width, height)
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = screen.onSurface(width, height)
                 override fun surfaceDestroyed(holder: SurfaceHolder) = Unit
             })
         }

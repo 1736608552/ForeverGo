@@ -111,14 +111,10 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
         xServer.pointer.addOnPointerMotionListener(this);
     }
 
-    public boolean isGameSizeTrial() { return switches != null && switches.isOn("renderer_game_size"); }
+    /** Dev trial refresh_vote: the FPS limit as the surface's frame rate, so a panel that can slows down with the game. */
+    public boolean votesRefresh() { return isOn("refresh_vote"); }
 
-    /** Frame generation and the screen effects work on the screen's own pixels, and Nearest would be smoothed by the display. */
-    public boolean needsNativeSurface() { return nativeMode || computeEffectsRequireCompositor(); }
-
-    private void updateSurfaceSize() {
-        if (isGameSizeTrial()) xServerView.post(xServerView::updateSurfaceSize);
-    }
+    private boolean isOn(String name) { return switches != null && switches.isOn(name); }
 
     private Drawable createRootCursorDrawable() {
         try {
@@ -169,6 +165,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     private native boolean nativeIsFrameGenerationSupported(long handle);
     private static native void nativeSetFrameSpacing(int mode);
     private static native void nativeCountPlainFrames(boolean on);
+    private static native void nativeSetGameSizeSwapchain(boolean on);
     private native long[] nativeTakePlainCounts(long handle);
     private native String nativeTakeFrameGenerationReport(long handle);
     private native void nativeSetSourceFrameCount(long handle, long count);
@@ -224,6 +221,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                 if (app.gamenative.BuildConfig.DEV) {
                     setEvenFrameSpacing(evenFrameSpacing);
                     nativeCountPlainFrames(PlainFrames.start(this));
+                    nativeSetGameSizeSwapchain(isOn("renderer_game_size"));
                 }
                 nativeHandle = nativeInit(surface, xServer.screenInfo.width, xServer.screenInfo.height, driverPath, driverLibraryName, nativeLibDir, frameGenArmed);
                 if (nativeHandle != 0) {
@@ -650,7 +648,6 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                     updateTransform();
                 }
             }
-            updateSurfaceSize();
             queueSceneUpdate();
         });
     }
@@ -725,7 +722,6 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
         } else {
             tearDownScanout();
         }
-        updateSurfaceSize();
         xServerView.queueEvent(this::updateScene);
         final String msg = mode ? "Native Rendering+ Enabled" : "Native Rendering+ Disabled";
         xServerView.post(() -> Toast.makeText(xServerView.getContext(), msg, Toast.LENGTH_SHORT).show());
@@ -808,7 +804,6 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     public void setFilterMode(int mode) {
         pendingFilterMode = mode;
         synchronized (lock) { if (nativeHandle != 0) nativeSetFilterMode(nativeHandle, mode); }
-        updateSurfaceSize();
     }
 
     public void setSwapRB(boolean enabled) {
@@ -846,7 +841,6 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                 updateTransform();
             }
         }
-        updateSurfaceSize();
         // If the effect state crossed the compositor/scanout boundary, switch
         // presentation paths so shader work actually reaches the screen.
         if (nativeMode && wasRequireCompositor != effectsRequireCompositor) {
@@ -896,7 +890,6 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
                 else establishScanout();
             }
         }
-        updateSurfaceSize();
     }
 
     public boolean isFrameGenerationSupported() {
@@ -1033,6 +1026,10 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     public void setFpsLimit(int limit) {
         this.fpsLimit = limit;
         if (android.os.Build.VERSION.SDK_INT >= 30 && scanoutGameSC != null) {
+            if (!votesRefresh()) {
+                setScanoutRate(limit);
+                return;
+            }
             float targetFps = limit > 0 ? (float) limit : 0f;
             android.view.SurfaceControl.Transaction tx = new android.view.SurfaceControl.Transaction();
             if (android.os.Build.VERSION.SDK_INT >= 31) {
@@ -1052,9 +1049,11 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
         applyScanoutFrameRateHint();
     }
 
-    private void applyScanoutFrameRateHint() {
+    private void applyScanoutFrameRateHint() { setScanoutRate(refreshRateLimit); }
+
+    private void setScanoutRate(int limit) {
         if (android.os.Build.VERSION.SDK_INT < 30 || scanoutGameSC == null) return;
-        float targetFps = refreshRateLimit > 0 ? (float)refreshRateLimit
+        float targetFps = limit > 0 ? (float)limit
             : xServerView.getDisplay() != null
                 ? xServerView.getDisplay().getRefreshRate() : 60f;
         new android.view.SurfaceControl.Transaction()

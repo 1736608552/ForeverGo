@@ -169,6 +169,8 @@ public:
 
     // Dev builds with Debug Log on: counts how many refreshes each plain frame of the game stayed on screen. Read when a context is made.
     static std::atomic<bool> plainCounting;
+    // Images at the game's size, which the display enlarges. Off draws at the screen's size. Read when a swapchain is planned.
+    static std::atomic<bool> gameSizeSwapchain;
     static constexpr int PLAIN_GAPS = 16;
     // The refresh time in ns, 1 for FIFO, then the counts for 1, 2, ... refreshes since the last call; the last one has everything longer.
     void takePlainCounts(int64_t (&out)[2 + PLAIN_GAPS]);
@@ -363,10 +365,11 @@ private:
     VkExtent2D       swapchainFullExt{0, 0};
     VkExtent2D       lastSurfaceCapsMin{0, 0};
     VkExtent2D       lastSurfaceCapsMax{0, 0};
-    FramegenView     swapchainView{};
     bool             swapchainReduced = false;
     bool             reducedSwapchainDisabled = false;
     uint32_t         reducedOutOfDateStreak = 0;
+    static constexpr uint32_t REBUILD_REDRAWS = 3;
+    uint32_t         rebuildRedraws = REBUILD_REDRAWS;
 
     std::vector<VkImage>       swapchainImages;
     std::vector<VkImageView>   swapchainViews;
@@ -500,6 +503,8 @@ private:
     void createPipeline(bool blend, VkPipeline& out);
     void createPipelineWithFrag(bool blend, const uint32_t* fragCode, size_t fragSize, VkPipeline& out);
     bool reducedSwapchainAllowed() const;
+    void presentWorked();
+    void countReducedOutOfDate();
     bool extentFitsSurfaceCaps(VkExtent2D ext) const;
     FramegenView planSwapchainView(VkExtent2D fullExt);
     void createFramebuffers();
