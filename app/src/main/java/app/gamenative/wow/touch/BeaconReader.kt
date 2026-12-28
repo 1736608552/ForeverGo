@@ -101,11 +101,14 @@ object BeaconReader {
         main.removeCallbacks(turnFishing)
     }
 
+    /** Whether a frame of this [width] is looked at. */
+    @JvmStatic
+    fun reads(width: Short) = screenWidth.let { it != 0 && width >= it / 2 }
+
     /** X thread, inside the pixmap render lock. Must stay cheap and must never throw. */
     @JvmStatic
     fun onFrame(data: ByteBuffer?, stride: Short, width: Short, height: Short) {
-        val screen = screenWidth
-        if (screen == 0 || width < screen / 2) return
+        if (!reads(width)) return
         if (DebugTimeline.on) debug(data, stride.toInt(), width.toInt(), height.toInt())
         if (data == null) return
 

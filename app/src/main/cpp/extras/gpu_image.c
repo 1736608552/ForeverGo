@@ -182,6 +182,28 @@ Java_com_winlator_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jclass obj, 
     return buffer;
 }
 
+// JNI method to end the CPU's view of a hardware buffer and open a new one that can read, which makes the CPU see what the GPU drew since.
+// Whoever allocated the buffer may not have asked for reading, and then the new view is the kind every buffer gets. NULL when neither opens.
+JNIEXPORT jobject JNICALL
+Java_com_winlator_renderer_GPUImage_reopenHardwareBuffer(JNIEnv *env, jclass obj, jlong hardwareBufferPtr) {
+    AHardwareBuffer* hardwareBuffer = (AHardwareBuffer*)hardwareBufferPtr;
+    if (!hardwareBuffer) return NULL;
+
+    AHardwareBuffer_unlock(hardwareBuffer, NULL);
+
+    void *virtualAddr;
+    const uint64_t write = AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN;
+    if (AHardwareBuffer_lock(hardwareBuffer, write | AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN, -1, NULL, &virtualAddr) != 0 &&
+        AHardwareBuffer_lock(hardwareBuffer, write, -1, NULL, &virtualAddr) != 0) return NULL;
+
+    AHardwareBuffer_Desc buffDesc;
+    AHardwareBuffer_describe(hardwareBuffer, &buffDesc);
+    jobject buffer = (*env)->NewDirectByteBuffer(env, virtualAddr, (jlong)buffDesc.stride * buffDesc.height * 4);
+    if (buffer == NULL) AHardwareBuffer_unlock(hardwareBuffer, NULL);
+
+    return buffer;
+}
+
 // JNI method to unlock a hardware buffer; returns release fence FD (-1 if none)
 JNIEXPORT jint JNICALL
 Java_com_winlator_renderer_GPUImage_unlockHardwareBuffer(JNIEnv *env, jclass obj, jlong hardwareBufferPtr) {

@@ -9,6 +9,7 @@ import android.widget.Toast;
 import app.gamenative.R;
 import app.gamenative.wow.debug.PlainFrames;
 import app.gamenative.wow.debug.RendererSwitches;
+import app.gamenative.wow.touch.SignalView;
 import com.winlator.widget.FrameRating;
 import com.winlator.widget.XServerRendererView;
 import com.winlator.widget.XServerView;
@@ -71,6 +72,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     private volatile boolean flatPresentationEnabled = true;
     private final java.util.concurrent.atomic.AtomicLong sourceFrames = new java.util.concurrent.atomic.AtomicLong();
     private volatile boolean frameGenArmed = false;
+    private final boolean powerVr;
 
     public void setFlatPresentationEnabled(boolean enabled) {
         if (flatPresentationEnabled == enabled) return;
@@ -101,6 +103,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
 
     public VulkanRenderer(XServerView xServerView, XServer xServer) {
         this.xServerView = xServerView;
+        powerVr = SignalView.needed(xServerView.getContext());
         switches = app.gamenative.BuildConfig.DEV ? RendererSwitches.start(xServerView.getContext()) : null;
         this.xServer = xServer;
         rootCursorDrawable = createRootCursorDrawable();
@@ -491,6 +494,15 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
         }
     }
 
+    /** The picture as the CPU may read it, for the addon's signal line. Inside {@code drawable}'s render lock. */
+    private java.nio.ByteBuffer signalView(GPUImage image, Drawable drawable) {
+        if (!powerVr || !app.gamenative.wow.touch.BeaconReader.reads(drawable.width)) return image.getVirtualData();
+        java.nio.ByteBuffer view = SignalView.fresh(image, drawable.width, drawable.height);
+        // The drawable keeps the view too, and the old one is gone.
+        drawable.setData(view);
+        return view;
+    }
+
     public void onUpdateWindowContentDirect(Window window, Drawable pixmap, short xOff, short yOff) {
         if (!flatPresentationEnabled) return;
         if (hudRef != null && !nativeMode) hudRef.update();
@@ -503,7 +515,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
             Texture texture = pixmap.getTexture();
             if (texture instanceof GPUImage) {
                 GPUImage g = (GPUImage) texture;
-                app.gamenative.wow.touch.BeaconReader.onFrame(g.getVirtualData(), g.getStride(), pixmap.width, pixmap.height);
+                app.gamenative.wow.touch.BeaconReader.onFrame(signalView(g, pixmap), g.getStride(), pixmap.width, pixmap.height);
                 long ahbPtr = g.getHardwareBufferPtr();
                 if (ahbPtr != 0) {
                     if (nativeMode && pixmap.isDirectScanout() && nativeIsScanoutActive(nativeHandle)) {
@@ -558,7 +570,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
         synchronized (drawable.renderLock) {
             if (drawable.getTexture() instanceof GPUImage) {
                 GPUImage g = (GPUImage) drawable.getTexture();
-                app.gamenative.wow.touch.BeaconReader.onFrame(g.getVirtualData(), g.getStride(), drawable.width, drawable.height);
+                app.gamenative.wow.touch.BeaconReader.onFrame(signalView(g, drawable), g.getStride(), drawable.width, drawable.height);
                 long ahbPtr = g.getHardwareBufferPtr();
                 if (ahbPtr != 0) {
                     boolean scanoutNow = nativeMode && nativeIsScanoutActive(handle);

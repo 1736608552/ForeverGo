@@ -112,6 +112,12 @@ public class GPUImage extends NativeTexture {
         }
     }
 
+    /** Ends the CPU's view and opens a new one, for a GPU whose drawing an open view may not show. Null when it can't be opened. */
+    public ByteBuffer reopen() {
+        if (hardwareBufferPtr != 0) virtualData = reopenHardwareBuffer(hardwareBufferPtr);
+        return virtualData;
+    }
+
     public int unlock() {
         if (hardwareBufferPtr != 0 && virtualData != null) {
             int fenceFd = unlockHardwareBuffer(hardwareBufferPtr);
@@ -128,6 +134,8 @@ public class GPUImage extends NativeTexture {
     private native void destroyHardwareBuffer(long hardwareBufferPtr);
 
     private native ByteBuffer lockHardwareBuffer(long hardwareBufferPtr);
+
+    private native ByteBuffer reopenHardwareBuffer(long hardwareBufferPtr);
 
     private native int unlockHardwareBuffer(long hardwareBufferPtr);
 
