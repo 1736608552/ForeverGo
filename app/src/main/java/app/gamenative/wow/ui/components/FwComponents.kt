@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -553,6 +554,11 @@ fun FwSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
         .then(if (!track) Modifier else Modifier.padding(vertical = 5.dp).background(Fw.Stone, Fw.ButtonShape).border(1.dp, Fw.Rule, Fw.ButtonShape).bleed(vertical = 5.dp))
         // The scroll clips, so it gets room for the focus ring of the first and last cell.
         .bleed(horizontal = FocusRingReach)
+        // On a side with more to scroll to, that room would show a piece of the next label outside the frame.
+        .drawWithContent {
+            val reach = if (track) FocusRingReach.toPx() else 0f
+            clipRect(left = if (scroll.canScrollBackward) reach else 0f, right = if (scroll.canScrollForward) size.width - reach else size.width) { this@drawWithContent.drawContent() }
+        }
         // Off while everything fits, so it doesn't stand between a cell and the scroll of the page.
         .horizontalScroll(scroll, enabled = scroll.maxValue in 1 until Int.MAX_VALUE)
         .keepInnerFocus()
