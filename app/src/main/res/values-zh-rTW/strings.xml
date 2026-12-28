@@ -535,6 +535,7 @@
     <string name="fw_addon_auto_update">自動更新插件</string>
     <string name="fw_addon_auto_update_tip">開啟 ForeverGo 時</string>
     <string name="fw_addon_favorite">收藏</string>
+    <string name="fw_addon_discontinued">已停更</string>
     <string name="fw_addon_job_failed_because">上次失敗：%1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">等待處理</string>

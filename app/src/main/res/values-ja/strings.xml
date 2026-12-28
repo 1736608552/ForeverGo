@@ -257,6 +257,7 @@
     <string name="fw_addon_auto_update">アドオンを自動更新</string>
     <string name="fw_addon_auto_update_tip">ForeverGo を開いたとき</string>
     <string name="fw_addon_favorite">お気に入り</string>
+    <string name="fw_addon_discontinued">開発終了</string>
     <string name="fw_addon_job_failed_because">前回の試行に失敗しました: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">待機中</string>

@@ -74,6 +74,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import android.icu.text.CompactDecimalFormat
 import java.util.Locale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
@@ -496,8 +499,16 @@ private fun AddonRow(
             Text(remote.name, style = Fw.RowTitle.copy(fontSize = 14.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 2.dp))
             if (meta.isNotEmpty()) Text(meta, style = Fw.Data, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (failed != null) return@Column Text(failed, style = small.copy(color = Fw.Warn), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (browse && remote.summary.isNotBlank()) Text(remote.summary, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!browse && version != null) Text(version, style = if (listing.updateAvailable) small.copy(color = Fw.Link) else small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val last = if (browse) remote.summary else version.orEmpty()
+            val discontinued = if (remote.discontinued) stringResource(R.string.fw_addon_discontinued) else ""
+            if (last.isNotBlank() || remote.discontinued) {
+                val text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = Fw.Warn)) { append(discontinued) }
+                    if (last.isNotBlank() && remote.discontinued) append(" · ")
+                    append(last)
+                }
+                Text(text, style = if (!browse && listing.updateAvailable) small.copy(color = Fw.Link) else small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             installed?.takeIf { !it.bundled && !it.linked && curseForgeEnabled }?.suggestion?.let {
                 Text(stringResource(R.string.fw_addon_suggestion, it.name, it.author), style = small.copy(color = Fw.Link), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
