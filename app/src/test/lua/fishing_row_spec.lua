@@ -39,6 +39,8 @@ end
 local function wide(link) return link and (world.items[world.idOf(link)] or {}).wide end
 local function equipped(slot) world.fire("PLAYER_EQUIPMENT_CHANGED", slot) end
 local COMMANDS = {
+	["/stopcasting"] = function() did[#did + 1] = "stop" world.channeling = false world.update() end,
+	["/cast"] = function(spell) did[#did + 1] = "cast " .. spell world.channeling = spell world.update() end,
 	["/equipslot"] = function(rest)
 		local slot, name = rest:match("^(%d+) (.+)$")
 		slot = tonumber(slot)
@@ -62,7 +64,10 @@ function world.macro(line)
 	COMMANDS[command](rest)
 end
 
+function world.item(what, target) did[#did + 1] = ("use %s on %s"):format(what, target) end
+
 local function boot(spec)
+	world.enchant, world.counts, world.usable = nil, spec.counts or {}, {}
 	chords, did, red, refuseOff = {}, {}, nil, false
 	world.worn, world.bags, world.sizes = { [16] = spec.main, [17] = spec.off }, { [0] = spec.bag or {} }, { [0] = spec.size or 16 }
 	C_CVar = { SetTempCVar = function() end, RemoveTempCVar = function() end }
@@ -242,6 +247,61 @@ for at, link in pairs(world.bags[0]) do world.bags[0][at] = link:gsub(":60:", ":
 world.fire("BAG_UPDATE_DELAYED")
 assert(ns.char.fishGear.main and tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and not ns.char.fishGear, "levelled up")
 
+-- The lure: the strongest one the character can use, on the pole, once a tap.
+local LURE, KEYCAST = "ForeverGoFishingLure", "ForeverGoFishingKey"
+local function grey() return f(LURE).attrs.type == nil end
+local function swipe() local cd for _, one in ipairs(world.frames) do if one.kind == "Cooldown" and one.parent == f(LURE) then cd = one end end return cd end
+boot({ main = SWORD, bag = { GOOD }, counts = { [6533] = 1, [291005] = 2, [6530] = 3, [268880] = 1 } })
+C_Item.GetItemSpell = function(id) return "Lure", id * 10 end
+local drawn
+swipe().SetCooldown = function(_, from, lasts) drawn = { from, lasts } end
+swipe().Clear = function() drawn = nil end
+turn(true)
+assert(grey() and tap(LURE) == "" and red == "No fishing pole", "not on a weapon")
+tap(YES)
+world.usable[6533] = false
+world.fire("SKILL_LINES_CHANGED")
+assert(tap(LURE) == "use item:291005 on 16" and not red)
+world.usable[6533] = nil
+world.fire("SKILL_LINES_CHANGED")
+assert(tap(LURE) == "use item:6533 on 16")
+-- Fish waits while it is being put on, and never longer.
+for _, stop in ipairs({ "UNIT_SPELLCAST_STOP", "PLAYER_REGEN_DISABLED", "FWT_TURN" }) do
+	world.fire("UNIT_SPELLCAST_START", "player", "guid", 777)
+	world.fire("UNIT_SPELLCAST_START", "party1", "guid", 65330)
+	assert(tap(KEYCAST) == "cast " .. FISHING)
+	world.channeling = false
+	world.update()
+	world.fire("UNIT_SPELLCAST_START", "player", "guid", 65330)
+	assert(tap(KEYCAST) == "", "a tap on Fish does nothing")
+	world.fire("UNIT_SPELLCAST_STOP", "party1")
+	assert(tap(KEYCAST) == "")
+	world.fire(stop, "player")
+	assert(tap(KEYCAST) == "cast " .. FISHING, "after " .. stop)
+	world.channeling = false
+	world.update()
+end
+-- With one on: none is used, and the game's cooldown has the time left.
+world.enchant = { enchantID = 266, remainingTimeMs = 120000, hasExpirationTime = true }
+world.fire("WEAPON_ENCHANT_CHANGED")
+assert(tap(LURE) == "" and not red and drawn[2] == 300 and math.abs(drawn[1] + 300 - (world.now + 120)) < 0.01)
+world.enchant = nil
+world.fire("WEAPON_ENCHANT_CHANGED")
+assert(not drawn and not grey())
+world.fight(true)
+assert(tap(LURE) == "" and not red, "not in a fight")
+world.fight(false)
+world.counts = {}
+world.fire("BAG_UPDATE_DELAYED")
+assert(grey() and tap(LURE) == "" and red == "No lures")
+-- The hat works from the head only: from the bags the tap would put it on.
+world.counts = { [259846] = 1, [6529] = 1 }
+world.fire("BAG_UPDATE_DELAYED")
+assert(tap(LURE) == "use item:6529 on 16")
+world.worn[1] = item(259846, "Wide-Brimmed Fishing Hat")
+world.fire("PLAYER_EQUIPMENT_CHANGED", 1)
+assert(tap(LURE) == "use 1 on 16")
+
 -- Their places: in line, clear of the stick, the wheel, the stances and the custom buttons, and a tap reaches them.
 for _, forms in ipairs({ 0, 3, 7 }) do
 	for _, n in ipairs({ 0, 2, 6 }) do
@@ -249,11 +309,13 @@ for _, forms in ipairs({ 0, 3, 7 }) do
 		for i = 1, n do list[i] = { kind = "spell", id = 100 + i, name = "Spell " .. 100 + i } end
 		boot({ main = SWORD, bag = { GOOD }, forms = forms, char = { quickSeed = 1, quick = { n = n, v = 3, slotless = 1, list = list }, wheelSets = { v = 1, migrated = 1 }, layout = {} } })
 		turn(true)
+		world.channeling = FISHING
+		world.update()
 		local boxes, W, H = {}, ns.Screen()
 		local L = ns.FISHING_DP
-		for i = 1, 3 do
+		for i = 1, 2 do
 			local button = ns.FishRow.buttons[i]
-			if button then
+			do
 				local l, t, r, b = world.rect(button)
 				assert(l >= ns.Dp(L.latch) - 0.01 and b <= H - ns.Dp(L.wheel) and t >= H - ns.Dp(L.controls), "over the stick and the wheel, under the cast bar")
 				assert(world.at((l + r) / 2, (t + b) / 2) == button)
@@ -263,7 +325,7 @@ for _, forms in ipairs({ 0, 3, 7 }) do
 		for i = 1, forms do boxes[#boxes + 1] = { world.rect(f("ForeverywhereTouchStance" .. i)) } end
 		for i = 1, n do boxes[#boxes + 1] = { world.rect(f("ForeverywhereTouchQuick" .. i)) } end
 		boxes[#boxes + 1] = { world.rect(f(ASK)) }
-		assert(#boxes >= forms + n + 2)
+		assert(#boxes == forms + n + 3)
 		for i, a in ipairs(boxes) do
 			assert(a[1], ("%d stances, %d buttons: %d has no place"):format(forms, n, i))
 			assert(a[1] >= 0 and a[3] <= W + 0.01)
@@ -282,7 +344,7 @@ for code, texts in pairs(ns.FishRow.STRINGS) do for key in pairs(ns.FishRow.STRI
 for _, name in ipairs(world.FISHING) do
 	if name ~= "Button" and name ~= "Bite" then
 		local source = assert(io.open("app/src/main/assets/wow/addons/ForeverGo_Fishing/" .. name .. ".lua")):read("a"):gsub("%-%-[^\n]*", "")
-		for _, word in ipairs({ "OnUpdate", "C_Timer", "NewTicker", "softinteract", "SOUND", "PlaySound", "UNIT_SPELLCAST", "EquipItemByName", "PickupContainerItem", "PickupInventoryItem", "UseContainerItem", "DeleteCursorItem", "UseInventoryItem" }) do
+		for _, word in ipairs({ "OnUpdate", "C_Timer", "NewTicker", "softinteract", "SOUND", "PlaySound", "EquipItemByName", "PickupContainerItem", "PickupInventoryItem", "UseContainerItem", "DeleteCursorItem", "UseInventoryItem" }) do
 			assert(not source:find(word), name .. ": " .. word)
 		end
 	end

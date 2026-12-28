@@ -25,6 +25,8 @@ local function isPole(link)
 	return class == WEAPON and sub == POLE
 end
 
+function Row.PoleOn() return isPole(worn(MAIN)) end
+
 local function scan(each)
 	for bag = 0, NUM_BAG_SLOTS or 4 do
 		for slot = 1, C_Container.GetContainerNumSlots(bag) do

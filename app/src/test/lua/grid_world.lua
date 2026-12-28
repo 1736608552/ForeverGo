@@ -435,16 +435,18 @@ function world.click(f, mouse)
 	mouse = mouse or "LeftButton"
 	if s.PreClick then s.PreClick(f, mouse) end
 	local after = {}
-	local wrap = f.wraps.OnClick
-	while wrap do
+	local wrap, go = f.wraps.OnClick, true
+	while wrap and go do
 		envs[wrap.owner] = envs[wrap.owner] or env(wrap.owner)
 		envs[wrap.owner].control = wrap.owner
-		local _, message = snippet(wrap.owner, wrap.body, "self, button, down", f, mouse, false)
+		local pass, message = snippet(wrap.owner, wrap.body, "self, button, down", f, mouse, false)
 		if message ~= nil and wrap.post then table.insert(after, 1, wrap) end
+		go = pass ~= false
 		wrap = wrap.under
 	end
-	if f.attrs._onclick then snippet(f, f.attrs._onclick, "self, button, down", f, mouse, false) end
-	if world.macro and f.attrs.type == "macro" then
+	if go and f.attrs._onclick then snippet(f, f.attrs._onclick, "self, button, down", f, mouse, false) end
+	if world.item and f.attrs.type == "item" and go then world.item(f.attrs.item, f.attrs["target-slot"]) end
+	if world.macro and f.attrs.type == "macro" and go then
 		for line in (f.attrs.macrotext or ""):gmatch("[^\n]+") do world.macro(line) end
 	end
 	if s.OnClick then s.OnClick(f, mouse) end
@@ -577,7 +579,7 @@ C_Timer = { After = function(_, fn) if world.timers then world.timers[#world.tim
 C_Texture = { GetAtlasInfo = function() return { file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end }
 C_Spell = { GetSpellTexture = function(id) return "spell" .. tostring(id) end, GetSpellName = function(id) return "Spell " .. tostring(id) end, IsSpellUsable = function() return true, false end,
 	IsCurrentSpell = function() return false end, IsSpellInRange = noop, IsAutoRepeatSpell = function() return false end }
-C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function() return 1 end, GetItemSpell = function(id) return id < 1000 and "use" or nil end, IsEquippableItem = function(id) return id >= 2000 end }
+C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function(id) return world.counts and (world.counts[id] or 0) or 1 end, GetItemSpell = function(id) return id < 1000 and "use" or nil end, IsEquippableItem = function(id) return id >= 2000 end }
 
 API = {
 	tonumber = tonumber, abs = math.abs, newtable = function() return {} end, tremove = table.remove, pairs = pairs, ipairs = ipairs,
@@ -593,6 +595,8 @@ API = {
 world.worn, world.bags, world.items, world.sizes = {}, { [0] = {} }, {}, { [0] = 16 }
 function world.idOf(link) return link and tonumber(link:match("item:(%d+)")) end
 function GetInventoryItemLink(_, slot) return world.worn[slot] end
+function GetInventoryItemID(_, slot) return world.idOf(world.worn[slot]) end
+function GetProfessionInfo() return "Fishing", 1, 1, 75 end
 C_Container = {
 	GetContainerNumSlots = function(bag) return world.bags[bag] and world.sizes[bag] or 0 end,
 	GetContainerItemInfo = function(bag, slot) local link = world.bags[bag][slot] return link and { hyperlink = link, itemID = world.idOf(link) } or nil end,
@@ -607,6 +611,9 @@ C_Item.GetItemInfoInstant = function(id)
 	local item = world.items[id] or {}
 	return id, "", "", "", 1, item.class or 2, item.sub or 7
 end
+-- world.enchant: the temporary one on the main hand. world.usable: item ids the character lacks the skill for are false in it.
+C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function(slot) return slot == 16 and world.enchant or nil end }
+C_Item.IsUsableItem = function(id) return (world.usable or {})[id] ~= false, false end
 C_TooltipInfo = { GetBagItem = function(bag, slot) return { lines = (world.items[world.idOf(world.bags[bag][slot])] or {}).lines or {} } end }
 ITEM_SPELL_TRIGGER_ONEQUIP = "Equip:"
 
