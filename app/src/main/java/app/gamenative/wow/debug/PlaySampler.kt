@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import app.gamenative.wow.FrameGenReport
+import app.gamenative.wow.HeatReader
 import com.winlator.xenvironment.ImageFs
 import java.io.File
 import java.util.Locale
@@ -127,12 +128,11 @@ internal object PlaySampler {
             val status = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val heat = status?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)?.div(10f)
             val charging = (status?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
-            // Android answers NaN when asked more often than every 10 s.
-            val headroom = if (Build.VERSION.SDK_INT >= 30) power.getThermalHeadroom(10) else Float.NaN
+            val headroom = HeatReader.phone.headroom(power)
             val memory = procs.values.sortedByDescending { it.rss }.take(4).joinToString { "${it.name} ${it.rss / 1048576} MB" }
             val swap = procs.keys.sumOf { pid -> runCatching { File("/proc/$pid/status").readLines().firstOrNull { it.startsWith("VmSwap") }?.filter(Char::isDigit)?.toLong() }.getOrNull() ?: 0 } / 1024
             return "memory ${info.availMem / 1048576} MB available${if (info.lowMemory) " (LOW)" else ""}, limit ${info.threshold / 1048576} MB; ours $memory, swapped out $swap MB, app heap ${Debug.getNativeHeapAllocatedSize() / 1048576} MB; " +
-                "thermal ${SessionTelemetry.thermalName(power.currentThermalStatus)} headroom %.2f; ".format(Locale.US, headroom) +
+                "thermal ${HeatReader.phone.read(power) ?: "unknown"} headroom %.2f; ".format(Locale.US, headroom) +
                 "battery ${battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}% $heat C ${battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)} (current, phone's own unit)${if (charging) " charging" else ""}"
         }
 
