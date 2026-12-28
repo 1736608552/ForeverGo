@@ -61,6 +61,24 @@ data class AddonJob(
     }
 }
 
+/** What the end of an addon's row says or offers. */
+internal enum class RowStatus { RUNNING, FAILED, GET, BUILT_IN, UPDATE, NOT_LINKED, UPDATED, INSTALLED }
+
+internal fun rowStatus(listing: AddonListing, job: AddonJob?): RowStatus {
+    val installed = listing.installed
+    return when {
+        job?.active == true -> RowStatus.RUNNING
+        // Not once the addon came or went another way: a failed update of an addon that is gone can't be tried again.
+        job?.state == AddonJob.State.FAILED && job.update == (installed != null) -> RowStatus.FAILED
+        installed == null -> RowStatus.GET
+        installed.bundled -> RowStatus.BUILT_IN
+        listing.updateAvailable -> RowStatus.UPDATE
+        !installed.linked -> RowStatus.NOT_LINKED
+        job?.state == AddonJob.State.DONE && job.update -> RowStatus.UPDATED
+        else -> RowStatus.INSTALLED
+    }
+}
+
 /** CurseForge project of Forever Smart Graphics, the addon the Addons screen recommends. */
 private const val SMART_GRAPHICS_ID = "1812448"
 
@@ -155,7 +173,7 @@ class AddonsController internal constructor(
         private set
     var message by mutableStateOf<String?>(null)
 
-    /** Installs and updates started since the strip was last closed, by addon key, in the order they started. */
+    /** Installs and updates by addon key, in the order they started. A failed one stays until it is tried again or dismissed. */
     var jobs by mutableStateOf<Map<String, AddonJob>>(emptyMap())
         private set
     private val retries = mutableMapOf<String, () -> Unit>()
@@ -181,16 +199,18 @@ class AddonsController internal constructor(
         }
     }
 
-    /** Clears the finished jobs from the strip; ones still running stay. */
-    fun closeJobs() {
-        jobs = jobs.filterValues { it.active }
-        retries.keys.retainAll(jobs.keys)
+    /** Installs that run or failed and have no row in the list shown, such as one from a link. An update's addon is always in the installed list. */
+    val looseJobs get() = jobs.filter { (key, job) ->
+        !job.update && job.state != AddonJob.State.DONE && listings.none { keyOf(it) == key } && !(recommendedMissing && job == recommendedJob)
     }
 
-    /** Starts every failed job again. */
-    fun retryFailed() {
-        jobs.filterValues { it.state == AddonJob.State.FAILED }.keys.mapNotNull { retries[it] }.forEach { it() }
+    fun retry(key: String) = retries[key]?.invoke()
+
+    fun dismiss(key: String) {
+        jobs = jobs - key
+        retries -= key
     }
+
     /** The installed addon the player is linking by hand: Browse shows CurseForge projects to link it to. */
     var linking by mutableStateOf<AddonListing?>(null)
         private set
@@ -199,17 +219,19 @@ class AddonsController internal constructor(
     var browseError by mutableStateOf<String?>(null)
         private set
     private var loadJob: Job? = null
+
+    private var readJob: Job? = null
+
+    /** The AddOns folder is being read. */
+    var reading by mutableStateOf(false)
+        private set
     internal val browseCache = AddonsBrowseCache()
     // Counts while the phone sleeps, so a page from hours ago isn't shown as new.
     internal var clockMs: () -> Long = SystemClock::elapsedRealtime
 
+    /** Reads the AddOns folder again, for addons added or deleted outside the app. Does nothing while it is being read. */
     fun refreshInstalled() {
-        scope.launch {
-            installed = runCatching { withContext(Dispatchers.IO) { manager.installed() } }
-                .onFailure { Timber.w(it, "Listing installed addons failed") }
-                .getOrDefault(emptyList())
-            if (mode == Mode.INSTALLED) show(installed.orEmpty())
-        }
+        if (!reading) readInstalled()
     }
 
     fun switchMode(newMode: Mode) {
@@ -319,8 +341,8 @@ class AddonsController internal constructor(
      */
     private fun startJob(key: String, name: String, update: Boolean, retry: () -> Unit, block: suspend ((AddonManager.Step) -> Unit) -> Unit) {
         if (jobs[key]?.active == true) return
-        // A new round starts with an empty strip once everything before it has finished.
-        if (jobs.values.none { it.active }) closeJobs()
+        // A new round forgets what the last one finished, but not what it failed.
+        if (jobs.values.none { it.active }) jobs.filterValues { it.state == AddonJob.State.DONE }.keys.forEach(::dismiss)
         retries[key] = retry
         message = null
         put(key, AddonJob(name, update))
@@ -354,7 +376,8 @@ class AddonsController internal constructor(
                 Timber.w(e, "Addon job $name")
                 put(key, (jobs[key] ?: AddonJob(name, update)).copy(state = AddonJob.State.FAILED, error = failure(e)))
             } finally {
-                if (jobs.values.none { it.active }) refreshAfterChange()
+                // A read that began before this change would bring back the old state.
+                if (reading || jobs.values.none { it.active }) readInstalled()
             }
         }
     }
@@ -452,7 +475,7 @@ class AddonsController internal constructor(
                 message = context.getString(R.string.fw_addon_action_failed, label, failure(e))
             } finally {
                 working = null
-                refreshAfterChange()
+                readInstalled()
             }
         }
     }
@@ -462,11 +485,23 @@ class AddonsController internal constructor(
         else -> e.message ?: context.getString(R.string.fw_unknown_error)
     }
 
-    private fun refreshAfterChange() {
-        scope.launch {
-            installed = runCatching { withContext(Dispatchers.IO) { manager.installed() } }.getOrDefault(installed.orEmpty())
+    /** A read that is still running started before the change that asks for this one, so it is replaced. */
+    private fun readInstalled() {
+        readJob?.cancel()
+        reading = true
+        readJob = scope.launch {
+            installed = try {
+                withContext(Dispatchers.IO) { manager.installed() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Listing installed addons failed")
+                installed.orEmpty()
+            }
             browseCache.patch(::refreshed)
             if (mode == Mode.INSTALLED) show(installed.orEmpty()) else show(listings.map { l -> refreshed(l) })
+            // Not in a finally: a replaced read would end the "reading" of the one that replaced it.
+            reading = false
         }
     }
 

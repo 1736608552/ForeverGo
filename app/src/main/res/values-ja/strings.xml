@@ -236,6 +236,7 @@
     <string name="fw_account">アカウント</string>
     <string name="fw_account_name">アカウント名</string>
     <string name="fw_add_addon">アドオンを追加</string>
+    <string name="fw_reload">再読み込み</string>
     <string name="fw_add_addon_explanation">GitHub リポジトリのリンクを貼り付けるか、この端末にある CurseForge または GitHub アドオンの .zip を選択してください。</string>
     <string name="fw_add_an_addon">アドオンを追加</string>
     <string name="fw_addon_accept">承認</string>
@@ -252,15 +253,11 @@
     <string name="fw_addon_job_downloading">%1$s MB をダウンロード中</string>
     <string name="fw_addon_job_downloading_of">%1$s / %2$s MB をダウンロード中</string>
     <string name="fw_addon_job_failed">失敗</string>
+    <string name="fw_addon_updated">更新済み</string>
     <string name="fw_addon_job_failed_because">前回の試行に失敗しました: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">待機中</string>
     <string name="fw_addon_job_unpacking">展開中</string>
-    <string name="fw_addon_jobs_failed">%1$d 件失敗 (%2$s)</string>
-    <string name="fw_addon_jobs_installed">%1$d 件インストール済み</string>
-    <string name="fw_addon_jobs_installing">アドオンをインストール中 · %1$d / %2$d 完了</string>
-    <string name="fw_addon_jobs_updated">%1$d 件更新済み</string>
-    <string name="fw_addon_jobs_updating">アドオンを更新中 · %1$d / %2$d 完了</string>
     <string name="fw_addon_linking">%1$s をリンク中</string>
     <string name="fw_addon_not_linked">未リンク</string>
     <string name="fw_addon_downloads">%1$s ダウンロード</string>
@@ -271,7 +268,6 @@
     <string name="fw_addon_sites_unreachable">アドオンのサイトに接続できませんでした。接続を確認してください。</string>
     <string name="fw_addon_curseforge_unavailable">現在、CurseForge の検索は利用できません。+ ボタンを使えば、GitHub のリンクからアドオンを追加できます。</string>
     <string name="fw_addon_suggestion">%2$s 作成の %1$s にリンクしますか？(CurseForge)</string>
-    <string name="fw_addon_updating">%1$s を更新中</string>
     <string name="fw_addon_version_unknown">ゲームバージョンが記載されていません。%1$s では動作しない場合があります。</string>
     <string name="fw_addon_version_unknown_forever">ゲームバージョンが記載されていません。Forever では動作しない場合があります。</string>
     <string name="fw_addons">アドオン</string>

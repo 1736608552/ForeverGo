@@ -239,6 +239,7 @@
     <string name="fw_account">Compte</string>
     <string name="fw_account_name">Nom du compte</string>
     <string name="fw_add_addon">Ajouter un addon</string>
+    <string name="fw_reload">Recharger</string>
     <string name="fw_add_addon_explanation">Collez un lien de dépôt GitHub, ou choisissez le .zip d\'un addon CurseForge ou GitHub sur cet appareil.</string>
     <string name="fw_add_an_addon">Ajouter un addon</string>
     <string name="fw_addon_accept">Accepter</string>
@@ -255,15 +256,11 @@
     <string name="fw_addon_job_downloading">Téléchargement de %1$s Mo</string>
     <string name="fw_addon_job_downloading_of">Téléchargement de %1$s sur %2$s Mo</string>
     <string name="fw_addon_job_failed">Échec</string>
+    <string name="fw_addon_updated">Mis à jour</string>
     <string name="fw_addon_job_failed_because">Dernière tentative échouée : %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">En attente</string>
     <string name="fw_addon_job_unpacking">Décompression</string>
-    <string name="fw_addon_jobs_failed">%1$d en échec (%2$s)</string>
-    <string name="fw_addon_jobs_installed">%1$d installé(s)</string>
-    <string name="fw_addon_jobs_installing">Installation des addons · %1$d sur %2$d terminé(s)</string>
-    <string name="fw_addon_jobs_updated">%1$d mis à jour</string>
-    <string name="fw_addon_jobs_updating">Mise à jour des addons · %1$d sur %2$d terminé(s)</string>
     <string name="fw_addon_linking">Liaison de %1$s</string>
     <string name="fw_addon_not_linked">Non lié</string>
     <string name="fw_addon_downloads">%1$s téléchargements</string>
@@ -274,7 +271,6 @@
     <string name="fw_addon_sites_unreachable">Impossible de joindre les sites d\'addons. Vérifiez votre connexion.</string>
     <string name="fw_addon_curseforge_unavailable">La recherche CurseForge n\'est pas disponible pour le moment. Vous pouvez toujours ajouter un addon depuis un lien GitHub avec le bouton +.</string>
     <string name="fw_addon_suggestion">Lier à %1$s de %2$s (CurseForge) ?</string>
-    <string name="fw_addon_updating">Mise à jour de %1$s</string>
     <string name="fw_addon_version_unknown">Aucune version du jeu indiquée. Il peut ne pas fonctionner dans %1$s.</string>
     <string name="fw_addon_version_unknown_forever">Aucune version du jeu indiquée. Il peut ne pas fonctionner dans Forever.</string>
     <string name="fw_addons">Addons</string>

@@ -422,6 +422,7 @@
     <string name="fw_allow_app_installs">Allow app installs</string>
     <string name="fw_browse">Browse</string>
     <string name="fw_add_addon">Add addon</string>
+    <string name="fw_reload">Reload</string>
     <string name="fw_add_an_addon">Add an addon</string>
     <string name="fw_add_addon_explanation">Paste a GitHub repository link, or choose the .zip of a CurseForge or GitHub add-on on this device.</string>
     <string name="fw_choose_a_zip_file">Choose a .zip file</string>
@@ -553,18 +554,13 @@
     <string name="fw_addon_job_queued">Queued</string>
     <string name="fw_addon_job_unpacking">Unpacking</string>
     <string name="fw_addon_job_failed">Failed</string>
+    <string name="fw_addon_updated">Updated</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_downloading">Downloading %1$s MB</string>
     <string name="fw_addon_job_downloading_of">Downloading %1$s of %2$s MB</string>
     <string name="fw_addon_job_failed_because">Last try failed: %1$s</string>
-    <string name="fw_addon_jobs_updating">Updating addons · %1$d of %2$d done</string>
-    <string name="fw_addon_jobs_installing">Installing addons · %1$d of %2$d done</string>
-    <string name="fw_addon_jobs_updated">%1$d updated</string>
-    <string name="fw_addon_jobs_installed">%1$d installed</string>
-    <string name="fw_addon_jobs_failed">%1$d failed (%2$s)</string>
     <string name="fw_retry">Retry</string>
     <string name="fw_addon_installing">Installing %1$s</string>
-    <string name="fw_addon_updating">Updating %1$s</string>
     <string name="fw_addon_removing">Removing %1$s</string>
     <string name="fw_addon_installing_link">Installing from link</string>
     <string name="fw_addon_file_unreadable">couldn\'t open the file</string>

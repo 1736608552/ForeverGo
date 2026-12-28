@@ -116,6 +116,7 @@ object FwIcons {
     val Record get() = Icons.Rounded.RadioButtonChecked
     val Region get() = Icons.Rounded.Place
     val RenderScale get() = Icons.Rounded.Fullscreen
+    val Reload get() = Icons.Rounded.Refresh
     val Report get() = Icons.Rounded.Description
     val Resolution get() = Icons.Rounded.AspectRatio
     val Search get() = Icons.Rounded.Search
