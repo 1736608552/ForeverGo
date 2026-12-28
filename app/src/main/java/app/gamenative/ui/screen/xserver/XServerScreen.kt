@@ -25,6 +25,7 @@ import android.view.InputDevice
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import app.gamenative.BuildConfig
+import app.gamenative.wow.FishingMode
 import app.gamenative.wow.GameCloser
 import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.GraphicsRecovery
@@ -93,6 +94,8 @@ import app.gamenative.wow.touch.BatterySaver
 import app.gamenative.wow.touch.SessionMode
 import app.gamenative.wow.touch.TouchSession
 import app.gamenative.wow.touch.WowTouchLayer
+import app.gamenative.wow.touch.holdsMouse
+import app.gamenative.wow.touch.isMouseMovement
 import app.gamenative.ui.data.PerformanceHudConfig
 import app.gamenative.ui.data.PerformanceHudSize
 import app.gamenative.ui.data.XServerState
@@ -348,10 +351,13 @@ private fun buildEssentialProcessAllowlist(): Set<String> {
 private object DesktopPointer {
     var held = false
     var focused = false
+    /** A real mouse moved since the game's window got the focus. */
+    var mouseMoved = false
 
     fun reset() {
         held = false
         focused = false
+        mouseMoved = false
     }
 }
 
@@ -496,11 +502,11 @@ fun XServerScreen(
     var hasPhysicalController by remember { mutableStateOf(false) }
     var hasPhysicalKeyboard by remember { mutableStateOf(false) }
     var hasPhysicalMouse by remember { mutableStateOf(false) }
-    fun desktopMouseWanted() = DesktopPointer.focused && !showQuickMenu && container.isTouchscreenMode &&
-        TouchSession.mode == SessionMode.DESKTOP && hasPhysicalMouse
+    fun desktopMouseWanted() = DesktopPointer.focused && !showQuickMenu && container.isTouchscreenMode && hasPhysicalMouse &&
+        holdsMouse(TouchSession.mode, DesktopPointer.mouseMoved, typing = PluviaApp.imeInputReceiver?.hasFocus() == true, fishing = FishingMode.on)
 
     fun shouldShowMouseCursor(): Boolean {
-        // WoW stays touchscreen, which hides the X cursor. Desktop with a mouse keeps it drawn.
+        // WoW stays touchscreen, which hides the X cursor. A captured mouse keeps it drawn.
         // Gamepad input hides it again; a touch or other real pointer input shows it (#107).
         return (desktopMouseWanted() || !container.isTouchscreenMode || currentGestureConfig.showCursorInTouchscreenMode) &&
             xServerView?.getxServer()?.isCursorAutoHidden != true
@@ -935,7 +941,7 @@ fun XServerScreen(
     }
 
     val tryCapturePointer: () -> Boolean = {
-        // WoW's container is always touchscreen, so capture used to never run. Desktop with a mouse is the exception.
+        // WoW's container is always touchscreen, so capture used to never run. A mouse in use is the exception.
         val desktop = desktopMouseWanted()
         if (!showQuickMenu && (!container.isTouchscreenMode || desktop)) {
             val pad = PluviaApp.touchpadView
@@ -953,7 +959,11 @@ fun XServerScreen(
                 }
                 if (still) {
                     current.isFocusableInTouchMode = true
-                    current.setOnCapturedPointerListener(current)
+                    current.setOnCapturedPointerListener { pad, event ->
+                        val pointer = PluviaApp.xServerView?.getxServer()?.pointer
+                        if (pointer != null && WowTouchLayer.takesClick(event, pointer.clampedX.toInt(), pointer.clampedY.toInt())) return@setOnCapturedPointerListener true
+                        current.onCapturedPointer(pad, event).also { if (event.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE) TouchSession.onMouseClick() }
+                    }
                 }
                 current.requestFocus()
                 current.requestPointerCapture()
@@ -1264,9 +1274,13 @@ fun XServerScreen(
         val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
             if (!hasFocus) releaseHeldInput()
             DesktopPointer.focused = hasFocus
+            DesktopPointer.mouseMoved = false
             syncDesktopPointer()
         }
         view.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
+        // Captured movement goes to the focused view, so while the on-screen keyboard has the focus the mouse is Android's.
+        val typingListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ -> syncDesktopPointer() }
+        view.viewTreeObserver.addOnGlobalFocusChangeListener(typingListener)
         val unlistenMode = TouchSession.listen { syncDesktopPointer() }
         ControllerManager.getInstance().addOnSlotsChangedListener(slotsListener)
         inputManager.registerInputDeviceListener(deviceListener, null)
@@ -1276,6 +1290,7 @@ fun XServerScreen(
         onDispose {
             unlistenMode()
             if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
+            if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnGlobalFocusChangeListener(typingListener)
             inputManager.unregisterInputDeviceListener(deviceListener)
             ControllerManager.getInstance().removeOnSlotsChangedListener(slotsListener)
             DesktopPointer.held = false
@@ -1491,6 +1506,10 @@ fun XServerScreen(
                             hideInputControls()
                             areControlsVisible = false
                         }
+                    }
+                    // A pad's own touchpad shows up as a mouse of the same make: it stays Android's.
+                    if (isMouseMovement(it.event) && ControllerManager.getInstance().detectedDevices.none { pad -> pad.vendorId == device.vendorId && pad.productId == device.productId }) {
+                        DesktopPointer.mouseMoved = true
                     }
                     tryCapturePointer()
                 }

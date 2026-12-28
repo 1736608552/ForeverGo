@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -128,6 +129,34 @@ object WowTouchLayer {
         root?.dispatchTouchEvent(cancel)
         cancel.recycle()
         TouchSession.onQuickMenu?.invoke()
+    }
+
+    // The opener a captured mouse pressed and has not let go of yet.
+    private var clicked: View? = null
+
+    /**
+     * A captured mouse, with the game's pointer at ([x], [y]): a left click on an opener button that shows is the button's, and
+     * the game sees neither half of it. Everything else is the game's, the other touch controls too, and so is a left click
+     * while another button is held: that is a camera turn, which can cross a button.
+     */
+    fun takesClick(event: MotionEvent, x: Int, y: Int): Boolean {
+        if (event.actionButton != MotionEvent.BUTTON_PRIMARY || event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) return false
+        if (event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS) {
+            clicked = if (event.buttonState and MotionEvent.BUTTON_PRIMARY.inv() == 0) openerAt(x, y) else null
+            return clicked != null
+        }
+        if (event.actionMasked != MotionEvent.ACTION_BUTTON_RELEASE) return false
+
+        val button = clicked ?: return false
+        clicked = null
+        if (openerAt(x, y) === button) button.performClick()
+        return true
+    }
+
+    private fun openerAt(x: Int, y: Int): View? {
+        val layer = root as? Layer ?: return null
+        val (left, top) = layer.fromGame(x, y)
+        return layer.children.lastOrNull { it is OpenerButton && it.visibility == View.VISIBLE && left >= it.left && left < it.right && top >= it.top && top < it.bottom }
     }
 
     /** The Use key also lies over the wheel's main button while that is Fishing, so it is built for that when the player has it off: hidden everywhere else. */
@@ -302,6 +331,12 @@ object WowTouchLayer {
 
         /** px the host is lifted over the keyboard. XServerScreen hands touches over in unlifted coordinates. */
         var pan = 0f
+
+        /** Where the game draws the pixel ([x], [y]) of its own screen. */
+        fun fromGame(x: Int, y: Int): Pair<Float, Float> {
+            val (l, t, r, b) = useBounds(BeaconUi.Box(0f, 0f, 1f, 1f), width, height, xWidth, xHeight, !letterboxed())
+            return l + (r - l) * x / xWidth.coerceAtLeast(1).toFloat() to t + (b - t) * y / xHeight.coerceAtLeast(1).toFloat()
+        }
 
         /** Keyboard plug: the activity lists keyboard|keyboardHidden in configChanges, so the view must re-read it. */
         var onConfig: (() -> Unit)? = null

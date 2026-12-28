@@ -312,6 +312,12 @@ object TouchSession {
     /** Escape opens the game's own "skip cinematic?" dialog; the addon clears the movie flag while it is up. */
     fun skipMovie() = sink?.tap(Chord(emptyList(), XKeycode.KEY_ESC))
 
+    /** A captured mouse let go of a button: outside Desktop its click does what a finger's does beside the click itself. */
+    fun onMouseClick() {
+        if (mode == SessionMode.DESKTOP) return
+        if (ui?.movie == true) skipMovie() else sink?.afterClick()
+    }
+
     /** Count of connected game controllers; remembered before attach so a launch with a pad hands off at once. */
     fun onPads(count: Int) {
         pads = count
