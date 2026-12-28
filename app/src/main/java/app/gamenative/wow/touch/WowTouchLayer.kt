@@ -2,7 +2,6 @@ package app.gamenative.wow.touch
 
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -16,8 +15,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import app.gamenative.wow.FishingMode
-import app.gamenative.wow.debug.DebugStrip
-import app.gamenative.wow.debug.DebugTimeline
 import com.winlator.widget.TouchpadView
 import com.winlator.xserver.WindowManager
 import com.winlator.xserver.XServer
@@ -49,14 +46,10 @@ object WowTouchLayer {
         val cursor = CursorGestureView(context, sink)
         haptics.view = cursor
         layer.addView(cursor)
-        // The beacon strip is read from the game frame before it reaches the screen, so a black mask over it hides it from
-        // the player without touching the read. Laid out by Layer from the X screen width (the game draws it in X pixels).
-        layer.beaconMask = View(context).apply { setBackgroundColor(Color.BLACK); isClickable = false; isFocusable = false }
         layer.xWidth = xServer.screenInfo.width.toInt()
         layer.xHeight = xServer.screenInfo.height.toInt()
         layer.fullscreen = { xServer.renderer.isFullscreen }
         layer.letterboxed = { xServer.renderer.isLetterboxed }
-        layer.addView(layer.beaconMask)
         layer.shield = View(context).apply { visibility = View.INVISIBLE; setOnTouchListener { _, _ -> true } }
         layer.addView(layer.shield)
         val controls = TouchLayoutStore.load(context, TouchLayoutStore.profile()).elements
@@ -308,11 +301,10 @@ object WowTouchLayer {
     private class Layer(context: Context) : FrameLayout(context) {
         private val density = resources.displayMetrics.density
         private val margin = TouchSpec.SHIELD_DP * density
-        var beaconMask: View? = null
         var typing: View? = null
         var fullscreen: () -> Boolean = { true }
         var letterboxed: () -> Boolean = { false }
-        private var bars = false
+        private var filled = false
         var use: BeaconUi.Box? = null
             set(value) {
                 if (field == value) return
@@ -326,7 +318,7 @@ object WowTouchLayer {
 
         /** The picture can be stretched or put back while the game runs, and the view isn't told. */
         fun followScaling() {
-            if (letterboxed() != bars) requestLayout()
+            if (fullscreen() != filled) requestLayout()
         }
 
         /** px the host is lifted over the keyboard. XServerScreen hands touches over in unlifted coordinates. */
@@ -384,20 +376,8 @@ object WowTouchLayer {
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
             val (w, h) = right - left to bottom - top
             val safe = TouchLayoutStore.safeArea(context)
-            bars = letterboxed()
+            filled = fullscreen()
             children.forEach { child ->
-                if (child === beaconMask) {
-                    // The strip is at the game's bottom left, which bars keep off the screen's.
-                    val (gl, gt, gr, gb) = useBounds(BeaconUi.Box(0f, 0f, 1f, 1f), w, h, xWidth, xHeight, !bars)
-                    val sx = if (xWidth > 0) (gr - gl).toFloat() / xWidth else 1f
-                    val sy = if (xHeight > 0) (gb - gt).toFloat() / xHeight else sx
-                    // While debugging, the addon's log flickers in rows of its own above the beacon's.
-                    val (columns, rows) = (BeaconCodec.CELLS + BeaconV2.CELLS) * BeaconCodec.CELL_PX to BeaconCodec.CELL_PX
-                    val (pw, ph) = if (DebugTimeline.on) maxOf(columns, DebugStrip.COLUMNS * DebugStrip.CELL_PX) to rows + DebugStrip.ROWS * DebugStrip.CELL_PX else columns to rows
-                    val (mw, mh) = (pw * sx).toInt() + 2 to (ph * sy).toInt() + 2
-                    // A pixel more on each side for the rounding: with bars it is black there anyway.
-                    return@forEach child.layout((gl - 1).coerceAtLeast(0), gb - mh, gl + mw, (gb + 1).coerceAtMost(h))
-                }
                 if (child is OpenerButton) return@forEach child.place(w, h, safe)
                 if (child === typing) return@forEach TouchLayoutStore.typingLine(w, h, density).let { (l, t, r, b) -> child.layout(l, t, r, b) }
                 val p = placed(child, w, h)
