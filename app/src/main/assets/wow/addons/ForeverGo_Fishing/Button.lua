@@ -27,11 +27,13 @@ local LINES = { fish = { icon = ICON, caption = "Fish" }, reel = { icon = ICON, 
 function ns.FishingLine() return ns.Fishing() and LINES[root:GetAttribute("state-line")] or nil end
 
 -- Interact with Target finds a bobber a long cast put far out. Only while a tap can reach for one: with a target or in a fight the wheel's
--- main button would look that far too. Not changed in a fight.
+-- main button would look that far too. Not changed in a fight. Schmendrick Fishing Forever sets these itself and writes back what it found:
+-- it would keep ours for good.
+function ns.FishingOther() return C_AddOns.IsAddOnLoaded("SchmendrickFishingForever") end
 local function feel(line)
 	if InCombatLockdown() then return end
 
-	ns.FishingFeel(ns.Fishing() and ns.Session() and LINES[line] ~= nil)
+	ns.FishingFeel(ns.Fishing() and ns.Session() and LINES[line] ~= nil and not ns.FishingOther())
 end
 root:HookScript("OnAttributeChanged", function(_, name, line)
 	if name ~= "state-line" then return end

@@ -9,3 +9,8 @@
 Button.lua
 Bite.lua
 BiteProbe.lua
+Row.lua
+Gear.lua
+Lure.lua
+Again.lua
+Info.lua

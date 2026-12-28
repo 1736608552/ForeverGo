@@ -40,9 +40,11 @@ local function rows()
 	local n = ns.char and ns.char.mode ~= "grid" and ns.On("quickButtons") and ns.char.quick.n or 0
 	local room = ns.Unit((ns.Screen())) - L.side - L.latch
 	local columns = math.max(1, math.floor(room / pitch))
-	local first = stance > 0 and n * pitch + stance > room and 1 or 0
+	-- The fishing buttons stand at the left of the first row (ForeverGo_Fishing/Row.lua).
+	local beside = room - (ns.FishingRowWidth and ns.FishingRowWidth() or 0)
+	local first = n > 0 and n * pitch + stance > beside and 1 or 0
 
-	return { stance = stance, pitch = pitch, columns = columns, first = first, n = n, room = room, count = math.max(1, first + math.ceil(n / columns)) }
+	return { stance = stance, beside = beside, pitch = pitch, columns = columns, first = first, n = n, room = room, count = math.max(1, first + math.ceil(n / columns)) }
 end
 
 -- What the rows after the first one add to the control zone's height, dp.
@@ -59,7 +61,7 @@ local UPRIGHT = {
 	end,
 	stance = function()
 		local r = rows()
-		return at("BOTTOMRIGHT", L.side + (r.first == 0 and r.n * r.pitch or 0), L.row + 1, math.min(1, r.room / math.max(1, r.stance)))
+		return at("BOTTOMRIGHT", L.side + (r.first == 0 and r.n * r.pitch or 0), L.row + 1, math.min(1, r.beside / math.max(1, r.stance)))
 	end,
 	pet = function()
 		local r = rows()

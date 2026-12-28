@@ -316,7 +316,7 @@ function M:SetBindingSpell(_, key, spell) assert(restricted) world.bindings[key]
 function M:ClearBinding(key) assert(restricted) world.bindings[key] = nil end
 function M:Execute(body) snippet(self, body, "self", self) end
 function M:RunAttribute(name) snippet(self, self.attrs[name], "self, button", self, "LeftButton") end
-function M:WrapScript(frame, script, pre) frame.wraps[script] = { owner = self, body = pre } end
+function M:WrapScript(frame, script, pre, post) frame.wraps[script] = { owner = self, body = pre, post = post, under = frame.wraps[script] } end
 
 local function condition(text)
 	if text == "" then return true end
@@ -380,7 +380,7 @@ function UnregisterStateDriver(f, state)
 	if drivers[f] then drivers[f][state] = nil end
 end
 function SecureHandlerSetFrameRef(f, label, ref) f:SetFrameRef(label, ref) end
-function SecureHandlerWrapScript(f, script, owner, pre) owner:WrapScript(f, script, pre) end
+function SecureHandlerWrapScript(f, script, owner, pre, post) owner:WrapScript(f, script, pre, post) end
 
 -- Events and the finger -------------------------------------------------------------------------------------------------------
 
@@ -429,11 +429,28 @@ function world.at(x, y)
 	return best
 end
 
+-- A secure button's macro runs through world.macro, line by line. Our wraps go around the click, the last one outermost.
 function world.click(f, mouse)
 	local s = f.scripts
-	if s.PreClick then s.PreClick(f, mouse or "LeftButton") end
-	if f.attrs._onclick then snippet(f, f.attrs._onclick, "self, button, down", f, mouse or "LeftButton", false) end
-	if s.OnClick then s.OnClick(f, mouse or "LeftButton") end
+	mouse = mouse or "LeftButton"
+	if s.PreClick then s.PreClick(f, mouse) end
+	local after = {}
+	local wrap, go = f.wraps.OnClick, true
+	while wrap and go do
+		envs[wrap.owner] = envs[wrap.owner] or env(wrap.owner)
+		envs[wrap.owner].control = wrap.owner
+		local pass, message = snippet(wrap.owner, wrap.body, "self, button, down", f, mouse, false)
+		if message ~= nil and wrap.post then table.insert(after, 1, wrap) end
+		go = pass ~= false
+		wrap = wrap.under
+	end
+	if go and f.attrs._onclick then snippet(f, f.attrs._onclick, "self, button, down", f, mouse, false) end
+	if world.item and f.attrs.type == "item" and go then world.item(f.attrs.item, f.attrs["target-slot"]) end
+	if world.macro and f.attrs.type == "macro" and go then
+		for line in (f.attrs.macrotext or ""):gmatch("[^\n]+") do world.macro(line) end
+	end
+	if s.OnClick then s.OnClick(f, mouse) end
+	for _, w in ipairs(after) do snippet(w.owner, w.post, "self, message, button, down", f, true, mouse, false) end
 	if s.PostClick then s.PostClick(f, mouse or "LeftButton") end
 	world.check()
 end
@@ -562,7 +579,7 @@ C_Timer = { After = function(_, fn) if world.timers then world.timers[#world.tim
 C_Texture = { GetAtlasInfo = function() return { file = 1, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 } end }
 C_Spell = { GetSpellTexture = function(id) return "spell" .. tostring(id) end, GetSpellName = function(id) return "Spell " .. tostring(id) end, IsSpellUsable = function() return true, false end,
 	IsCurrentSpell = function() return false end, IsSpellInRange = noop, IsAutoRepeatSpell = function() return false end }
-C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function() return 1 end, GetItemSpell = function(id) return id < 1000 and "use" or nil end, IsEquippableItem = function(id) return id >= 2000 end }
+C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function(id) return world.counts and (world.counts[id] or 0) or 1 end, GetItemSpell = function(id) return id < 1000 and "use" or nil end, IsEquippableItem = function(id) return id >= 2000 end }
 
 API = {
 	tonumber = tonumber, abs = math.abs, newtable = function() return {} end, tremove = table.remove, pairs = pairs, ipairs = ipairs,
@@ -573,6 +590,33 @@ API = {
 	RegisterStateDriver = restrictedDriver, GetActionBarPage = function() return 1 end, IsModifiedClick = function() return world.modifier end, PlayerInCombat = function() return world.combat end,
 }
 
+-- What the character wears and carries: item links in world.worn by slot, and in world.bags by bag and slot. world.items by id: class and
+-- subclass, Fishing on the tooltip.
+world.worn, world.bags, world.items, world.sizes = {}, { [0] = {} }, {}, { [0] = 16 }
+function world.idOf(link) return link and tonumber(link:match("item:(%d+)")) end
+function GetInventoryItemLink(_, slot) return world.worn[slot] end
+function GetInventoryItemID(_, slot) return world.idOf(world.worn[slot]) end
+function GetProfessionInfo() return "Fishing", 1, 1, 75 end
+C_Container = {
+	GetContainerNumSlots = function(bag) return world.bags[bag] and world.sizes[bag] or 0 end,
+	GetContainerItemInfo = function(bag, slot) local link = world.bags[bag][slot] return link and { hyperlink = link, itemID = world.idOf(link) } or nil end,
+	GetContainerNumFreeSlots = function(bag)
+		if not world.bags[bag] then return 0, nil end
+		local n = 0
+		for _ in pairs(world.bags[bag]) do n = n + 1 end
+		return world.sizes[bag] - n, 0
+	end,
+}
+C_Item.GetItemInfoInstant = function(id)
+	local item = world.items[id] or {}
+	return id, "", "", "", 1, item.class or 2, item.sub or 7
+end
+-- world.enchant: the temporary one on the main hand. world.usable: item ids the character lacks the skill for are false in it.
+C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function(slot) return slot == 16 and world.enchant or nil end }
+C_Item.IsUsableItem = function(id) return (world.usable or {})[id] ~= false, false end
+C_TooltipInfo = { GetBagItem = function(bag, slot) return { lines = (world.items[world.idOf(world.bags[bag][slot])] or {}).lines or {} } end }
+ITEM_SPELL_TRIGGER_ONEQUIP = "Equip:"
+
 -- What the app sends: places of the wheel's controls on this phone.
 local KEYS = {
 	{ rect = { 0.62, 0.85, 0.655, 0.925 }, key = "JUMP", point = "BOTTOMRIGHT", x = 168.5, y = 22, scale = 1, size = 42 },
@@ -582,6 +626,9 @@ local KEYS = {
 	{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = "MIC", point = "BOTTOMLEFT", x = 192, y = 10, scale = 1, size = 26 },
 }
 world.FILES = { "TouchCore", "Grid", "Slotless", "Wheel", "Context", "Buttons", "GridButtons", "GridCopy", "Fishing", "GoActions", "Actions", "Spellbook", "EditBar", "EditMode", "GridEdit", "GridChoose", "Hud" }
+
+world.FISHING = {}
+for line in io.lines("app/src/main/assets/wow/addons/ForeverGo_Fishing/ForeverGo_Fishing.toc") do world.FISHING[#world.FISHING + 1] = line:match("^(%w+)%.lua") end
 
 -- spec: char and db (saved variables), forms, screen = { w, h, density, cutout }, files, setup = function(ns) before login, broken (a file
 -- that fails stops only itself, as in the game).
@@ -606,10 +653,10 @@ function world.boot(spec)
 	SlashCmdList, ns = {}, {}
 	if spec.frames then spec.frames() end
 	world.ns = ns
-	C_AddOns = { LoadAddOn = function(name)
+	C_AddOns = { IsAddOnLoaded = function(name) return (world.addons or {})[name] == true end, LoadAddOn = function(name)
 		assert(name == "ForeverGo_Touch" or name == "ForeverGo_Fishing" and spec.fishing)
 		local touch = name == "ForeverGo_Touch"
-		for _, file in ipairs(touch and (spec.files or world.FILES) or { "Button", "Bite" }) do
+		for _, file in ipairs(touch and (spec.files or world.FILES) or world.FISHING) do
 			local chunk = loadfile((touch and TOUCH or TOUCH:gsub("Touch", "Fishing")) .. file .. ".lua")
 			if chunk then
 				local ok, err = xpcall(chunk, debug.traceback, name, {})
