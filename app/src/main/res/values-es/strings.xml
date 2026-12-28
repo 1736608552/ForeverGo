@@ -320,7 +320,8 @@
     <string name="fw_browser_login_insecure">No se pudo verificar la conexión segura de la página de inicio de sesión.</string>
     <string name="fw_browser_login_launching">Iniciando WoW con la sesión de Battle.net…</string>
     <string name="fw_browser_login_load_failed">No se pudo cargar la página de inicio de sesión. Comprueba tu conexión e inténtalo de nuevo.</string>
-    <string name="fw_browser_login_sent_back">Battle.net te ha devuelto atrás. Inténtalo de nuevo o elige SMS.</string>
+    <string name="fw_browser_login_code_app">¿Usas un código de la app de Battle.net? Abre primero esa app y espera a que inicie sesión.</string>
+    <string name="fw_browser_login_sent_back">Battle.net te ha devuelto atrás. Escribe otra vez tu contraseña y usa un código nuevo, o elige SMS.</string>
     <string name="fw_browser_login_no_build">No se puede leer la versión del juego instalada para el inicio de sesión en el navegador.</string>
     <string name="fw_browser_login_no_drive">No se encuentra la unidad del juego para el inicio de sesión en el navegador.</string>
     <string name="fw_browser_login_page_failed">Battle.net no pudo completar esta página de inicio de sesión. Inténtalo más tarde.</string>

@@ -83,6 +83,7 @@ internal fun BattleNetWebDialog(
     }
 
     var origin by remember(url) { mutableStateOf(BrowserAuthUrl.displayOrigin(url) ?: "Battle.net") }
+    var page by remember(url) { mutableStateOf(url) }
     var sentBack by remember(url) { mutableStateOf(false) }
     val details = remember(url) { SignInLog(write = BattleNetBrowserLogin::detail) }
     val webView = remember(url) {
@@ -146,6 +147,7 @@ internal fun BattleNetWebDialog(
                         fail(view, context.getString(R.string.fw_browser_login_bad_redirect))
                         return true
                     }
+                    page = address
                     origin = BrowserAuthUrl.displayOrigin(address) ?: "Battle.net"
                     BattleNetBrowserLogin.note("sign-in page step ${BrowserAuthUrl.logPath(address)}")
                     // Consecutive /login/password steps after the authenticator are the loop. Restart before Chromium's own limit.
@@ -290,12 +292,18 @@ internal fun BattleNetWebDialog(
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Fw.Rule))
                 }
-                if (sentBack) NoteRow(stringResource(R.string.fw_browser_login_sent_back), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                SignInNote(page, sentBack)
 
                 AndroidView(factory = { webView }, modifier = Modifier.weight(1f).fillMaxSize())
             }
         }
     }
+}
+
+@Composable
+internal fun SignInNote(page: String, sentBack: Boolean) {
+    if (sentBack) return NoteRow(stringResource(R.string.fw_browser_login_sent_back), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    if (BrowserAuthUrl.isEmailOrPasswordStep(page)) NoteRow(stringResource(R.string.fw_browser_login_code_app), warn = false)
 }
 
 private fun cookieHeader(address: String): String? = android.webkit.CookieManager.getInstance().getCookie(address)

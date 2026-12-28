@@ -86,6 +86,15 @@ class BrowserAuthUrlTest {
     }
 
     @Test
+    fun recognizesTheEmailAndPasswordSteps() {
+        val site = "https://eu.account.battle.net"
+        listOf("/login", "/login/", "/login/en-us", "/login/en-US/", "/login/password", "/login/en-us/password").forEach { assertTrue(it, BrowserAuthUrl.isEmailOrPasswordStep(site + it)) }
+        listOf("", "/", "/login/authenticator", "/login/en-us/authenticator", "/login/en-us/email-otp", "/login/authenticator/choose/sms", "/en-us/password").forEach { assertFalse(it, BrowserAuthUrl.isEmailOrPasswordStep(site + it)) }
+        assertFalse(BrowserAuthUrl.isEmailOrPasswordStep("https://accounts.google.com/login"))
+        assertFalse(BrowserAuthUrl.isEmailOrPasswordStep("https://discord.com/login/password"))
+    }
+
+    @Test
     fun capturesExactRedirectAndDecodesTicketOnce() {
         assertEquals("EU-ABC-123", BrowserAuthUrl.ticket("http://localhost:0/?ST=EU-ABC-123")?.decodeToString())
         assertEquals("token+value", BrowserAuthUrl.ticket("http://localhost:0/?ST=token%2Bvalue")?.decodeToString())
