@@ -15,7 +15,7 @@ FILES=(
     turnip-gen8-kgsl.zip
     turnip-gen8-fgfix.zip
     mali-panvk-27.0.0-devel-r10.zip
-    wrapper.tzst
+    wrapper-20261204.tzst
     wrapper-gamenative-20261212.tzst
 )
 

@@ -545,10 +545,12 @@ assets/bundled_components. Source revision 58f2c55854bd48b18df756edb11f187af9cd2
 
 ## Vulkan wrappers
 
-Standard (wrapper.tzst) and GameNative (wrapper-gamenative-20261212.tzst)
+Standard (wrapper-20261204.tzst) and GameNative (wrapper-gamenative-20261212.tzst)
 are GameNative graphics archives from https://downloads.gamenative.app/graphics_driver/.
 The exact archive hashes are in tools/components.sha256. See https://github.com/GameNative/mesa
-and https://github.com/utkarshdalal/GameNative/pull/2615 for upstream changes.
+and https://github.com/utkarshdalal/GameNative/pull/2615 for upstream changes. The Android 17 start crash fix in
+libadrenotools.so and libhook_impl.so is https://github.com/utkarshdalal/GameNative/pull/2520 and
+https://github.com/utkarshdalal/GameNative/pull/2562 by utkarshdalal.
 Thanks to goldenpipes for the Pixel 9 Pro XL report and the GameNative wrapper
 and BCn configuration proposed in https://github.com/racha/ForeverGo/pull/2.
 
