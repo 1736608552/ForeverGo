@@ -161,6 +161,7 @@
     <string name="fw_set_show_tips">Pokaż wskazówki</string>
     <string name="fw_set_next_play">Zapisane na następne Graj</string>
     <string name="fw_set_play_with">Graj za pomocą</string>
+    <string name="fw_set_extra_modes">Dodatkowe tryby</string>
     <string name="fw_set_play_with_tip">Auto przełącza, gdy podłączysz kontroler</string>
     <string name="fw_set_touch_controls_tip">Drążek, przyciski i rozmiary</string>
     <string name="fw_set_touch_ui">Okna gry i HUD wygodne w dotyku</string>

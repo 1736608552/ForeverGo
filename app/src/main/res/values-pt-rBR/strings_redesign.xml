@@ -161,6 +161,7 @@
     <string name="fw_set_show_tips">Mostrar dicas</string>
     <string name="fw_set_next_play">Salvo para o próximo Jogar</string>
     <string name="fw_set_play_with">Jogar com</string>
+    <string name="fw_set_extra_modes">Modos extras</string>
     <string name="fw_set_play_with_tip">Auto muda quando você conecta um controle</string>
     <string name="fw_set_touch_controls_tip">Analógico, botões e tamanhos</string>
     <string name="fw_set_touch_ui">Janelas do jogo e HUD próprios para toque</string>

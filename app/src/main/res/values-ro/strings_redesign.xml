@@ -161,6 +161,7 @@
     <string name="fw_set_show_tips">Arată sfaturi</string>
     <string name="fw_set_next_play">Salvat pentru data viitoare</string>
     <string name="fw_set_play_with">Joacă folosind</string>
+    <string name="fw_set_extra_modes">Moduri suplimentare</string>
     <string name="fw_set_play_with_tip">Auto comută când conectezi un controler</string>
     <string name="fw_set_touch_controls_tip">Joystick, butoane și mărimi</string>
     <string name="fw_set_touch_ui">Ferestre de joc și HUD potrivite pentru touch</string>
