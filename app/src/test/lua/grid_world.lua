@@ -81,7 +81,8 @@ end
 
 local function region(kind, parent) return setmetatable({ kind = kind, parent = parent, scripts = {}, shown = true, alpha = 1, scale = 1, points = {} }, meta) end
 
-local function newFrame(kind, name, parent, template)
+local newFrame
+function newFrame(kind, name, parent, template)
 	local f = region(kind, parent)
 	f.name, f.template, f.attrs, f.refs, f.scripts, f.wraps, f.isFrame = name, template or "", {}, {}, {}, {}, true
 	f.mouse = kind == "Button" or kind == "CheckButton"
@@ -93,6 +94,10 @@ local function newFrame(kind, name, parent, template)
 	end
 	if f.template:find("ButtonFrameTemplate") or f.template:find("PortraitFrame") then
 		f.TitleContainer, f.CloseButton = { TitleText = region("title", f) }, newFrame("Button", nil, f)
+	end
+	if f.template == "SettingsFrameTemplate" then
+		f.Bg, f.NineSlice, f.ClosePanelButton = newFrame("Frame", nil, f), newFrame("Frame", nil, f), newFrame("Button", nil, f)
+		f.NineSlice.Text = region("title", f.NineSlice)
 	end
 	return f
 end
@@ -159,6 +164,7 @@ function M:GetHeight() local _, _, _, h = self:GetRect() return h or rawget(self
 function M:ClearAllPoints() self.points = {} end
 function M:SetAllPoints(to) self.points, self.all = {}, to or rawget(self, "parent") end
 function M:SetPoint(point, rel, relPoint, x, y)
+	if rel == nil and type(relPoint) == "string" then rel = UIParent end
 	if type(rel) == "number" or rel == nil then rel, relPoint, x, y = rawget(self, "parent"), point, rel, relPoint end
 	if type(relPoint) == "number" then relPoint, x, y = point, relPoint, x end
 	self.all = nil
@@ -646,7 +652,8 @@ function world.boot(spec)
 	local screen = spec.screen or { w = 3120, h = 1440, density = 3.75, cutout = 0 }
 	-- pixels: the game's picture, when it draws fewer than the screen has.
 	world.pixels = spec.pixels or { screen.w, screen.h }
-	H = 768
+	-- height: the interface's own, 768 units over the UI scale.
+	H = spec.height or 768
 	W = H * world.pixels[1] / world.pixels[2]
 	UIParent = newFrame("Frame", "UIParent")
 	GameTooltip, UIErrorsFrame, WorldFrame = newFrame("GameTooltip", "GameTooltip"), newFrame("Frame", "UIErrorsFrame"), newFrame("Frame", "WorldFrame")
