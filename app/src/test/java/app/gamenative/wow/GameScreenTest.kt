@@ -6,6 +6,7 @@ import app.gamenative.PrefManager
 import app.gamenative.events.AndroidEvent
 import app.gamenative.ui.util.SnackbarManager
 import app.gamenative.wow.touch.BeaconState
+import app.gamenative.wow.touch.TouchAddonInstaller
 import app.gamenative.wow.touch.TouchSettings
 import app.gamenative.wow.touch.UiMode
 import com.winlator.WindowResizeTest
@@ -20,6 +21,8 @@ import com.winlator.xserver.WindowManager
 import com.winlator.xserver.XServer
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import java.time.Duration
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -188,6 +191,9 @@ class GameScreenTest {
         val context = RuntimeEnvironment.getApplication()
         play()
         TouchSettings.setVirtualPad(context, true)
+        val told = mutableListOf<String>()
+        mockkObject(TouchAddonInstaller)
+        every { TouchAddonInstaller.screenChanged(any(), capture(told)) } returns Unit
         repeat(2) {
             TouchSettings.setUiMode(context, UiMode.VIRTUAL_PAD)
             VirtualPadMode.follow(context)
@@ -203,7 +209,10 @@ class GameScreenTest {
             gameScreen.onSurface(2520, 1080)
             pass(2)
             assertEquals("1466x628", screen.toString())
+            assertEquals("the addon hears the pad's size, and that it is off again", listOf("1072x858", ""), listOf(told.first(), told.last()))
+            told.clear()
         }
+        unmockkObject(TouchAddonInstaller)
         TouchSettings.setVirtualPad(context, false)
     }
 

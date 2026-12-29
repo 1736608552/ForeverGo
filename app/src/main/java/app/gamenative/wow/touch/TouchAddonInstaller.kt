@@ -72,10 +72,13 @@ object TouchAddonInstaller {
     /** The last Settings.lua written, and whether for touch. */
     @Volatile private var written: Pair<File, Boolean>? = null
 
-    /** The phone was folded while the game runs: its new screen goes into Settings.lua, which the addon reads at its next load. */
-    fun screenChanged(context: Context) {
+    /**
+     * The phone was folded while the game runs: its new screen goes into Settings.lua, which the addon reads at its next load. [pad] is
+     * the game's size over the Virtual pad, which no screen of the phone has.
+     */
+    fun screenChanged(context: Context, pad: String = "") {
         val (settings, touch) = written ?: return
-        runCatching { TouchHeartbeat.replace(settings, TouchSettingsLua.render(context, touch, screenOf(context))) }.onFailure { Timber.w(it, "Settings.lua not updated") }
+        runCatching { TouchHeartbeat.replace(settings, TouchSettingsLua.render(context, touch, screenOf(context), pad)) }.onFailure { Timber.w(it, "Settings.lua not updated") }
     }
 
     /**

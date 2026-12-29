@@ -162,8 +162,9 @@ class GameScreen internal constructor(
     private fun tell(size: String) {
         if (size == told || size != plan.first()) return
         told = size
+        val pad = if (VirtualPadMode.on) size else ""
         worker.execute {
-            TouchAddonInstaller.screenChanged(context)
+            TouchAddonInstaller.screenChanged(context, pad)
             main.post { TouchSession.screenChanged() }
         }
     }

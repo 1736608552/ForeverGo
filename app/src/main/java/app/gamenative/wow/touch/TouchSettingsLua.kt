@@ -4,6 +4,7 @@ import java.util.Locale
 import android.content.Context
 import android.view.InputDevice
 import app.gamenative.wow.FishingMode
+import app.gamenative.wow.VirtualPadMode
 import app.gamenative.wow.debug.DebugLog
 import com.winlator.inputcontrols.ExternalController
 
@@ -46,6 +47,8 @@ data class AppSettingsFile(
     val others: List<OtherScreen> = emptyList(),
     val fishing: Boolean = false,
     val fishingBite: Boolean = false,
+    /** The game's size over the Virtual pad, "" while that is off, null in a game without it. */
+    val pad: String? = null,
 )
 
 /** Renders the addon's Settings.lua (v = 4, hub design 3.3) exactly as Core.lua reads it. Pure text, so it is unit tested without Android. */
@@ -54,7 +57,7 @@ object TouchSettingsLua {
 
     private fun read(context: Context, option: TouchOption): Any = if (option.default is Boolean) TouchSettings.bool(context, option) else TouchSettings.float(context, option)
 
-    fun render(context: Context, touch: Boolean, screen: TouchScreen): String {
+    fun render(context: Context, touch: Boolean, screen: TouchScreen, pad: String = ""): String {
         val (addon, mine) = TouchOption.entries.partition { it.owner == TouchOwner.ADDON }
         val values = mine.associateWith { read(context, it) }
         val at = mine.filter { it.owner == TouchOwner.SHARED }.associateWith { TouchSettings.at(context, it) }
@@ -81,6 +84,7 @@ object TouchSettingsLua {
                 others = folds.map { OtherScreen(it, rectsOf(context, it)) } + upright,
                 fishing = FishingMode.ready,
                 fishingBite = FishingMode.vibrates(context),
+                pad = pad.takeIf { VirtualPadMode.ready },
             ),
         )
     }
@@ -103,6 +107,7 @@ object TouchSettingsLua {
         if (debug) sb.appendLine("\tdebug = true,")
         if (fishing) sb.appendLine("\tfishing = true,")
         if (fishing && fishingBite) sb.appendLine("\tfishingBite = true,")
+        pad?.let { size -> sb.appendLine(if (size.isEmpty()) "\tpad = {}," else "\tpad = { w = ${size.substringBefore('x')}, h = ${size.substringAfter('x')} },") }
         sb.appendLine("\tkeysStamp = $keysStamp,")
         sb.appendLine("\tappValues = {")
         sb.appendLine("\t\ttouch = $touch,")
