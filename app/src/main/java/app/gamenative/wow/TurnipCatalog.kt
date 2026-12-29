@@ -60,8 +60,7 @@ internal object TurnipCatalog {
         "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-A8xx.zip",
         "1b044e0e4f9e8ddc14fd760a189267515095fb2b4009a35bd322f1df6e98bff7")
 
-    // The chip needs flushall, not one build: without it the 850 hangs on entering the world.
-    private val flushed = setOf(banners.name, banners845.name, bannersMsaa.name)
+    private val flushed = setOf(banners.name, banners845.name)
 
     // Use the original profile. Its driver can change after the player makes a selection.
     fun options(gpu: GpuProfile, pageSize: Long): List<Build> = when {
@@ -74,11 +73,18 @@ internal object TurnipCatalog {
         else -> emptyList()
     }
 
+    // Without bannersMsaa: it is made for every 8xx, so a player on another GPU can still add it by hand.
     fun isKnown(name: String): Boolean = name == previous.name || name == rutabaga.name || name == banners.name ||
-        name == banners845.name || name == bannersMsaa.name || gen8.any { it.name == name } || older.any { it.name == name }
+        name == banners845.name || gen8.any { it.name == name } || older.any { it.name == name }
 
-    /** The TU_DEBUG [driver] can't do without, or null to use the profile's. */
-    fun flags(driver: String): String? = "noconform,flushall".takeIf { driver.replace(ALTERNATE_ID, "") in flushed }
+    /**
+     * The TU_DEBUG [gpu]'s driver can't do without, or null to use the profile's. The chip needs flushall, not one build: without
+     * it the 850 hangs on entering the world. So [bannersMsaa] gets it on the 850 only, matched by label because a pick changes the driver.
+     */
+    fun flags(gpu: GpuProfile): String? {
+        val name = gpu.driver.replace(ALTERNATE_ID, "")
+        return "noconform,flushall".takeIf { name in flushed || (name == bannersMsaa.name && gpu.label == GpuProfile.ADRENO_85X.label) }
+    }
 
     // Recheck known builds on ZIP import and after preferences are restored on another phone.
     fun matchesProfile(name: String, gpu: GpuProfile): Boolean = !isKnown(name) || options(gpu, 4096).any { it.name == name }

@@ -311,7 +311,7 @@ class GraphicsPolicyTest {
         (all - gpu).forEach { assertFalse(it.label, plan(it, build).env.contains("flushall")) }
     }
 
-    @Test fun theMsaaBuildIsForTheAdreno850OnlyAndNeedsFlushallToo() {
+    @Test fun theMsaaBuildIsOfferedAndFlushedOnTheAdreno850Only() {
         val build = "Mesa Turnip v27.0.0-20261229-A8xx"
         val automatic = all.associateWith { plan(it) }
         val second = "$build-0123456789ab"
@@ -325,7 +325,13 @@ class GraphicsPolicyTest {
         automatic.forEach { (profile, before) -> assertEquals(profile.label, before, plan(profile)) }
         (all - gpu).forEach {
             assertFalse(it.label, TurnipCatalog.options(it, 4096).any { offered -> offered.name == build })
-            assertEquals(it.label, plan(it), plan(it, build))
+            assertFalse(it.label, plan(it, build).env.contains("flushall"))
+        }
+        // Added by hand on another 8xx, it runs with that profile's flags.
+        for (profile in listOf(GpuProfile.ADRENO_830, GpuProfile.ADRENO_840)) for (id in listOf(build, second)) {
+            assertTrue(profile.label, TurnipCatalog.matchesProfile(build, profile))
+            assertEquals(profile.label, id, plan(profile, id).driver)
+            assertEquals(profile.label, "noconform,sysmem", plan(profile, id).env("TU_DEBUG"))
         }
     }
 

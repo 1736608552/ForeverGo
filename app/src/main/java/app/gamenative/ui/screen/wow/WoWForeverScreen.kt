@@ -577,7 +577,7 @@ internal fun graphicsEnvironment(
         if (kind == DriverKind.OTHER && !noShaderCache) append(" DXVK_VK_PIPELINE_CACHE=1")
         if (kind == DriverKind.TURNIP) {
             val render = options[GraphicsOption.RENDER]
-            val debug = (TurnipCatalog.flags(gpu.driver) ?: gpu.tuDebug).split(",").filter { it.isNotEmpty() && (render == null || (it != "sysmem" && it != "gmem")) } +
+            val debug = (TurnipCatalog.flags(gpu) ?: gpu.tuDebug).split(",").filter { it.isNotEmpty() && (render == null || (it != "sysmem" && it != "gmem")) } +
                 listOfNotNull(render, "nolrz".takeIf { options[GraphicsOption.LRZ] == "off" || needsNoLrz(gpu.driver) })
             if (debug.isNotEmpty()) append(" TU_DEBUG=${debug.joinToString(",")}")
             if (manufacturer.equals("samsung", true) && options[GraphicsOption.UBWC] != "off") append(" FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1")
