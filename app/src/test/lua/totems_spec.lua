@@ -36,7 +36,7 @@ local function boot(spec)
 			grid = spec.mode and { v = 3, pages = 2, sets = { [1] = { spell(101) } } } or nil },
 		frames = function() for _, name in ipairs({ "MainActionBar", "MultiCastActionBarFrame" }) do world.blizzardBar(name) end
 			CreateFrame("Frame", "PlayerCastingBarFrame", UIParent):SetSize(208, 11) end,
-		setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end })
+		setup = function(n) n.Hub = { AddPage = function() end, Refresh = function() end, Open = function() end, Close = function() end, IsOpen = function() return false end } end })
 	T = ns.Totems
 	return ns
 end
@@ -201,17 +201,17 @@ for _, forms in ipairs({ 0, 1, 3, 7 }) do
 		boot({ forms = forms, quick = quick, fishing = true })
 		local before, spots, savedText = world.snapshot(skip), rects(), ns.char.layout.totems.x
 		turn(true)
-		-- All three fishing buttons are there with the line in.
+		-- All the fishing buttons are there with the line in.
 		world.channeling = "Spell 7620" world.update()
 		eq(#shown(), 6, what)
 		local all, SW, SH = {}, ns.Screen()
 		local function add(f) if f and f:IsVisible() then local a, b, c, d = world.rect(f) all[#all + 1] = { a, b, c, d, f.name } end end
 		for _, b in ipairs(T.buttons) do add(b) end
-		for i = 1, 3 do add(ns.FishRow.buttons[i]) end
+		for _, b in ipairs(ns.FishRow.buttons) do add(b) end
 		for i = 1, forms > 1 and forms or 0 do add(ns.Buttons.stance[i]) end
 		for i = 1, quick do add(ns.Buttons.quick[i]) end
 		assert(world.rect(world.named.ForeverGoFishingInfo), "the info line is there")
-		eq(#all, 9 + (forms > 1 and forms or 0) + quick, what)
+		eq(#all, 6 + 4 + (forms > 1 and forms or 0) + quick, what)
 		local cast, info = ns.HudRects().cast, { world.rect(world.named.ForeverGoFishingInfo) }
 		for i, a in ipairs(all) do
 			assert(a[1] >= 0 and a[3] <= SW + 0.01 and a[4] <= SH - ns.Dp(ns.FISHING_DP.wheel) + 0.01 and a[2] >= cast.b - 0.01, what .. ": in the rows: " .. a[5])
