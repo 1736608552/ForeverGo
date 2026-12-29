@@ -104,7 +104,8 @@ swap:SetAttribute("_onclick", [[
 	if not PlayerInCombat() then return end
 	local buttons, screen = self:GetFrameRef("buttons"), self:GetFrameRef("screen")
 	if button == "FISH_ON" then
-		buttons:SetScale(self:GetAttribute("ratio") or 1)
+		-- They may lie upright already: the app sends the key again when it cannot read the line.
+		buttons:SetScale(not (self:GetAttribute("laid") or self:GetAttribute("back")) and self:GetAttribute("ratio") or 1)
 		return
 	end
 	buttons:SetScale(self:GetAttribute("laid") and 1 or self:GetAttribute("back") or 1)

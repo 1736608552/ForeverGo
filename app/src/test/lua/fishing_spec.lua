@@ -320,6 +320,31 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	world.fight(false)
 	same(places, snapshot(), what .. " in and out in a fight")
 
+	-- The app cannot read the signal line and sends its key again, in a fight by now: nothing changes, on both screens.
+	local function again(on, scale, when)
+		assert(math.abs(ns.Secure:GetScale() - scale) < 1e-6, ("%s: %s: scale %s"):format(what, when, ns.Secure:GetScale()))
+		local was = snapshot()
+		for _ = 1, 2 do
+			chord(on and "CTRL-SHIFT-F6" or "CTRL-SHIFT-F7")
+			same(was, snapshot(), what .. ": " .. when .. ", the key again")
+		end
+	end
+	turn(true)
+	world.fight(true)
+	again(true, 1, "upright before the fight")
+	turn(false)
+	again(false, 1, "back in the fight")
+	turn(true)
+	again(true, 628 / 1360, "a first press in the fight")
+	turn(false)
+	again(false, 1, "and back from that")
+	world.fight(false)
+	same(places, snapshot(), what .. " after keys sent again")
+	world.fight(true)
+	again(false, 1, "back before the fight")
+	world.fight(false)
+	same(places, snapshot(), what .. " after FISH_OFF sent again")
+
 	-- A UI load in the mode, then out of it: that asks for another one, and then all is as after a load without the mode.
 	local mine, account = copy(ForeverGoCharDB), copy(ForeverGoDB)
 	local grid = text(mine.grid)
@@ -327,6 +352,14 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	local plain = saved()
 	boot(copy(mine), true, upright(), copy(account))
 	assert(ns.Fishing() and ns.Wheel.Shown() and caption() == "Fish" and not ns.reloadWanted, "still there after a UI load")
+	-- These buttons were made upright, so a fight finds them right there and too small on the other screen.
+	world.fight(true)
+	again(true, 1, "upright since the UI load")
+	turn(false)
+	again(false, 2340 / 1080, "out of it in the fight")
+	turn(true)
+	again(true, 1, "and upright again")
+	world.fight(false)
 	turn(false)
 	assert(not ns.Fishing() and ns.reloadWanted, "out of it, with a UI load to come")
 	assert(text(ForeverGoCharDB.grid) == grid, "the grid is never touched")
