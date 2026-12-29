@@ -242,6 +242,11 @@ object TouchSession {
     private var screenTries = 0
     private var screenToldAt = 0L
     private const val SCREEN_TRIES = 5
+    /** With the Virtual pad the addon leaves the size to the key, so it must still come after a long loading screen. */
+    private const val SCREEN_TRIES_PAD = 10
+    /** How often the key is pressed for rows the game lost, after each change of the screen. */
+    private const val ROW_TRIES = 3
+    private var rowTries = ROW_TRIES
     private const val SCREEN_RESEND_MS = 3000L
     private var play = SustainedPlay()
 
@@ -255,7 +260,7 @@ object TouchSession {
             val fresh = freshBeacon(beacon, beaconAt, BeaconReader.sampleAt, now)
             apply(current.tick(now, fresh))
             if (mode == SessionMode.TOUCH) fresh?.let(FishingMode::inWorld)
-            if (screenTries > 0 && now - screenToldAt >= SCREEN_RESEND_MS) if (fresh == null || !knowsFishing()) tellScreen(now) else screenTries = 0
+            if (now - screenToldAt >= SCREEN_RESEND_MS) checkScreen(now, fresh != null)
             if ((mode == SessionMode.TOUCH || VirtualPadMode.on) && replug.due(fresh?.noPad == true, now)) sink?.replugPad("auto")
             if (play.tick(now, inGame = fresh != null)) GraphicsRecovery.onWorking()
             handler.postDelayed(this, TICK_MS)
@@ -265,6 +270,7 @@ object TouchSession {
     fun attach(context: Context, sink: TouchSink) {
         detach()
         screenTries = 0
+        rowTries = ROW_TRIES
         this.sink = sink
         this.context = context
         val now = SystemClock.uptimeMillis()
@@ -345,12 +351,32 @@ object TouchSession {
      * swaps the buttons, in combat too, so it is told again until the beacon shows the right ones.
      */
     fun screenChanged() {
-        screenTries = SCREEN_TRIES
+        screenTries = if (VirtualPadMode.ready) SCREEN_TRIES_PAD else SCREEN_TRIES
+        rowTries = ROW_TRIES
         tellScreen(SystemClock.uptimeMillis())
+    }
+
+    private fun checkScreen(now: Long, seen: Boolean) {
+        val settled = seen && knowsFishing()
+        if (screenTries > 0 && !settled) return tellScreen(now)
+
+        // Over the pad the line can be read at a wrong size too: one more press, which the addon ignores when the size is right.
+        val last = screenTries > 0 && VirtualPadMode.on
+        screenTries = 0
+        if (last) return press(now)
+
+        if (!settled || !VirtualPadMode.ready || rowTries == 0 || BeaconReader.missingRows == 0) return
+        rowTries--
+        Log.i(TAG, "the game lost ${BeaconReader.missingRows} rows, asked again")
+        press(now)
     }
 
     private fun tellScreen(now: Long) {
         screenTries--
+        press(now)
+    }
+
+    private fun press(now: Long) {
         screenToldAt = now
         // The fishing keys are the touch addon's; with the Virtual pad the game runs the controller's.
         sink?.control(if (!FishingMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.FISH_ON else Control.FISH_OFF)

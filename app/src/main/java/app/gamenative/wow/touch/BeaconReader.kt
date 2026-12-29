@@ -101,6 +101,9 @@ object BeaconReader {
         main.removeCallbacks(turnFishing)
     }
 
+    /** Rows of the picture the game does not know of, by the last line read. */
+    @Volatile internal var missingRows = 0
+
     /** X thread, inside the pixmap render lock. Must stay cheap and must never throw. */
     @JvmStatic
     fun onFrame(data: ByteBuffer?, stride: Short, width: Short, height: Short) {
@@ -117,6 +120,7 @@ object BeaconReader {
             val short = row.short
             val due = step(read(data, row, width.toInt()), SystemClock.uptimeMillis())
             if (DebugTimeline.on) runCatching { DebugStrip.onFrame(data, row, width.toInt()) }
+            missingRows = row.short
             if (row.short != short) Log.i(TAG, "line in ${width}x$height, drawn for ${height - row.short} rows")
             if (!logged && message != null) {
                 logged = true
@@ -253,6 +257,7 @@ object BeaconReader {
         sampleAt = 0L
         cells.fill(NONE)
         row.short = 0
+        missingRows = 0
         message = null
         ui = null
         uiAt = 0L

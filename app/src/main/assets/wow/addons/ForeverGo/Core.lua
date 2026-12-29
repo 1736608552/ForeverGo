@@ -502,32 +502,26 @@ for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do ns.Lis
 local padScreen = type(app.pad) == "table" and app.pad or nil
 local function overPad() return padScreen ~= nil and rightShape(padScreen) end
 
--- Asked to look at a window whose size it has already, the game takes that window's title bar off the height, though the window has
--- none; asked once more, it has the whole height again. CAPTION_MAX is more than any title bar, and less than any fold changes.
-local CAPTION_MAX, CAPTION_WAIT = 40, 3
-local looked
+-- UpdateWindow gives the game the size of its window. Called from a timer it then takes a title bar's 22 rows off the height, though the
+-- window has none; called while a key is handled it does not (all calls in the logs of Dev 259 and 260). So over the pad and back the
+-- app's SCREEN key does it, and presses again when the signal line shows rows missing; the timer is only for a key that never comes.
+local KEY_WAIT, FRESH = 5, 10
+local loadedAt
 
 local function lookAtWindow(why)
-	local w, h = GetPhysicalScreenSize()
-	if ns.debugOn then ns.Debug("screen", ("window looked at, %s, size before %dx%d"):format(why, w, h)) end
-	if padScreen and why ~= "title bar" then looked = { w = w, h = h, at = GetTime() } end
+	if ns.debugOn then ns.Debug("screen", ("window looked at, %s, size before %dx%d"):format(why, GetPhysicalScreenSize())) end
 	UpdateWindow()
 end
 
-ns.Listen("DISPLAY_SIZE_CHANGED", function()
-	if not looked then return end
-
+-- The app presses SCREEN once more over the pad, as it can't see whether the size was right. The size in the file is the one asked for
+-- only shortly after a load.
+local function hasPadSize()
 	local w, h = GetPhysicalScreenSize()
-	local lost = looked.h - h
-	if GetTime() - looked.at > CAPTION_WAIT then looked = nil return end
-	if w ~= looked.w or lost <= 0 or lost > CAPTION_MAX then return end
-
-	looked = nil
-	C_Timer.After(0, function() lookAtWindow("title bar") end)
-end)
+	return padScreen ~= nil and w == padScreen.w and h == padScreen.h and loadedAt ~= nil and GetTime() - loadedAt < FRESH
+end
 
 function ns.ScreenChanged()
-	if not (UpdateWindow and C_Timer) then return end
+	if not (UpdateWindow and C_Timer) or hasPadSize() then return end
 
 	lookAtWindow("the app asked")
 	C_Timer.After(1.5, function()
@@ -546,7 +540,8 @@ end
 ns.Listen("PLAYER_LOGIN", function()
 	if not (screenInfo.follows and UpdateWindow and C_Timer) then return end
 
-	C_Timer.After(1, function() if not (rightShape(screenInfo) or overPad()) then lookAtWindow("after the load") end end)
+	loadedAt = padScreen and GetTime()
+	C_Timer.After(padScreen and KEY_WAIT or 1, function() if not (rightShape(screenInfo) or overPad()) then lookAtWindow("after the load") end end)
 end)
 
 local function yes(fn, unit)
