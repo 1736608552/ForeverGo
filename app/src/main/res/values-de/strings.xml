@@ -205,6 +205,10 @@
     <string name="fw_addon_job_downloading_of">%1$s von %2$s MB werden heruntergeladen</string>
     <string name="fw_addon_job_failed">Fehlgeschlagen</string>
     <string name="fw_addon_updated">Aktualisiert</string>
+    <string name="fw_addon_auto_update">Addons automatisch aktualisieren</string>
+    <string name="fw_addon_auto_update_tip">Wenn ForeverGo geöffnet wird</string>
+    <string name="fw_addon_favorite">Favorit</string>
+    <string name="fw_addon_discontinued">Eingestellt</string>
     <string name="fw_addon_job_failed_because">Letzter Versuch fehlgeschlagen: %1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">In Warteschlange</string>

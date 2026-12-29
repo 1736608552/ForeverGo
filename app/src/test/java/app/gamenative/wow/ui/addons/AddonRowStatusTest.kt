@@ -8,12 +8,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import app.gamenative.wow.addons.AddonAutoUpdate
 import app.gamenative.wow.addons.AddonFlavor
 import app.gamenative.wow.addons.AddonListing
 import app.gamenative.wow.addons.AddonDb
@@ -68,6 +72,7 @@ class AddonRowStatusTest {
     /** Downloads that wait until the test lets them go, and ones the server refuses. */
     private val held = mutableMapOf<String, CountDownLatch>()
     private val refused = mutableSetOf<String>()
+    private var gameRunning = false
     private lateinit var addonsDir: File
     private lateinit var controller: AddonsController
 
@@ -94,7 +99,8 @@ class AddonRowStatusTest {
         names.forEach { name -> File(addonsDir, name).apply { mkdirs() }.resolve("$name.toc").writeText("## Interface: 16001\n## Title: $name\n") }
         AddonDb.forAddonsDir(addonsDir).save(names.map(::record))
         val context: Context = ApplicationProvider.getApplicationContext()
-        controller = AddonsController(addonsDir, GameVersion.FOREVER, scope, context, listOf(Site()))
+        controller = AddonsController(addonsDir, GameVersion.FOREVER, scope, context, listOf(Site())) { gameRunning }
+        AddonAutoUpdate.set(context, true)
         controller.refreshInstalled()
         waitFor { controller.updates == 2 && !controller.reading }
     }
@@ -192,6 +198,89 @@ class AddonRowStatusTest {
         assertEquals(RowStatus.RUNNING, status("Alpha"))
         held.getValue("Alpha").countDown()
         waitFor { settled() && status("Alpha") == RowStatus.UPDATED }
+    }
+
+    private fun toc(name: String) = File(addonsDir, "$name/$name.toc").readText()
+
+    @Test
+    fun openingTheAppUpdatesAddonsAndTheirRowsSaySo() {
+        val saved = File(addonsDir.parentFile!!.parentFile, "WTF/Account/A/SavedVariables/Alpha.lua").apply { parentFile!!.mkdirs() }
+        saved.writeText("AlphaDB = {}")
+        controller.updateOnOpen()
+        waitFor { settled() && status("Alpha") == RowStatus.UPDATED && status("Beta") == RowStatus.UPDATED }
+        assertEquals(listOf("2", "2"), AddonDb.forAddonsDir(addonsDir).load().map { it.source?.fileId })
+        assertEquals("AlphaDB = {}", saved.readText())
+    }
+
+    @Test
+    fun aFailedUpdateOnOpeningKeepsTheOldVersionAndSaysSo() {
+        refused += "Beta"
+        val before = toc("Beta")
+        controller.updateOnOpen()
+        waitFor { settled() && status("Alpha") == RowStatus.UPDATED }
+        assertEquals(RowStatus.FAILED, status("Beta"))
+        assertEquals(before, toc("Beta"))
+        assertEquals("v1", listing("Beta").installed?.version)
+    }
+
+    @Test
+    fun openingTheAppUpdatesNothingWhileTheGameRunsOrWithTheSettingOff() {
+        gameRunning = true
+        controller.updateOnOpen()
+        assertFalse(controller.reading)
+        gameRunning = false
+        AddonAutoUpdate.set(ApplicationProvider.getApplicationContext(), false)
+        controller.updateOnOpen()
+        assertFalse(controller.reading)
+        assertTrue(controller.jobs.isEmpty())
+    }
+
+    @Test
+    fun anUpdateTheGameOvertakesLeavesTheOldVersion() {
+        names.forEach { held[it] = CountDownLatch(1) }
+        val before = toc("Alpha")
+        controller.updateOnOpen()
+        waitFor { status("Alpha") == RowStatus.RUNNING }
+        gameRunning = true
+        held.values.forEach { it.countDown() }
+        waitFor { settled() }
+        assertEquals(RowStatus.UPDATE, status("Alpha"))
+        assertEquals(before, toc("Alpha"))
+        assertEquals("v1", listing("Alpha").installed?.version)
+    }
+
+    @Test
+    fun addonsTheAppDidNotDownloadAreNotUpdatedOnOpening() {
+        val found = record("Alpha").copy(source = SourceRef("github", "Alpha"))
+        assertFalse("copied in by hand", found.updatesByItself)
+        assertFalse(record("Alpha").copy(source = null).updatesByItself)
+        assertFalse(record("Alpha").copy(bundled = true).updatesByItself)
+        AddonDb.forAddonsDir(addonsDir).save(listOf(found, record("Beta")))
+        controller.updateOnOpen()
+        waitFor { settled() && status("Beta") == RowStatus.UPDATED }
+        assertEquals(RowStatus.UPDATE, status("Alpha"))
+    }
+
+    @Test
+    fun theStarPutsAnAddonFirstAndIsSaved() {
+        rule.setContent { ForeverGoTheme { AddonsScreen(controller, onBack = {}) } }
+        waitFor { settled() }
+        assertEquals(listOf("Alpha", "Beta"), controller.listings.map { it.remote.name })
+        rule.onAllNodesWithContentDescription("Favorite")[1].assertIsOff().performClick()
+        assertEquals(listOf("Beta", "Alpha"), controller.listings.map { it.remote.name })
+        rule.onAllNodesWithContentDescription("Favorite")[0].assertIsOn()
+
+        val db = AddonDb.forAddonsDir(addonsDir)
+        waitFor { db.load().any { it.favorite } }
+        controller.refreshInstalled()
+        waitFor { settled() }
+        assertEquals("Beta", controller.listings.first().remote.name)
+
+        controller.update(listing("Beta"))
+        waitFor { settled() && status("Beta") == RowStatus.UPDATED }
+        assertEquals("kept by an update", listOf("Beta"), db.load().filter { it.favorite }.map { it.name })
+        rule.onAllNodesWithContentDescription("Favorite")[0].performClick()
+        waitFor { db.load().none { it.favorite } }
     }
 
     @Test

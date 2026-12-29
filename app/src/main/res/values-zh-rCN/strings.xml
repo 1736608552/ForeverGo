@@ -552,6 +552,10 @@
     <string name="fw_addon_job_downloading_of">正在下载 · %1$s / %2$s MB</string>
     <string name="fw_addon_job_failed">失败</string>
     <string name="fw_addon_updated">已更新</string>
+    <string name="fw_addon_auto_update">自动更新插件</string>
+    <string name="fw_addon_auto_update_tip">打开 ForeverGo 时</string>
+    <string name="fw_addon_favorite">收藏</string>
+    <string name="fw_addon_discontinued">已停更</string>
     <string name="fw_addon_job_failed_because">上次失败：%1$s</string>
     <string name="fw_addon_job_percent">%1$d%%</string>
     <string name="fw_addon_job_queued">等待处理</string>
