@@ -41,6 +41,15 @@ class TouchScreensTest {
     }
 
     @Test
+    fun theGamesSizeOverTheVirtualPad() {
+        val file = AppSettingsFile(1, true, closed)
+        assertFalse("nothing of it without the setting", TouchSettingsLua.render(file).contains("pad ="))
+        assertTrue(TouchSettingsLua.render(file.copy(pad = "")).contains("\tpad = {},\n"))
+        val text = TouchSettingsLua.render(file.copy(pad = "1342x1074"))
+        assertTrue(text, text.contains("\tpad = { w = 1342, h = 1074 },\n"))
+    }
+
+    @Test
     fun badTextKnowsNothing() = assertEquals(emptyList<TouchScreen>(), TouchScreens.fromJson("[{\"w\":1}]"))
 
     @Test
