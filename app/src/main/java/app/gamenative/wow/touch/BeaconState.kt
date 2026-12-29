@@ -67,6 +67,12 @@ object BeaconLine {
     /** [bits] is null while the game's interface is hidden, as in a movie. */
     class Message(val bits: Int?, val ui: ByteArray)
 
+    // 'G' and the first bit of the version, red and blue first.
+    private val STARTS = listOf(intArrayOf(2, 1, 6), intArrayOf(2, 4, 3))
+
+    /** Whether [cells] can be a message, though its checksum may fail. */
+    fun starts(cells: IntArray) = STARTS.any { start -> start.indices.all { cells[it] == start[it] } }
+
     /** Pixel values (red * 4 + green * 2 + blue) -> message, or null on a bad magic, version or checksum. [swapped] reads blue first. */
     fun decode(cells: IntArray, swapped: Boolean = false): Message? {
         if (cells.size != CELLS) return null
