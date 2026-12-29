@@ -73,6 +73,8 @@
     <string name="fw_storage_deleting">正在删除副本…</string>
     <string name="fw_storage_delete_failed">无法删除副本：%1$s</string>
     <string name="fw_storage_needs_access">复制到共享存储或从中复制需要“所有文件访问权限”。如果游戏最终放在应用存储中，之后可以再关闭该权限。</string>
+    <string name="fw_drive_needs_restart">需要重新启动 ForeverGo，Android 才会允许它使用此 USB 驱动器。</string>
+    <string name="fw_restart_app">重新启动 ForeverGo</string>
     <string name="fw_storage_blocked_game">请先关闭游戏。</string>
     <string name="fw_storage_blocked_download">请先完成或取消下载。</string>
     <string name="fw_storage_blocked_busy">请等待 ForeverGo 完成当前操作。</string>

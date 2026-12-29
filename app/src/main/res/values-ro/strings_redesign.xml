@@ -73,6 +73,8 @@
     <string name="fw_storage_deleting">Se șterge copia…</string>
     <string name="fw_storage_delete_failed">Copia nu a putut fi ștearsă: %1$s</string>
     <string name="fw_storage_needs_access">Copierea în sau din stocarea partajată necesită \"Acces la toate fișierele\". Dacă jocul ajunge în stocarea aplicației, poți dezactiva apoi permisiunea.</string>
+    <string name="fw_drive_needs_restart">Android permite ForeverGo să folosească această unitate USB doar după repornirea ForeverGo.</string>
+    <string name="fw_restart_app">Repornește ForeverGo</string>
     <string name="fw_storage_blocked_game">Închide mai întâi jocul.</string>
     <string name="fw_storage_blocked_download">Termină sau anulează mai întâi descărcarea.</string>
     <string name="fw_storage_blocked_busy">Așteaptă ca ForeverGo să termine ce face.</string>

@@ -118,8 +118,10 @@ import app.gamenative.utils.BrightnessManager
 import app.gamenative.utils.downloader.WinComponentDownloader
 import app.gamenative.utils.WineProcessSnapshotHelper
 import app.gamenative.wow.input.KeyboardAppTyping
+import app.gamenative.wow.install.RegistryRepair
 import app.gamenative.wow.ui.BackPressGuard
 import com.winlator.alsaserver.ALSAClient
+import com.winlator.container.BasePrefix
 import com.winlator.container.Container
 import com.winlator.container.ContainerFiles
 import com.winlator.container.ContainerManager
@@ -2138,6 +2140,7 @@ fun XServerScreen(
 
                             GameScreen.forget(context, File(ImageFs.find(context).rootDir, ImageFs.WINEPREFIX + "/user.reg"))
                             changeWineAudioDriver(xServerState.value.audioDriver, container, ImageFs.find(context))
+                            keepRegistry(container)
                             setImagefsContainerVariant(context, container)
                             if (!GameLaunch.isCurrent(launch)) return@submit
                             val environment = setupXEnvironment(
@@ -3174,6 +3177,9 @@ private suspend fun setupWineSystemFiles(
         )
     }
 
+    // Before anything below edits the registry: an edit could make a file that was cut short look whole.
+    repairRegistry(context, container, contentsManager, xServerState.value.wineInfo)
+
     // Before anything below changes the container's markers: this saves it.
     val needReextract = startDxWrapperSwap(
         container, xServerState.value.dxwrapper, force = ALWAYS_REEXTRACT || variantChanged || wineVersionChanged,
@@ -3279,6 +3285,51 @@ private suspend fun setupWineSystemFiles(
     MachineIdentityApply.applyToContainer(context, container)
 
     if (containerDataChanged) container.saveData()
+}
+
+private const val REGISTRY_REPAIR = "registryRepair"
+
+/**
+ * Puts registry files Wine can't read back, and has what the app wrote into them written again. The container remembers a repair until
+ * its end, so one that was cut short is finished at the next start. A failure leaves the files as they are and the start goes on.
+ */
+private fun repairRegistry(context: Context, container: Container, contentsManager: ContentsManager, wineInfo: WineInfo) {
+    try {
+        val wine = File(container.rootDir, ".wine")
+        val damaged = RegistryRepair.damaged(wine)
+        val unfinished = container.getExtra(REGISTRY_REPAIR).isNotEmpty()
+        if (damaged.isEmpty() && !unfinished) return
+        // A Wine that is still running writes its own registry when it ends.
+        if (ProcessHelper.listRunningWineProcesses().isNotEmpty()) return Timber.w("Registry not repaired while Wine runs: $damaged")
+        val plan = RegistryRepair.plan(wine) { BasePrefix.ensure(context, contentsManager, container.wineVersion) }
+        if (damaged.size > plan.size) Timber.w("Registry damaged and nothing to repair it with: ${damaged - plan.map { it.name }.toSet()}")
+        if (plan.isEmpty() && !unfinished) return
+
+        if (plan.isNotEmpty()) {
+            // Set before the files change. Empty is not the same as none: it has every component written again.
+            if (plan.any { !it.fromCopy }) container.putExtra("wincomponents", "")
+            container.putExtra(REGISTRY_REPAIR, "1")
+            container.saveData()
+            RegistryRepair.replace(wine, plan)
+            Timber.w("Registry repaired: ${plan.joinToString { "${it.name} from ${if (it.fromCopy) "the last copy" else "a new Windows folder"}" }}")
+        }
+        // Marks the fonts as written to system.reg.
+        File(container.rootDir, ".config/corefonts.added").delete()
+        WineUtils.applySystemTweaks(context, wineInfo)
+        listOf("desktopTheme", "audioDriver", "startupSelection", REGISTRY_REPAIR).forEach { container.putExtra(it, null) }
+        container.saveData()
+    } catch (e: Exception) {
+        Timber.e(e, "Registry repair failed")
+    }
+}
+
+/** Never blocks a launch. */
+private fun keepRegistry(container: Container) {
+    try {
+        if (ProcessHelper.listRunningWineProcesses().isEmpty()) RegistryRepair.keep(File(container.rootDir, ".wine"))
+    } catch (e: Exception) {
+        Timber.w(e, "Registry copy failed")
+    }
 }
 
 private suspend fun applyGeneralPatches(

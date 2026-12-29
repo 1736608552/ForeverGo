@@ -73,6 +73,8 @@
     <string name="fw_storage_deleting">Удаление копии…</string>
     <string name="fw_storage_delete_failed">Не удалось удалить копию: %1$s</string>
     <string name="fw_storage_needs_access">Для копирования в общую память или из неё нужен \"Доступ ко всем файлам\". Если игра окажется в памяти приложения, потом доступ можно отключить.</string>
+    <string name="fw_drive_needs_restart">Android разрешит ForeverGo использовать этот USB-накопитель только после перезапуска ForeverGo.</string>
+    <string name="fw_restart_app">Перезапустить ForeverGo</string>
     <string name="fw_storage_blocked_game">Сначала закройте игру.</string>
     <string name="fw_storage_blocked_download">Сначала завершите или отмените загрузку.</string>
     <string name="fw_storage_blocked_busy">Подождите, пока ForeverGo закончит текущую задачу.</string>
