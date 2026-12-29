@@ -311,6 +311,24 @@ class GraphicsPolicyTest {
         (all - gpu).forEach { assertFalse(it.label, plan(it, build).env.contains("flushall")) }
     }
 
+    @Test fun theMsaaBuildIsForTheAdreno850OnlyAndNeedsFlushallToo() {
+        val build = "Mesa Turnip v27.0.0-20261229-A8xx"
+        val automatic = all.associateWith { plan(it) }
+        val second = "$build-0123456789ab"
+        listOf(build, second).forEach { addDriver(it, declared = build) }
+        val gpu = GpuProfile.ADRENO_85X
+        listOf(build, second).forEach {
+            assertEquals(it, plan(gpu, it).driver)
+            assertEquals(it, "noconform,flushall", plan(gpu, it).env("TU_DEBUG"))
+        }
+        assertEquals(GraphicsDrivers.SYSTEM, plan(gpu).driver)
+        automatic.forEach { (profile, before) -> assertEquals(profile.label, before, plan(profile)) }
+        (all - gpu).forEach {
+            assertFalse(it.label, TurnipCatalog.options(it, 4096).any { offered -> offered.name == build })
+            assertEquals(it.label, plan(it), plan(it, build))
+        }
+    }
+
     @Test fun adreno845RunsOnThePhonesDriverUntilTheDownloadIsPicked() {
         val build = "Turnip-Banners-A8xx-20261223-r3-a845"
         val second = "$build-0123456789ab"
