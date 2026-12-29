@@ -347,11 +347,13 @@ Full license text: https://creativecommons.org/publicdomain/zero/1.0/
 **Source (upstream):** https://github.com/PancakeTAS/lsfg-vk
 **Source (Android port):** https://github.com/FrankBarretta/lsfg-vk-android
 **Source (GameNative fork):** https://github.com/GameNative/lsfg-vk-android
+**Version:** GameNative fork v1.0.4-android (commit ea1e3f9cf1196cfda7d75fadfdd51616b388e021)
+**Local changes:** `tools/patches/lsfg-vk-delta-motion.patch`, which images the delta passes read; built by `tools/build_lsfg_layer.sh`
 **License:** MIT (upstream v1.0; relicensed GPL-3.0 post-v2.0.0-dev, commit 5bedd8d)
 
 A prebuilt version of lsfg-vk with Android-specific patches (AHardwareBuffer
 image sharing, TMPDIR support, Vortek compatibility) is included as a Vulkan
-implicit layer at `app/src/main/assets/lsfg_vk/android_arm64_v8a/liblsfg-vk-layer.so`.
+implicit layer at `app/src/main/jniLibs/arm64-v8a/liblsfg-vk-layer.so`.
 The layer intercepts `vkQueuePresentKHR` to generate interpolated frames using
 Optical Flow, driven by the user's own `Lossless.dll` (not redistributed).
 
