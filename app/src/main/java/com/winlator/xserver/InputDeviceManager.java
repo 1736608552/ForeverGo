@@ -24,9 +24,15 @@ import com.winlator.xserver.events.PointerWindowEvent;
 
 public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyboard.OnKeyboardListener, WindowManager.OnWindowModificationListener, XResourceManager.OnResourceLifecycleListener {
     private static final byte MOUSE_WHEEL_DELTA = 120;
+    private static final int LOGGED_CHILDREN = 8;
     private Window pointWindow;
     private long movedAt;
     private long resizedAt;
+    // For the log only: the last change that can put another window under the pointer or stop one from taking presses.
+    private String change;
+    private int changedId;
+    private long changedAt;
+    private boolean pressMissed;
     private final XServer xServer;
     private final Handler autoRepeatHandler = new Handler(Looper.getMainLooper());
     private byte currentRepeatingKeycode;
@@ -60,21 +66,25 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
 
     @Override
     public void onMapWindow(Window window) {
+        noteChange("mapped", window);
         updatePointWindow();
     }
 
     @Override
     public void onUnmapWindow(Window window) {
+        noteChange("unmapped", window);
         updatePointWindow();
     }
 
     @Override
     public void onChangeWindowZOrder(Window window) {
+        noteChange("restacked", window);
         updatePointWindow();
     }
 
     @Override
     public void onUpdateWindowGeometry(Window window, boolean resized) {
+        noteChange("moved or resized", window);
         updatePointWindow();
     }
 
@@ -85,12 +95,26 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
 
     @Override
     public void onCreateResource(XResource resource) {
+        noteChange("created", resource);
         updatePointWindow();
     }
 
     @Override
     public void onFreeResource(XResource resource) {
+        noteChange("destroyed", resource);
         updatePointWindow();
+    }
+
+    @Override
+    public void onUpdateWindowAttributes(Window window, Bitmask mask) {
+        if (mask.isSet(WindowAttributes.FLAG_EVENT_MASK) || mask.isSet(WindowAttributes.FLAG_DO_NOT_PROPAGATE_MASK)) noteChange("other events", window);
+    }
+
+    private void noteChange(String what, XResource resource) {
+        if (!DebugTimeline.on) return;
+        change = what;
+        changedId = resource.id;
+        changedAt = SystemClock.uptimeMillis();
     }
 
     private void updatePointWindow() {
@@ -211,6 +235,32 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
         String target = to == null ? "no window" : "window " + to.id + " (" + to.getWidth() + "x" + to.getHeight() + ")";
         DebugParts.input.line("X " + button + (pressed ? " down" : " up") + " to " + target + (clientGrab ? ", pointer grabbed by a program" : "")
             + ", " + (now - movedAt) + " ms after a move, " + (resizedAt == 0 ? "no new screen size" : (now - resizedAt) + " ms after the new screen size"));
+        // The release after a miss too: what differs between the two lines is what the press ran into.
+        if (pressed || pressMissed) logPointWindows(now, to == null);
+        pressMissed = pressed && to == null;
+    }
+
+    /** Which windows were asked, from the one under the pointer up to the root. Numbers only: a window's name can be a player's. */
+    private void logPointWindows(long now, boolean missed) {
+        Pointer pointer = xServer.pointer;
+        StringBuilder text = new StringBuilder("X windows at " + pointer.getX() + "," + pointer.getY() + " of " + xServer.screenInfo + ": ");
+        for (Window window = pointWindow; window != null; window = window.getParent()) {
+            describe(text, window);
+            if (window.getParent() != null) text.append(" in ");
+        }
+        // With a miss, also what lies in the last window it found and did not count as under the pointer.
+        for (int i = pointWindow.getChildCount() - 1, left = LOGGED_CHILDREN; missed && i >= 0 && left > 0; i--, left--) {
+            describe(text.append("; not hit: "), pointWindow.getChildren().get(i));
+        }
+        if (change != null) text.append("; last change ").append(changedId).append(' ').append(change).append(' ').append(now - changedAt).append(" ms ago");
+        DebugParts.input.line(text.toString());
+    }
+
+    private static void describe(StringBuilder text, Window window) {
+        text.append(window.id).append(" (").append(window.getWidth()).append('x').append(window.getHeight())
+            .append(" at ").append(window.getX()).append(',').append(window.getY()).append(window.attributes.isMapped() ? ", mapped" : ", not mapped")
+            .append(", events ").append(Long.toHexString(window.getAllEventMasks().getBits()))
+            .append(", held back ").append(Long.toHexString(window.attributes.getDoNotPropagateMask().getBits())).append(')');
     }
 
     @Override

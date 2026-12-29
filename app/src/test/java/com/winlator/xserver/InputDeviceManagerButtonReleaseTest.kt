@@ -48,22 +48,22 @@ class InputDeviceManagerButtonReleaseTest {
 
     @Test
     fun `a window that asked for buttons but not for motion gets the release`() {
-        val game = Client(42, server.windowManager.rootWindow, 200, Event.BUTTON_PRESS or Event.BUTTON_RELEASE)
+        val game = Client(9002, server.windowManager.rootWindow, 200, Event.BUTTON_PRESS or Event.BUTTON_RELEASE)
         press()
         assertEquals(PRESS, game.type(0))
 
         release()
 
         assertEquals(RELEASE, game.type(1))
-        assertEquals(42, game.windowOf(1))
+        assertEquals(9002, game.windowOf(1))
         assertEquals("the left button counts as down until the release", 0x100, game.stateOf(1))
         assertNull(server.grabManager.window)
     }
 
     private fun releaseOverChild(selects: Boolean, deselects: Boolean): Int {
-        val game = Client(42, server.windowManager.rootWindow, 200, Event.BUTTON_PRESS or Event.BUTTON_RELEASE or Event.OWNER_GRAB_BUTTON)
+        val game = Client(9002, server.windowManager.rootWindow, 200, Event.BUTTON_PRESS or Event.BUTTON_RELEASE or Event.OWNER_GRAB_BUTTON)
         press()
-        val other = Client(43, game.window, 100, Event.BUTTON_RELEASE)
+        val other = Client(9003, game.window, 100, Event.BUTTON_RELEASE)
         if (selects) game.client.setEventListenerForWindow(other.window, Bitmask(Event.BUTTON_RELEASE.toLong()))
         if (deselects) game.client.setEventListenerForWindow(other.window, Bitmask())
 
@@ -75,19 +75,19 @@ class InputDeviceManagerButtonReleaseTest {
     }
 
     @Test
-    fun `the release over another client's window goes to the window that was pressed`() = assertEquals(42, releaseOverChild(selects = false, deselects = false))
+    fun `the release over another client's window goes to the window that was pressed`() = assertEquals(9002, releaseOverChild(selects = false, deselects = false))
 
     @Test
-    fun `the release goes to the window under the pointer when the same client asked for it there`() = assertEquals(43, releaseOverChild(selects = true, deselects = false))
+    fun `the release goes to the window under the pointer when the same client asked for it there`() = assertEquals(9003, releaseOverChild(selects = true, deselects = false))
 
     @Test
-    fun `a window the client no longer listens to does not take the release`() = assertEquals(42, releaseOverChild(selects = true, deselects = true))
+    fun `a window the client no longer listens to does not take the release`() = assertEquals(9002, releaseOverChild(selects = true, deselects = true))
 
     /** Wine's clip window: it selects no buttons, its grab does. Without this the first tap after a new screen size was lost. */
     @Test
     fun `a client's own grab gets the press its window did not ask for`() {
-        val game = Client(42, server.windowManager.rootWindow, 200, Event.BUTTON_PRESS or Event.BUTTON_RELEASE)
-        val clip = Client(43, server.windowManager.rootWindow, 200, Event.STRUCTURE_NOTIFY)
+        val game = Client(9002, server.windowManager.rootWindow, 200, Event.BUTTON_PRESS or Event.BUTTON_RELEASE)
+        val clip = Client(9003, server.windowManager.rootWindow, 200, Event.STRUCTURE_NOTIFY)
         val mask = Bitmask((Event.POINTER_MOTION or Event.BUTTON_PRESS or Event.BUTTON_RELEASE).toLong())
         server.grabManager.activatePointerGrab(clip.window, false, mask, clip.client, clip.window)
         val before = clip.output.buffer.position() / EVENT_BYTES
@@ -97,7 +97,7 @@ class InputDeviceManagerButtonReleaseTest {
         release()
 
         assertEquals("the move, the press and the release", listOf(6, PRESS, RELEASE), (before until before + 3).map(clip::type))
-        assertEquals(43, clip.windowOf(before + 1))
+        assertEquals(9003, clip.windowOf(before + 1))
         assertEquals("the game's own window gets nothing during the grab", seen, game.output.buffer.position())
         assertEquals("the grab stays until its client lets go", clip.window, server.grabManager.window)
     }
