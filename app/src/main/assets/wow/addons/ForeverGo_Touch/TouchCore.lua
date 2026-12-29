@@ -3,8 +3,8 @@
 --
 --   ns.Rect(name)               an overlay rect in UIParent units from the top-left: left, top, right, bottom; nil
 --                               when the app turned that control off.
---   ns.Dock()                   the window area: { left, right, top, topWide, narrowRight, bottom }, UIParent units
---                               from the top-left (see ns.Fit).
+--   ns.Dock()                   the window area: { left, right, edge, top, topWide, narrowRight, bottom }, UIParent units
+--                               from the top-left (see ns.Fit). edge: the picture's right side less the margin, for tabs.
 --   ns.Fit(w, h, target)        scale, topInset for a w x h window (unscaled units): the largest scale <= target that
 --                               fits the dock. A window narrower than the top button row's left edge uses the full
 --                               height; a wider one starts below that row.
@@ -170,7 +170,7 @@ function ns.Dock()
 	-- The whole width, over the stick, the wheel and the row above them.
 	if ns.Fishing() then
 		local right, top = w - MARGIN, ns.CutoutTop() + MARGIN
-		return { left = MARGIN, right = right, top = top, topWide = top, narrowRight = right, bottom = h - ns.Dp(ns.FISHING_DP.controls) }
+		return { left = MARGIN, right = right, edge = right, top = top, topWide = top, narrowRight = right, bottom = h - ns.Dp(ns.FISHING_DP.controls) }
 	end
 
 	local right = ns.WheelLeft() - MARGIN
@@ -182,7 +182,7 @@ function ns.Dock()
 	end
 
 	-- The left edge also clears the camera cutout, which sits mid-height on the left in landscape.
-	return { left = MARGIN + ns.Cutout(), right = right, top = MARGIN, topWide = topWide, narrowRight = narrowRight, bottom = h - MARGIN }
+	return { left = MARGIN + ns.Cutout(), right = right, edge = w - MARGIN, top = MARGIN, topWide = topWide, narrowRight = narrowRight, bottom = h - MARGIN }
 end
 
 -- What a window leaves free at the bottom: on the fishing mode's screen the stick, the wheel and the row above them.
