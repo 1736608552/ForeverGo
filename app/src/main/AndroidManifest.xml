@@ -116,6 +116,11 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The result of an update the app installs itself (SelfInstaller). -->
+        <receiver
+            android:name=".utils.SelfInstallReceiver"
+            android:exported="false" />
+
         <!-- FileProvider for secure file sharing (for APK installation) -->
         <provider
             android:name="androidx.core.content.FileProvider"

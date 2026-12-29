@@ -12,6 +12,8 @@ import android.os.Looper
 import android.os.Process
 import app.gamenative.PluviaApp
 import app.gamenative.ui.screen.wow.CONTAINER_ID
+import app.gamenative.utils.AppUpdater
+import app.gamenative.utils.GameBooster
 import app.gamenative.utils.LsfgQuickMenuHelper
 import app.gamenative.utils.LsfgVkManager
 import app.gamenative.wow.FrameGenEngine
@@ -23,6 +25,7 @@ import com.winlator.xserver.extensions.PresentExtension
 import java.io.File
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import timber.log.Timber
 
@@ -37,6 +40,10 @@ import timber.log.Timber
  *
  * `--method mark` is the Quick Menu's Mark problem and answers with `mark`, its number. `--method report` makes the zip of Share debug
  * report, with every picture, and answers with `report`, its path for `adb pull`. Only the newest one is kept.
+ *
+ * `--method set --arg game_booster=on|off` marks the app as a game for Samsung's Game Booster, or takes the mark back. It needs an app
+ * that installed itself: `--method install` does that with the installed APK, `--method install --arg <path>` with a newer one, both
+ * the way the updater does. The app has to be on the screen, and Android asks to confirm.
  *
  * `--method status --arg 'red|Comparing ZeroFG|3/8'` shows the owner what is going on ([DevStatusBox]): red, yellow or green,
  * a text without `|`, and how far it is if that is known. The box is there only during a test: repeat red and yellow at least every
@@ -63,7 +70,8 @@ class DevControlProvider : ContentProvider() {
                 "status" -> showStatus(arg.orEmpty())
                 "mark" -> answer.put("mark", mark())
                 "report" -> answer.put("report", report().path)
-                else -> refuse("unknown method '$method', use get, set, status, test_state, mark or report")
+                "install" -> install(arg)
+                else -> refuse("unknown method '$method', use get, set, status, test_state, mark, report or install")
             }
             null
         } catch (e: Refused) {
@@ -103,6 +111,8 @@ class DevControlProvider : ContentProvider() {
             .put(FG_SPACING, if (VulkanRenderer.isEvenFrameSpacing()) "even" else "off")
             .put(LIMIT_SPACING, if (PresentExtension.isRefreshSteps()) "refresh" else "off")
             .put(DEBUG_LOG, if (DebugLog.isEnabled(context)) "on" else "off")
+            .put(GAME_BOOSTER, if (GameBooster.isOn(context)) "on" else "off")
+            .put("own_installer", GameBooster.isOwnInstaller(context))
             .put("status", DevStatus.load(context)?.json(System.currentTimeMillis()) ?: "off")
             .apply { RendererSwitches.load(context).forEach { (name, value) -> put(name, value) } }
             .put(FG_MULTIPLIER, container?.let(LsfgVkManager::multiplier)?.let { if (it < 2) "off" else "$it" } ?: "none")
@@ -122,6 +132,17 @@ class DevControlProvider : ContentProvider() {
         val folder = checkNotNull(context!!.getExternalFilesDir(REPORTS)) { "no external storage" }
         folder.listFiles().orEmpty().forEach { it.delete() }
         return zip.copyTo(File(folder, zip.name), overwrite = true)
+    }
+
+    /** From the updater's folder, so Android's installer can read it too when the session fails. */
+    private fun install(arg: String?) {
+        val context = context!!
+        if (PluviaApp.xEnvironment != null) refuse("close the game first")
+        if (!AppUpdater.canInstall(context)) refuse("allow this app to install unknown apps in Android's settings first")
+        if (!GameBooster.isOn(context)) refuse("needs $GAME_BOOSTER=on and a Samsung phone")
+        val source = File(arg ?: context.applicationInfo.sourceDir)
+        val apk = source.copyTo(File(context.cacheDir, "updates/dev-install.apk"), overwrite = true)
+        runBlocking { AppUpdater.install(context, apk) }
     }
 
     private fun showStatus(arg: String) {
@@ -177,6 +198,7 @@ class DevControlProvider : ContentProvider() {
         onMain {
             wanted[FG_SPACING]?.let { VulkanRenderer.setEvenFrameSpacing(it == "even") }
             wanted[LIMIT_SPACING]?.let { PresentExtension.setRefreshSteps(it == "refresh") }
+            wanted[GAME_BOOSTER]?.let { GameBooster.setOn(context, it == "on") }
             wanted[DEBUG_LOG]?.let { DebugLog.setEnabled(context, it == "on") }
             wanted[FRAME_GENERATION]?.let { FrameGeneration.setEnabled(context, it == "on") }
             if (running && menu != null) {
@@ -224,6 +246,7 @@ class DevControlProvider : ContentProvider() {
         const val FG_SPACING = "fg_spacing"
         const val LIMIT_SPACING = "limit_spacing"
         const val DEBUG_LOG = "debug_log"
+        const val GAME_BOOSTER = "game_booster"
         const val REPORTS = "dev-report"
         const val TEST_STATE = "test_state"
         val ALLOWED = mapOf(
@@ -233,6 +256,7 @@ class DevControlProvider : ContentProvider() {
             FG_SPACING to listOf("even", "off"),
             LIMIT_SPACING to listOf("refresh", "off"),
             DEBUG_LOG to listOf("on", "off"),
+            GAME_BOOSTER to listOf("on", "off"),
         ) + RendererSwitches.ALLOWED
     }
 }
