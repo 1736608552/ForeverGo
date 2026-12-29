@@ -368,7 +368,8 @@ object TouchSession {
         if (!settled || !VirtualPadMode.ready || rowTries == 0 || BeaconReader.missingRows == 0) return
         rowTries--
         Log.i(TAG, "the game lost ${BeaconReader.missingRows} rows, asked again")
-        press(now)
+        // Only the size: a fishing key in a fight would also shrink buttons that already lie upright.
+        press(now, Control.SCREEN)
     }
 
     private fun tellScreen(now: Long) {
@@ -376,11 +377,13 @@ object TouchSession {
         press(now)
     }
 
-    private fun press(now: Long) {
+    private fun press(now: Long, key: Control = turnKey()) {
         screenToldAt = now
-        // The fishing keys are the touch addon's; with the Virtual pad the game runs the controller's.
-        sink?.control(if (!FishingMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.FISH_ON else Control.FISH_OFF)
+        sink?.control(key)
     }
+
+    /** The fishing keys are the touch addon's; with the Virtual pad the game runs the controller's. */
+    private fun turnKey() = if (!FishingMode.ready || VirtualPadMode.on) Control.SCREEN else if (GameScreen.upright) Control.FISH_ON else Control.FISH_OFF
 
     private fun knowsFishing() = !FishingMode.ready || ui?.fishing == GameScreen.upright
 

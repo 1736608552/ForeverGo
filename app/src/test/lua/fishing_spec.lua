@@ -554,6 +554,88 @@ boot(wheelChar(), nil)
 world.click(world.named.ForeverywhereTouchMenu)
 assert(ns.railOpen and not rail(), "no entry without the setting")
 
+-- With the Virtual pad's setting the app presses once more when the picture lacks rows (TouchScreenKeyTest: its SCREEN key, not FISH_ON). A fight
+-- may have begun by then: the size comes back, and no button changes its size or place.
+local ROWS = "CTRL-SHIFT-F5"
+for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
+	boot(char(), true, nil, nil, function() ForeverGoAppSettings.pad = {} end)
+	local want
+	UpdateWindow = function() world.resize(want[1], want[2]) end
+	local function size() return table.concat({ GetPhysicalScreenSize() }, "x") end
+	local function settle() world.now = world.now + 2 world.later(3) world.update() end
+	-- The game stays at the smaller of both sizes until a key comes.
+	local function turned(on)
+		want = on and { 628, 1360 } or { 1360, 628 }
+		world.halfway(628, 628)
+	end
+	local function press(on) chord(on and "CTRL-SHIFT-F6" or "CTRL-SHIFT-F7") settle() end
+	local function lost(on, key)
+		world.resize(want[1], want[2] - 22)
+		chord(key or ROWS)
+		settle()
+		assert(size() == want[1] .. "x" .. want[2] and ns.Fishing() == on, what .. ": the rows are back")
+	end
+	-- Where our visible buttons are, to a rounding.
+	local function rects()
+		local out = {}
+		for name, f in pairs(world.named) do
+			if name:find("^ForeverywhereTouch[WBSQKP]") and f.protected and f:IsVisible() and not name:find("Rail") and not name:find("Quests") then out[name] = { world.rect(f) } end
+		end
+		return out
+	end
+	local function close(was, when)
+		local count = 0
+		for name, r in pairs(was) do
+			local now = { world.rect(world.named[name]) }
+			for i = 1, 4 do assert(not r[i] or now[i] and math.abs(now[i] - r[i]) < 0.6, ("%s: %s: %s was elsewhere (%s, %s)"):format(what, when, name, tostring(r[i]), tostring(now[i]))) end
+			if r[1] then count = count + 1 end
+		end
+		assert(count > 5, "checked " .. count)
+	end
+
+	world.timers = {}
+	settle()
+	local landscape, flatRects = snapshot(), rects()
+	turned(true)
+	press(true)
+	local places, uprightRects = snapshot(), rects()
+	lost(true)
+	same(places, snapshot(), what .. ": out of a fight")
+	world.fight(true)
+	for _ = 1, 3 do
+		lost(true)
+		assert(ns.Secure:GetScale() == 1, what .. ": the buttons shrank")
+	end
+	close(uprightRects, "in the fight")
+
+	-- Back in the same fight, with rows missing there too.
+	turned(false)
+	press(false)
+	assert(not ns.Fishing() and size() == "1360x628")
+	close(flatRects, "back in the fight")
+	lost(false)
+	close(flatRects, "back in the fight, rows missing")
+	world.fight(false)
+	settle()
+	same(landscape, snapshot(), what .. ": back, after the fight")
+
+	-- Into it in a fight, and the first key is lost: the next one still makes the buttons fit, and a press for the rows leaves that.
+	world.fight(true)
+	turned(true)
+	settle()
+	assert(ns.Secure:GetScale() == 1 and size() == "628x628", "no key, no change")
+	press(true)
+	local small = ns.Secure:GetScale()
+	assert(ns.Fishing() and size() == "628x1360" and math.abs(small - 628 / 1360) < 1e-6, what .. ": the buttons fit the upright screen")
+	lost(true)
+	assert(ns.Secure:GetScale() == small)
+	world.fight(false)
+	settle()
+	same(places, snapshot(), what .. ": laid out after the fight")
+	assert(ns.Secure:GetScale() == 1 and #world.blocked == 0)
+	world.timers = nil
+end
+
 -- The buttons run on no timer and don't look at the bobber, the sound or the loot. What notices a bite can press nothing.
 local function forbid(file, words)
 	local source = assert(io.open("app/src/main/assets/wow/addons/" .. file)):read("a"):gsub("%-%-[^\n]*", "")

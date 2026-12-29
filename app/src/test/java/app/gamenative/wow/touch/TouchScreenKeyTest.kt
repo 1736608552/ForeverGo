@@ -4,9 +4,12 @@ import android.content.Context
 import android.os.Looper
 import app.gamenative.PrefManager
 import app.gamenative.wow.FishingMode
+import app.gamenative.wow.GameScreen
 import app.gamenative.wow.VirtualPadMode
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,6 +43,7 @@ class TouchScreenKeyTest {
         ready(VirtualPadMode, false)
         ready(FishingMode, false)
         pad(null)
+        unmockkObject(GameScreen.Companion)
     }
 
     private fun ready(mode: Any, value: Boolean) = mode.javaClass.getDeclaredField("ready").apply { isAccessible = true }.setBoolean(null, value)
@@ -118,5 +122,28 @@ class TouchScreenKeyTest {
         TouchSession.screenChanged()
         pass(30, line = true)
         assertEquals(listOf(Control.FISH_OFF), pressed)
+    }
+
+    /** In a fight a second FISH_ON would shrink buttons that already lie upright (fishing_spec.lua). A lost one is still sent again. */
+    @Test
+    fun inTheFishingModeMissingRowsOnlyAskForTheSize() {
+        var upright = false
+        mockkObject(GameScreen.Companion)
+        every { GameScreen.upright } answers { upright }
+        ready(FishingMode, true)
+        ready(VirtualPadMode, true)
+        for ((up, key) in listOf(true to Control.FISH_ON, false to Control.FISH_OFF)) {
+            pressed.clear()
+            upright = up
+            TouchSession.onBeaconUi(BeaconUi(false, null, null, fishing = !up))
+            TouchSession.screenChanged()
+            BeaconReader.missingRows = 22
+            pass(4, line = true)
+            assertEquals("the first one was lost", listOf(key, key), pressed)
+            TouchSession.onBeaconUi(BeaconUi(false, null, null, fishing = up))
+            pass(60, line = true)
+            assertEquals(listOf(key, key) + List(3) { Control.SCREEN }, pressed)
+            BeaconReader.missingRows = 0
+        }
     }
 }
