@@ -466,16 +466,23 @@ After `set`, check with `get` that `fg_engine_running` and `fg_multiplier` are w
 
 ### Status box (Dev only)
 
-Show the player what is happening on their phone. Update it before every step and always end on green. The text goes through two shells, so it needs both pairs of quotes:
+Show the player what is happening on their phone. Update it before every step, at least every 5 minutes, and always end on green. The form is `colour|text|step/steps|seconds left`; step and time are optional. The text goes through two shells, so it needs both pairs of quotes:
 
 ```bash
-C --method status --arg "'red|Still run, hands off|3/8'"        # red: leave the phone alone
-C --method status --arg "'yellow|Please walk the route|4/8'"    # yellow: the player has to do something
+C --method status --arg "'red|Speed test, hands off|3/8|720'"   # red: leave the phone alone. 720 = the whole test takes 12 more minutes
+C --method status --arg "'yellow|Please walk the route||60'"    # yellow: the player has to do something
 C --method status --arg "'green|Done, phone is free'"           # green: finished
 C --method status --arg off
+C --method status                                               # only read it, with `left_s`
 ```
 
-After 15 minutes without an update the box says so, which keeps a stopped test from leaving the phone on red.
+The box shows one line, such as `Speed test, hands off · 3 of 8 · 12 min left`, and cuts a long text short. The app counts the time down by itself and drops it when it has run out. So:
+
+- Pass the seconds until the whole test is done, not only this step, and pass them again with every update: an update without them shows no time.
+- Never write a time or a step number into the text.
+- Say what happens on the phone in a few words the player understands: "Speed test, hands off", not "vote and spacing run". Say "your character", not "she".
+
+After 10 minutes without an update the box goes away, so a stopped test does not leave the phone on red.
 
 ### Build ForeverGo Dev
 

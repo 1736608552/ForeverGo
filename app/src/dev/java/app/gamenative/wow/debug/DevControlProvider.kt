@@ -45,9 +45,10 @@ import timber.log.Timber
  * that installed itself: `--method install` does that with the installed APK, `--method install --arg <path>` with a newer one, both
  * the way the updater does. The app has to be on the screen, and Android asks to confirm.
  *
- * `--method status --arg 'red|Comparing ZeroFG|3/8'` shows the owner what is going on ([DevStatusBox]): red, yellow or green,
- * a text without `|`, and how far it is if that is known. The box is there only during a test: repeat red and yellow at least every
- * 5 minutes, after 10 without one it goes. Green ends the test and a pause left from it, and is off after 10 seconds. `--arg off` hides it.
+ * `--method status --arg 'red|Speed test|3/8|720'` shows the owner what is going on ([DevStatusBox]) in one line: red, yellow or green,
+ * a short text without `|`, and if known the step and the seconds the whole test still takes. The app counts those down, so no time goes
+ * into the text; `red|Speed test||720` has a time and no step. Without `--arg` it only answers, with `left_s` for the time. The box is
+ * there only during a test: repeat red and yellow at least every 5 minutes, after 10 without one it goes. Green ends the test and a pause left from it, and is off after 10 seconds. `--arg off` hides it.
  *
  * `--method test_state` answers `running`, `paused` or `ready` ([DevTest], the box's play/pause), also as the bundle's own
  * `test_state`. `--arg ready` asks the owner for a go and shows the box without a status too, `--arg running` starts without one. A
@@ -67,7 +68,7 @@ class DevControlProvider : ContentProvider() {
             when (method) {
                 "get" -> {}
                 "set" -> set(parse(arg))
-                "status" -> showStatus(arg.orEmpty())
+                "status" -> if (!arg.isNullOrBlank()) showStatus(arg)
                 "mark" -> answer.put("mark", mark())
                 "report" -> answer.put("report", report().path)
                 "install" -> install(arg)
@@ -148,7 +149,7 @@ class DevControlProvider : ContentProvider() {
     private fun showStatus(arg: String) {
         val context = context!!
         val status = try {
-            DevStatus.parse(arg, System.currentTimeMillis(), DevStatus.load(context))
+            DevStatus.parse(arg, System.currentTimeMillis())
         } catch (e: IllegalArgumentException) {
             refuse(e.message.orEmpty())
         }
