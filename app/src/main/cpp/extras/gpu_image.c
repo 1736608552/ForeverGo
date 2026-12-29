@@ -65,6 +65,8 @@ EGLImageKHR createImageKHR(AHardwareBuffer* hardwareBuffer, int textureId) {
     }
 
     glBindTexture(GL_TEXTURE_2D, 0);
+    // The EGL image holds its own reference, and the caller still has the one it came with.
+    AHardwareBuffer_release(hardwareBuffer);
 
     return imageKHR;
 }
