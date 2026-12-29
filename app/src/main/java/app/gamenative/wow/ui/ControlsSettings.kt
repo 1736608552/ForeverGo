@@ -126,7 +126,7 @@ internal fun ControlsPane(onOpen: (SettingsPage) -> Unit) {
                             modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 68.dp),
                             icon = UI_MODE_ICONS.getValue(choice),
                             tall = true,
-                            tight = !twoColumns,
+                            tight = five || !twoColumns,
                         )
                     }
                     if (!twoColumns && row.size < 2) Spacer(Modifier.weight(1f))
