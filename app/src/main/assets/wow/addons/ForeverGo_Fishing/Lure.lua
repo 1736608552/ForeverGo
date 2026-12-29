@@ -29,7 +29,7 @@ local function pick()
 	return nil
 end
 
-local picked, on
+local picked, on, ends
 local function refresh()
 	if not ns.Fishing() then return end
 
@@ -42,6 +42,7 @@ local function refresh()
 	button.icon:SetDesaturated(not (on or ready))
 	local left = on and info.hasExpirationTime and info.remainingTimeMs / 1000 or 0
 	local lasts = on and math.max(SHORT[info.enchantID] or LASTS, left) or 0
+	if left > 0 then ends = GetTime() + left end
 	ns.Slot.SetCooldown(cooldown, left > 0 and GetTime() + left - lasts or 0, left > 0 and lasts or 0)
 end
 
@@ -56,6 +57,14 @@ button:SetScript("PreClick", function()
 	Row.Log("lure " .. picked)
 end)
 SecureHandlerWrapScript(button, "OnClick", root, "if PlayerInCombat() then return false end")
+
+-- Once when the time of the lure is over. A pole taken off with its lure on is no end of it, and says nothing.
+ns.Listen("WEAPON_ENCHANT_CHANGED", function()
+	if not ends or enchant() then return end
+
+	if ns.Fishing() and Row.PoleOn() and GetTime() >= ends - 5 then Row.Notice(T.lureOff) end
+	ends = nil
+end)
 
 -- A lure takes seconds to put on. Until then the main button's cast does nothing, so a tap there can't break it off.
 local cast, putting = _G.ForeverGoFishingKey, false

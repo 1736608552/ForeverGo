@@ -610,12 +610,15 @@ C_Container = {
 }
 C_Item.GetItemInfoInstant = function(id)
 	local item = world.items[id] or {}
-	return id, "", "", "", 1, item.class or 2, item.sub or 7
+	return id, "", "", item.loc or "", 1, item.class or 2, item.sub or 7
 end
 -- world.enchant: the temporary one on the main hand. world.usable: item ids the character lacks the skill for are false in it.
 C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function(slot) return slot == 16 and world.enchant or nil end }
 C_Item.IsUsableItem = function(id) return (world.usable or {})[id] ~= false, false end
-C_TooltipInfo = { GetBagItem = function(bag, slot) return { lines = (world.items[world.idOf(world.bags[bag][slot])] or {}).lines or {} } end }
+local function lines(link) return link and { lines = (world.items[world.idOf(link)] or {}).lines or {} } or nil end
+C_TooltipInfo = { GetBagItem = function(bag, slot) return lines(world.bags[bag][slot]) end, GetInventoryItem = function(_, slot) return lines(world.worn[slot]) end }
+-- The player's auras by spell id.
+C_UnitAuras = { GetPlayerAuraBySpellID = function(id) return (world.auras or {})[id] end }
 ITEM_SPELL_TRIGGER_ONEQUIP = "Equip:"
 
 -- What the app sends: places of the wheel's controls on this phone.

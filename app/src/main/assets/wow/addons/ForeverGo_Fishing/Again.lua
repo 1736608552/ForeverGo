@@ -3,7 +3,7 @@ if not (ns and ns.app and ns.app.fishing) then return end
 -- Throw again: there only while the player's line is out, for a bobber that landed badly. One tap takes the line in and casts once.
 local Row = ns.FishRow
 
-local button = Row.Button("ForeverGoFishingAgain", 3)
+local button = Row.Button("ForeverGoFishingAgain", 4)
 button:SetAttribute("type", "macro")
 button:Hide()
 local icon = button.icon

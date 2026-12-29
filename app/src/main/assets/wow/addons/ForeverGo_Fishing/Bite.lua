@@ -61,11 +61,11 @@ ear:SetScript("OnUpdate", function(_, elapsed)
 	if GetTime() - began >= QUIET then listen() end
 end)
 
--- The game's numbers are taken to follow the player's volume.
+-- The game's numbers are taken to follow the volume in use (Sound.lua may have it up).
 local function share(name) return tonumber(GetCVar(name)) or 1 end
 local function throw()
 	began, waited, first, bitten = GetTime(), 0, nil, false
-	full = math.max(share("Sound_MasterVolume") * share("Sound_SFXVolume"), 0.01)
+	full = math.max(share("Sound_MasterVolume") * (ns.FishingLoud() or share("Sound_SFXVolume")), 0.01)
 	ear:SetShown(ns.app.fishingBite and true or false)
 	log(("line out, volume %.2f"):format(full))
 end
