@@ -83,6 +83,25 @@ class InputDeviceManagerButtonReleaseTest {
     @Test
     fun `a window the client no longer listens to does not take the release`() = assertEquals(42, releaseOverChild(selects = true, deselects = true))
 
+    /** Wine's clip window: it selects no buttons, its grab does. Without this the first tap after a new screen size was lost. */
+    @Test
+    fun `a client's own grab gets the press its window did not ask for`() {
+        val game = Client(42, server.windowManager.rootWindow, 200, Event.BUTTON_PRESS or Event.BUTTON_RELEASE)
+        val clip = Client(43, server.windowManager.rootWindow, 200, Event.STRUCTURE_NOTIFY)
+        val mask = Bitmask((Event.POINTER_MOTION or Event.BUTTON_PRESS or Event.BUTTON_RELEASE).toLong())
+        server.grabManager.activatePointerGrab(clip.window, false, mask, clip.client, clip.window)
+        val before = clip.output.buffer.position() / EVENT_BYTES
+        val seen = game.output.buffer.position()
+
+        press()
+        release()
+
+        assertEquals("the move, the press and the release", listOf(6, PRESS, RELEASE), (before until before + 3).map(clip::type))
+        assertEquals(43, clip.windowOf(before + 1))
+        assertEquals("the game's own window gets nothing during the grab", seen, game.output.buffer.position())
+        assertEquals("the grab stays until its client lets go", clip.window, server.grabManager.window)
+    }
+
     private class RecordingOutput : XOutputStream(1024) {
         init { setByteOrder(ByteOrder.LITTLE_ENDIAN) }
 

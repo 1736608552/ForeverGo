@@ -3,7 +3,11 @@ package com.winlator.xserver;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.ViewConfiguration;
+
+import app.gamenative.wow.debug.DebugParts;
+import app.gamenative.wow.debug.DebugTimeline;
 
 import com.winlator.winhandler.MouseEventFlags;
 import com.winlator.winhandler.WinHandler;
@@ -21,6 +25,8 @@ import com.winlator.xserver.events.PointerWindowEvent;
 public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyboard.OnKeyboardListener, WindowManager.OnWindowModificationListener, XResourceManager.OnResourceLifecycleListener {
     private static final byte MOUSE_WHEEL_DELTA = 120;
     private Window pointWindow;
+    private long movedAt;
+    private long resizedAt;
     private final XServer xServer;
     private final Handler autoRepeatHandler = new Handler(Looper.getMainLooper());
     private byte currentRepeatingKeycode;
@@ -70,6 +76,11 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
     @Override
     public void onUpdateWindowGeometry(Window window, boolean resized) {
         updatePointWindow();
+    }
+
+    @Override
+    public void onScreenResized(int width, int height) {
+        resizedAt = SystemClock.uptimeMillis();
     }
 
     @Override
@@ -155,26 +166,51 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
             WinHandler winHandler = xServer.getWinHandler();
             int wheelDelta = button == Pointer.Button.BUTTON_SCROLL_UP ? MOUSE_WHEEL_DELTA : (button == Pointer.Button.BUTTON_SCROLL_DOWN ? -MOUSE_WHEEL_DELTA : 0);
             winHandler.mouseEvent(MouseEventFlags.getFlagFor(button, true), 0, 0, wheelDelta);
+            if (DebugTimeline.on) DebugParts.input.line("X " + button + " down past the X windows, as a held mouse");
         }
         else {
             Window grabWindow = xServer.grabManager.getWindow();
+            // A client's own grab asked for its buttons itself: Wine's clip window selects none, and the press went nowhere.
+            boolean clientGrab = grabWindow != null && !xServer.grabManager.isReleaseWithButtons();
+            Window window = clientGrab ? getOwnWindow(Event.BUTTON_PRESS) : null;
             if (grabWindow == null) {
                 grabWindow = pointWindow.getAncestorWithEventId(Event.BUTTON_PRESS);
                 if (grabWindow != null) xServer.grabManager.activatePointerGrab(grabWindow);
             }
+            Window eventWindow = window != null ? window : grabWindow;
+            logButton(button, true, eventWindow, clientGrab);
 
-            if (grabWindow != null && grabWindow.attributes.isEnabled()) {
+            if (eventWindow != null && grabWindow.attributes.isEnabled()) {
                 Bitmask eventMask = createPointerEventMask();
                 eventMask.unset(button.flag());
 
                 short x = xServer.pointer.getX();
                 short y = xServer.pointer.getY();
-                short[] localPoint = grabWindow.rootPointToLocal(x, y);
+                short[] localPoint = eventWindow.rootPointToLocal(x, y);
 
-                Window child = grabWindow.isAncestorOf(pointWindow) ? pointWindow : null;
-                grabWindow.sendEvent(Event.BUTTON_PRESS, new ButtonPress(button.code(), xServer.windowManager.rootWindow, grabWindow, child, x, y, localPoint[0], localPoint[1], eventMask));
+                Window child = eventWindow.isAncestorOf(pointWindow) ? pointWindow : null;
+                ButtonPress buttonPress = new ButtonPress(button.code(), xServer.windowManager.rootWindow, eventWindow, child, x, y, localPoint[0], localPoint[1], eventMask);
+                if (clientGrab) sendEvent(window, Event.BUTTON_PRESS, buttonPress);
+                else grabWindow.sendEvent(Event.BUTTON_PRESS, buttonPress);
             }
         }
+    }
+
+    /** The window under the pointer that gets [eventId]. During a grab only the grabbing client's, or null: the grab window then. */
+    private Window getOwnWindow(int eventId) {
+        boolean grabbed = xServer.grabManager.getWindow() != null;
+        if (grabbed && !xServer.grabManager.isOwnerEvents()) return null;
+        Window window = pointWindow.getAncestorWithEventId(eventId);
+        return grabbed && window != null && !xServer.grabManager.getClient().isInterestedIn(eventId, window) ? null : window;
+    }
+
+    /** What the game could get of a tap: the addon's own log line for it is missing when the game ignored it. */
+    private void logButton(Pointer.Button button, boolean pressed, Window to, boolean clientGrab) {
+        if (!DebugTimeline.on) return;
+        long now = SystemClock.uptimeMillis();
+        String target = to == null ? "no window" : "window " + to.id + " (" + to.getWidth() + "x" + to.getHeight() + ")";
+        DebugParts.input.line("X " + button + (pressed ? " down" : " up") + " to " + target + (clientGrab ? ", pointer grabbed by a program" : "")
+            + ", " + (now - movedAt) + " ms after a move, " + (resizedAt == 0 ? "no new screen size" : (now - resizedAt) + " ms after the new screen size"));
     }
 
     @Override
@@ -188,9 +224,8 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
             Bitmask keyButMask = getKeyButMask();
             keyButMask.set(button.flag());
             Window grabWindow = xServer.grabManager.getWindow();
-            Window window = grabWindow == null || xServer.grabManager.isOwnerEvents() ? pointWindow.getAncestorWithEventId(Event.BUTTON_RELEASE) : null;
-            // During a grab only the grabbing client gets the release: at its grab window when it did not ask for this one's.
-            if (grabWindow != null && window != null && !xServer.grabManager.getClient().isInterestedIn(Event.BUTTON_RELEASE, window)) window = null;
+            Window window = getOwnWindow(Event.BUTTON_RELEASE);
+            logButton(button, false, window != null ? window : grabWindow, grabWindow != null && !xServer.grabManager.isReleaseWithButtons());
 
             if (grabWindow != null || window != null) {
                 Window eventWindow = window != null ? window : grabWindow;
@@ -212,6 +247,7 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
 
     @Override
     public void onPointerMove(short x, short y) {
+        movedAt = SystemClock.uptimeMillis();
         updatePointWindow();
         Bitmask eventMask = createPointerEventMask();
         Window grabWindow = xServer.grabManager.getWindow();
