@@ -15,7 +15,46 @@ class BeaconReaderTest {
     /** One frame the game presents, as onFrame reads it. */
     private fun frame(cells: IntArray?, now: Long, picture: LinePicture = LinePicture(cells)): Int {
         val row = picture.row() ?: return 0
-        return BeaconReader.step(BeaconReader.read(picture.data, row), now)
+        return BeaconReader.step(BeaconReader.read(picture.data, row, picture.width), now)
+    }
+
+    /**
+     * Dev 254, to the Virtual pad and back: the client told the addon a height 22 pixels too small, so each cell was a bit wider than a pixel
+     * and the message ran out of its place. The picture saved on the phone (1766x816) has a valid checksum with 22 and no other number.
+     */
+    @Test fun aLineDrawnForASmallerPictureIsRead() {
+        val row = LineRow()
+        fun shown(bits: Int, now: Long, width: Int, height: Int, short: Int, blueFirst: Boolean = false): Int {
+            val picture = LinePicture(message(bits), IntArray(320) { it % 8 }, width, height, blueFirst = blueFirst, short = short)
+            assertTrue(row.open(picture.data, picture.stride, width, height))
+            return BeaconReader.step(BeaconReader.read(picture.data, row, width), now)
+        }
+        assertEquals("as the game started", STATE or UI, shown(1, 0, 1766, 816, 0))
+        assertEquals("the pad", STATE, shown(32, 100, 1342, 1074, 22))
+        assertTrue("about 22: ${row.short}", row.short in 15..29)
+        assertEquals("a steady line", 0, shown(32, 116, 1342, 1074, 22))
+        assertEquals(116, BeaconReader.sampleAt)
+        assertEquals("back to touch", STATE, shown(1, 200, 1766, 816, 22, blueFirst = true))
+        assertEquals("the right height again", STATE, shown(5, 300, 1766, 816, 0))
+        assertEquals(0, row.short)
+        var bits = 1000
+        for (short in 1..LineRow.MAX_SHORT) for ((width, height) in listOf(1766 to 816, 816 to 1766, 1342 to 1074, 1414 to 652)) {
+            assertEquals("$short in ${width}x$height", STATE, shown(++bits, 1000, width, height, short))
+        }
+    }
+
+    @Test fun aTornFrameKeepsTheWidthOfTheCells() {
+        val row = LineRow()
+        fun shown(cells: IntArray, now: Long): Int {
+            val picture = LinePicture(cells, width = 1766, height = 816, short = 22)
+            row.open(picture.data, picture.stride, picture.width, picture.height)
+            return BeaconReader.step(BeaconReader.read(picture.data, row, picture.width), now)
+        }
+        shown(message(1), 0)
+        val short = row.short
+        assertEquals(0, shown(message(5).also { it[20] = it[20] xor 3 }, 16))
+        assertEquals(short, row.short)
+        assertEquals(STATE, shown(message(5), 32))
     }
 
     private val noLine get() = LinePicture().cover(0, 1413)

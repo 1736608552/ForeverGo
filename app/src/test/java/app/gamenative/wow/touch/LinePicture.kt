@@ -14,12 +14,15 @@ internal class LinePicture(
     private val blueFirst: Boolean = false,
     order: ByteOrder = ByteOrder.LITTLE_ENDIAN,
     private val levels: Pair<Int, Int> = 0 to 16,
+    /** The rows the game's client left out of the height it told the addon. */
+    short: Int = 0,
 ) {
     val data: ByteBuffer = ByteBuffer.allocateDirect(stride * height * 4).order(order)
 
     init {
         for (y in 0 until height) for (x in 0 until width) put(x, y, intArrayOf(128, 120, 90))
-        for (x in 0 until width) cell(x, at(x))
+        // A cell colours the pixels whose middle it covers.
+        for (x in 0 until width) cell(x, at((2 * x + 1) * (height - short) / (2 * height)))
     }
 
     private fun at(x: Int) = when (x) {

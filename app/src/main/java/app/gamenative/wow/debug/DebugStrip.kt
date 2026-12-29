@@ -25,6 +25,7 @@ internal object DebugStrip {
     const val MAGIC = 0x44
     const val VERSION = 3
     private const val NO_START = 255
+    private const val NEAR = 12
     private const val FRAMES = 65_536
 
     private val cells = IntArray(CELLS)
@@ -40,9 +41,23 @@ internal object DebugStrip {
 
     /** X thread. Returns after two cells when there is no log, and after eight when the frame was already read. */
     @Synchronized
-    fun onFrame(data: ByteBuffer, row: LineRow) {
-        val frame = read(data, row) ?: return
+    fun onFrame(data: ByteBuffer, row: LineRow, width: Int) {
+        val frame = find(data, row, width) ?: return
         stream.add(frame, SystemClock.elapsedRealtime())
+    }
+
+    /** [read], when the beacon only told about how wide the cells are ([LineRow.short]): this far out one number fits, and it is kept. */
+    internal fun find(data: ByteBuffer, row: LineRow, width: Int): IntArray? {
+        read(data, row)?.let { return it }
+        val about = row.short
+        if (about == 0) return null
+        for (short in about - NEAR..about + NEAR) {
+            if (short < 0 || !row.fits(short, width)) continue
+            row.short = short
+            read(data, row)?.let { return it }
+        }
+        row.short = about
+        return null
     }
 
     /** The frame's bytes, or null without a log, with a broken one or with the one read last. */

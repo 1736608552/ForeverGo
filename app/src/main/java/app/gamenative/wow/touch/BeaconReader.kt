@@ -117,8 +117,10 @@ object BeaconReader {
             seen = true
             // Without the line nothing is sent, and the stale check says so after STALE_MS.
             if (!row.open(data, stride.toInt(), width.toInt(), height.toInt())) return
-            if (DebugTimeline.on) runCatching { DebugStrip.onFrame(data, row) }
-            val due = step(read(data, row), SystemClock.uptimeMillis())
+            val short = row.short
+            val due = step(read(data, row, width.toInt()), SystemClock.uptimeMillis())
+            if (DebugTimeline.on) runCatching { DebugStrip.onFrame(data, row, width.toInt()) }
+            if (row.short != short) Log.i(TAG, "line in ${width}x$height, drawn for ${height - row.short} rows")
             if (!logged && message != null) {
                 logged = true
                 Log.i(TAG, "line in ${width}x$height, levels %06x and %06x".format(row.levels.first, row.levels.second))
@@ -141,8 +143,28 @@ object BeaconReader {
         }
     }
 
-    /** Reads the message's pixels of an open [row]. True when one changed. */
-    internal fun read(data: ByteBuffer, row: LineRow): Boolean {
+    /** Reads the message of an open [row] in a picture [width] wide. True when one of its cells changed. */
+    internal fun read(data: ByteBuffer, row: LineRow, width: Int): Boolean {
+        if (!cells(data, row)) return false
+        if (decoded() != null || !BeaconLine.starts(cells)) return true
+
+        // The line is there and can't be read: the addon may have been told another height.
+        val before = row.short
+        val right = (0..LineRow.MAX_SHORT).filter { short ->
+            row.short = short
+            row.fits(short, width) && cells(data, row).let { decoded() != null }
+        }
+        // Neighbours read the same pixels here, not so far out as the log is: DebugStrip finds the one.
+        row.short = if (0 in right) 0 else right.getOrNull(right.size / 2) ?: before
+        cells(data, row)
+
+        return true
+    }
+
+    // The byte order of the buffer (RGBA or BGRA) is whichever one the magic fits.
+    private fun decoded() = BeaconLine.decode(cells) ?: BeaconLine.decode(cells, swapped = true)
+
+    private fun cells(data: ByteBuffer, row: LineRow): Boolean {
         var changed = false
         for (i in cells.indices) {
             val cell = row.cell(data, BeaconLine.FIRST + i)
@@ -161,8 +183,7 @@ object BeaconReader {
     @Synchronized
     internal fun step(changed: Boolean, now: Long): Int {
         if (changed) {
-            // The byte order of the buffer (RGBA or BGRA) is whichever one the magic fits.
-            message = BeaconLine.decode(cells) ?: BeaconLine.decode(cells, swapped = true)
+            message = decoded()
             ui = message?.ui?.let(BeaconUi::of)
         }
         val read = message ?: return 0
@@ -234,6 +255,7 @@ object BeaconReader {
         pending = NONE
         sampleAt = 0L
         cells.fill(NONE)
+        row.short = 0
         message = null
         ui = null
         uiAt = 0L

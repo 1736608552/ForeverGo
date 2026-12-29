@@ -38,6 +38,19 @@ class DebugStripTest {
         assertNull("a picture narrower than the line", read(LinePicture(log = cells, width = 300)))
     }
 
+    /** The beacon's cells end at 57 and leave some numbers open; the log's end at 377. */
+    @Test fun aLineDrawnForASmallerPictureIsRead() {
+        val row = LineRow()
+        for (short in listOf(1, 5, 22, 40)) for ((width, height) in listOf(1766 to 816, 1342 to 1074)) for (about in short - 3..short + 3) {
+            DebugStrip.reset()
+            val picture = LinePicture(LinePicture.message(5), fixture[0].cells, width, height, short = short)
+            assertTrue(row.open(picture.data, picture.stride, width, height))
+            row.short = about.coerceIn(1, LineRow.MAX_SHORT)
+            assertEquals("$short in ${width}x$height from $about", bytes(fixture[0]).toList(), DebugStrip.find(picture.data, row, width)?.toList())
+            assertTrue("$short found ${row.short}", row.short in short - 1..short + 1)
+        }
+    }
+
     @Test fun framesBecomeLinesOnTheAppsClock() {
         val lines = ArrayList<DebugStrip.Line>()
         val stream = DebugStrip.Stream(lines::add)

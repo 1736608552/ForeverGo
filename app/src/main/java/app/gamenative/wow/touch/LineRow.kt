@@ -12,6 +12,13 @@ class LineRow {
     private var base = 0
     private var little = false
     private var middle = 0
+    private var height = 0
+
+    /**
+     * How many pixels too few the client told the addon the picture is high. After some changes of its size it is about a title bar's (22 were
+     * measured), and the addon sizes its cells by it: each is height / (height - short) pixels wide. BeaconReader finds the number by the checksum.
+     */
+    var short = 0
 
     /** The two levels as the frame has them, 0xRRGGBB (or blue first): for the log. */
     var levels = 0 to 0
@@ -23,6 +30,7 @@ class LineRow {
         base = (height - 1) * pitch * 4
         if (height < 1 || width < WIDTH || base + WIDTH * 4 > data.capacity()) return false
 
+        this.height = height
         little = data.order() == ByteOrder.LITTLE_ENDIAN
         val dark = pixel(data, 0)
         val lit = pixel(data, 1)
@@ -38,13 +46,19 @@ class LineRow {
         return true
     }
 
-    /** Pixel [i] of the row after [open]: first colour byte * 4 + second * 2 + third. */
+    /** Whether cells [short] pixels off still fit in a picture [width] wide. After [open]. */
+    fun fits(short: Int, width: Int) = short < height && at(WIDTH - 1, short) < width
+
+    /** Cell [i] of the row after [open]: first colour byte * 4 + second * 2 + third. */
     fun cell(data: ByteBuffer, i: Int): Int {
-        val pixel = pixel(data, i)
+        val pixel = pixel(data, at(i, short))
         var cell = 0
         for (shift in SHIFTS) cell = cell shl 1 or if (pixel shr shift and 255 > (middle shr shift and 255)) 1 else 0
         return cell
     }
+
+    /** The pixel with the middle of cell [i]: i itself when nothing is short. */
+    private fun at(i: Int, short: Int) = (2 * i + 1) * height / (2 * (height - short))
 
     private fun pixel(data: ByteBuffer, i: Int): Int {
         val raw = data.getInt(base + i * 4)
@@ -54,6 +68,9 @@ class LineRow {
     companion object {
         /** What the addon uses: two levels, 56 pixels of beacon, 320 of log. */
         const val WIDTH = 378
+
+        /** The most [short] looked for. */
+        const val MAX_SHORT = 40
         private const val MIN_STEP = 4
         private val SHIFTS = intArrayOf(16, 8, 0)
 
