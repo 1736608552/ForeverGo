@@ -17,8 +17,9 @@ class WrapperArchiveTest {
     @Test fun archiveSelectionUsesTheResolvedName() {
         assertEquals(WrapperArchive.STANDARD, WrapperArchive.forSelection("Wrapper"))
         assertEquals(WrapperArchive.GAMENATIVE, WrapperArchive.forSelection("wrapper-gamenative"))
+        assertEquals(WrapperArchive.GAMENATIVE_NEXT, WrapperArchive.forSelection("wrapper-gamenative-20261227.1"))
         assertNull(WrapperArchive.forSelection("wrapper-custom"))
-        assertNotEquals(WrapperArchive.STANDARD.installId, WrapperArchive.GAMENATIVE.installId)
+        assertEquals(WrapperArchive.entries.size, WrapperArchive.entries.map { it.installId }.toSet().size)
     }
 
     @Test fun missingOrTruncatedLibraryCannotCountAsInstalled() {
@@ -37,11 +38,15 @@ class WrapperArchiveTest {
     }
 
     @Test fun everyArchiveIsFetchedAndHasAChecksum() {
-        val checksums = File("../tools/components.sha256").readLines().map { it.substringAfter("  ") }
+        fun checksums(file: String) = File("../tools/$file").readLines().map { it.substringAfter("  ") }
         val fetched = File("../tools/fetch_components.sh").readLines().map { it.trim() }
-        for (archive in WrapperArchive.entries) {
-            assertTrue(archive.asset, archive.asset in checksums && archive.asset in fetched)
+        for (archive in WrapperArchive.entries - WrapperArchive.GAMENATIVE_NEXT) {
+            assertTrue(archive.asset, archive.asset in checksums("components.sha256") && archive.asset in fetched)
         }
+        // Public builds pack everything the first list fetches, so the Dev archive must not be on it.
+        val dev = WrapperArchive.GAMENATIVE_NEXT.asset
+        assertFalse(dev in checksums("components.sha256") || dev in fetched)
+        assertTrue(dev in checksums("dev-components.sha256") && "WRAPPER=$dev" in fetched)
     }
 
     @Test fun oldStandardWrapperIsUnpackedAgainOnceAndOnlyTheArchive() {
@@ -84,8 +89,18 @@ class WrapperArchiveTest {
         assertFalse(WrapperArchive.STANDARD.installed(image))
     }
 
+    @Test fun switchingToTheNewGameNativeWrapperAndBackGivesTheRightFilesEachTime() {
+        val (old, new) = WrapperArchive.GAMENATIVE to WrapperArchive.GAMENATIVE_NEXT
+        for (archive in listOf(old, new, old, new, WrapperArchive.STANDARD, new, old)) {
+            val image = unpack(archive)
+            assertEquals(archive.name, listOf(archive), WrapperArchive.entries.filter { it.installed(image) })
+        }
+        assertFalse(new.updatesInstalled(temp.root, old.installId) || old.updatesInstalled(temp.root, new.installId))
+    }
+
     private fun unpack(archive: WrapperArchive): File {
-        val asset = File("src/main/assets/bundled_components", archive.asset)
+        val assets = if (archive == WrapperArchive.GAMENATIVE_NEXT) "src/dev/assets" else "src/main/assets"
+        val asset = File("$assets/bundled_components", archive.asset)
         // Unit-only CI checkouts do not include the binary components.
         assumeTrue(asset.isFile)
         assertTrue(TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, asset, temp.root))

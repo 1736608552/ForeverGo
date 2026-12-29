@@ -498,7 +498,7 @@ git switch -c device/my-change origin/beta4
   "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
     "platform-tools" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "ndk;27.3.13750724"
   test -e local.properties || printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-  bash tools/fetch_components.sh                     # checks every download against tools/components.sha256
+  DEV=1 bash tools/fetch_components.sh               # checks every download against its SHA-256; DEV=1 adds the Dev-only ones
   command -v aarch64-w64-mingw32-clang
   sh tools/wow-session-bridge/test.sh
   sh tools/wow-session-bridge/build.sh aarch64-w64-mingw32-clang app/src/main/assets/wow-session-bridge.exe

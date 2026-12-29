@@ -551,6 +551,10 @@ The exact archive hashes are in tools/components.sha256. See https://github.com/
 and https://github.com/utkarshdalal/GameNative/pull/2615 for upstream changes. The Android 17 start crash fix in
 libadrenotools.so and libhook_impl.so is https://github.com/utkarshdalal/GameNative/pull/2520 and
 https://github.com/utkarshdalal/GameNative/pull/2562 by utkarshdalal.
+Dev builds also carry wrapper-gamenative-20261227.1.tzst from the same place, unmodified. It was added to GameNative in
+https://github.com/utkarshdalal/GameNative/pull/2712 (commit f5e45520, GPL-3.0). Its libvulkan_wrapper.so is built from
+https://github.com/GameNative/mesa revision 30b241259c12d70b31ca97fb75ebc605c8e2531e (Mesa, MIT). Its hash is in
+tools/dev-components.sha256.
 Thanks to goldenpipes for the Pixel 9 Pro XL report and the GameNative wrapper
 and BCn configuration proposed in https://github.com/racha/ForeverGo/pull/2.
 

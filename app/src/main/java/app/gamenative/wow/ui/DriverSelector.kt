@@ -20,11 +20,12 @@ import app.gamenative.ui.screen.wow.ADRENO_8XX_DRIVER
 import app.gamenative.ui.screen.wow.DEFAULT_DRIVER
 import app.gamenative.ui.screen.wow.GpuProfile
 import app.gamenative.wow.DriverKind
-import app.gamenative.wow.GAMENATIVE_WRAPPER
+import app.gamenative.wow.GAMENATIVE_NEXT_WRAPPER
 import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.GraphicsPlan
 import app.gamenative.wow.GraphicsWrapper
 import app.gamenative.wow.TurnipCatalog
+import app.gamenative.wow.isGameNativeWrapper
 import app.gamenative.wow.releaseDate
 import app.gamenative.wow.ui.components.FwButton
 import app.gamenative.wow.ui.components.FwButtonKind
@@ -47,8 +48,13 @@ internal fun driverCaution(gpu: GpuProfile): Int? = when (gpu) {
 }
 
 @Composable
-internal fun wrapperTitle(id: String): String =
-    stringResource(if (id.equals(GAMENATIVE_WRAPPER, true)) R.string.fw_wrapper_gamenative else R.string.fw_wrapper_standard)
+internal fun wrapperTitle(id: String): String = stringResource(
+    when {
+        id.equals(GAMENATIVE_NEXT_WRAPPER, true) -> R.string.fw_wrapper_gamenative_next
+        isGameNativeWrapper(id) -> R.string.fw_wrapper_gamenative
+        else -> R.string.fw_wrapper_standard
+    },
+)
 
 /** A readable name for the drivers the app knows. Anything else keeps its installed ID. */
 @Composable

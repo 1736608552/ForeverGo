@@ -44,4 +44,16 @@ for f in "${FILES[@]}"; do
     fi
 done
 
+# DEV=1 also gets what only Dev builds (-Pdev) pack.
+if [ -n "${DEV:-}" ]; then
+    DEV_DEST="$REPO_DIR/app/src/dev/assets/bundled_components"
+    WRAPPER=wrapper-gamenative-20261227.1.tzst
+    mkdir -p "$DEV_DEST"
+    if [ ! -s "$DEV_DEST/$WRAPPER" ]; then
+        curl -fL --retry 3 -o "$DEV_DEST/$WRAPPER.part" "https://downloads.gamenative.app/graphics_driver/$WRAPPER"
+        mv "$DEV_DEST/$WRAPPER.part" "$DEV_DEST/$WRAPPER"
+    fi
+    (cd "$DEV_DEST" && shasum -a 256 -c "$REPO_DIR/tools/dev-components.sha256")
+fi
+
 (cd "$DEST" && shasum -a 256 -c "$REPO_DIR/tools/components.sha256")

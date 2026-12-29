@@ -30,6 +30,7 @@ import app.gamenative.wow.GameCloser
 import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.GraphicsRecovery
 import app.gamenative.wow.WrapperArchive
+import app.gamenative.wow.isGameNativeWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -4049,7 +4050,7 @@ private suspend fun extractGraphicsDriverFiles(
         val disablePresentWait = graphicsDriverConfig.get("disablePresentWait")
         envVars.put("WRAPPER_DISABLE_PRESENT_WAIT", disablePresentWait)
 
-        val isWrapperGamenative = graphicsDriver.equals("wrapper-gamenative", ignoreCase = true)
+        val isWrapperGamenative = isGameNativeWrapper(graphicsDriver)
         val isAdreno = vendorId == 0x5143
         val isXclipse = vendorId == 0x144D
         // GameNative's wrapper converts BCn textures itself, so PowerVR doesn't need the external compute layer on top.

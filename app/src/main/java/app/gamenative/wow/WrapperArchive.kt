@@ -3,16 +3,19 @@ package app.gamenative.wow
 import java.io.File
 import java.security.MessageDigest
 
-// Both archives carry the same build of these two. Older copies crash at game start on Android 17 phones with BTI.
+// Every archive carries the same build of these two. Older copies crash at game start on Android 17 phones with BTI.
 private val HOOK_LIBRARIES = mapOf(
     "libadrenotools.so" to "683c99f7778aed21d58b0eea0c5db92506d06acf406b67f02eefdaeee5c87494",
     "libhook_impl.so" to "fe3bb437df546826a838986b4207a737302a89746078ac783ee7e06af8def692",
 )
 
-/** Both wrappers install the same filenames in the shared Wine image. Identify the installed libraries by content. */
+/** The wrappers all install the same filenames in the shared Wine image. Identify the installed libraries by content. */
 internal enum class WrapperArchive(val asset: String, private val librarySha256: String, private val replacedAsset: String? = null) {
     STANDARD("wrapper-20261204.tzst", "b598a54166790a6fc071f08495f141f92dc192f1eb339e029bfc7a303c7486ce", "wrapper.tzst"),
-    GAMENATIVE("wrapper-gamenative-20261212.tzst", "ebd7a1e4d67c1735bc92322a8cfd378edce749e713a830ce01c924b5dc464618");
+    GAMENATIVE("wrapper-gamenative-20261212.tzst", "ebd7a1e4d67c1735bc92322a8cfd378edce749e713a830ce01c924b5dc464618"),
+
+    /** Dev builds only: in src/dev/assets, see tools/dev-components.sha256. */
+    GAMENATIVE_NEXT("wrapper-gamenative-20261227.1.tzst", "dd1f9ce213b5a4f95362fd07977c651500a421f657b1065860db2cf22b28d6cc");
 
     val installId get() = "$asset:$librarySha256"
 
@@ -35,6 +38,7 @@ internal enum class WrapperArchive(val asset: String, private val librarySha256:
         fun forSelection(selection: String): WrapperArchive? = when {
             selection.equals(STANDARD_WRAPPER, true) -> STANDARD
             selection.equals(GAMENATIVE_WRAPPER, true) -> GAMENATIVE
+            selection.equals(GAMENATIVE_NEXT_WRAPPER, true) -> GAMENATIVE_NEXT
             else -> null
         }
 

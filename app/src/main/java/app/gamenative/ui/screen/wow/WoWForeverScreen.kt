@@ -23,9 +23,9 @@ import app.gamenative.wow.GameGraphicsPresets
 import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.GameScreen
 import app.gamenative.wow.WrapperSettings
-import app.gamenative.wow.GAMENATIVE_WRAPPER
 import app.gamenative.wow.ProtonMouseFix
 import app.gamenative.wow.STANDARD_WRAPPER
+import app.gamenative.wow.isGameNativeWrapper
 import app.gamenative.wow.GraphicsWrapper
 import app.gamenative.wow.GraphicsOption
 import app.gamenative.wow.GraphicsPlan
@@ -321,7 +321,7 @@ internal fun graphicsDriverConfig(
     val memory = options[GraphicsOption.MEMORY]?.toIntOrNull()?.let { if (gpu.maxDeviceMemory > 0) minOf(it, gpu.maxDeviceMemory) else it }
         ?: listOf(gpu.maxDeviceMemory, ramCapMb).filter { it > 0 }.minOrNull() ?: 0
     return "version=${gpu.driver},adrenotoolsTurnip=1,resourceType=buffer,bcnEmulation=${options[GraphicsOption.BCN] ?: "auto"},quality=high" +
-        (if (resolveWrapper(gpu, wrapper) == GAMENATIVE_WRAPPER) {
+        (if (isGameNativeWrapper(resolveWrapper(gpu, wrapper))) {
             // The renderer applies the vendor exclusions before enabling the external compute layer.
             ",bcnEmulationType=compute,bcnEmulationCache=${if (options[GraphicsOption.TEXTURE_CACHE] == "off") 0 else 1},gpuName=Device"
         } else "") +

@@ -77,12 +77,22 @@ class GraphicsPolicyTest {
             val label = "${gpu.label} $choice"
             assertEquals(label, gpu.driver, config.get("version"))
             assertEquals(label, "auto", config.get("bcnEmulation"))
-            val compute = resolveWrapper(gpu, choice) == GAMENATIVE_WRAPPER
+            val compute = resolveWrapper(gpu, choice) != STANDARD_WRAPPER
             assertEquals(label, if (compute) "1" else "", config.get("bcnEmulationCache"))
             assertEquals(label, if (compute) "compute" else "", config.get("bcnEmulationType"))
             assertEquals(label, gpu.isMali, config.getBoolean("mali", false))
         }
         assertEquals(graphicsDriverConfig(GpuProfile.ADRENO_740), graphicsDriverConfig(GpuProfile.ADRENO_740, GraphicsWrapper.AUTO))
+    }
+
+    @Test fun theNewGameNativeWrapperOnlyChangesTheArchive() {
+        for (gpu in all) for (saved in listOf(emptyMap(), everything)) {
+            val old = plan(gpu, saved = saved, wrapper = GraphicsWrapper.GAMENATIVE)
+            val new = plan(gpu, saved = saved, wrapper = GraphicsWrapper.GAMENATIVE_NEXT)
+            assertEquals(WrapperArchive.GAMENATIVE_NEXT, WrapperArchive.forSelection(new.wrapper))
+            assertEquals(gpu.label, old, new.copy(wrapper = old.wrapper, summary = new.summary.replace(new.wrapper, old.wrapper)))
+            assertNotEquals(gpu.label, WrapperArchive.GAMENATIVE_NEXT, WrapperArchive.forSelection(plan(gpu, saved = saved).wrapper))
+        }
     }
 
     @Test fun turnipDriversAndFlagsAreAdrenoOnly() {
