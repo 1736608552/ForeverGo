@@ -30,7 +30,7 @@ local function boot(spec)
 	world.class, world.worn = spec.class or "SHAMAN", {}
 	local list = {}
 	for i = 1, spec.quick or 0 do list[i] = spell(10 + i) end
-	ns = world.boot({ forms = spec.forms or 1, fishing = spec.fishing, core = { "Control", "Beacon", "Haptics" }, db = spec.db,
+	ns = world.boot({ forms = spec.forms or 1, fishing = spec.fishing, core = { "Line", "Control", "Beacon", "Haptics" }, db = spec.db,
 		screen = (spec.fishing or spec.small) and flat() or nil, pixels = (spec.fishing or spec.small) and { 1360, 628 } or nil, screens = spec.fishing and { upright() } or nil,
 		char = spec.char or { mode = spec.mode, quickSeed = 1, buttonPlaces = 4, layout = spec.layout or {}, quick = { n = #list, v = 3, slotless = 1, list = list }, wheelSets = { v = 1, migrated = 1, [1] = { spell(101) } },
 			grid = spec.mode and { v = 3, pages = 2, sets = { [1] = { spell(101) } } } or nil },
@@ -162,7 +162,8 @@ assert(pl >= 0 and pt >= 0 and pr <= W and pb <= H and not hits({ pl, pt, pr, pb
 slots[135] = 5394
 world.click(T.picks[2])
 eq(T.picker:IsVisible(), false)
-world.tick(0.3)
+ns.Fire("ACTIONBAR_SLOT_CHANGED", 135)
+world.tick(0.02)
 eq(water.icon.texture, "totem5394", "the slot shows it")
 -- A tap on an empty one asks too; on a filled one it does not.
 world.click(air) assert(T.picker:IsVisible())
@@ -188,7 +189,7 @@ local function turn(on)
 	world.click(world.named[target[1]], target[2])
 end
 -- The mode's own frames are never seen in landscape.
-local function skip(name) return name:find("Fishing") or name:find("Beacon") or name:find("Tip") or name:find("Tooltip") or name:find("Picker") or name:find("Chat") end
+local function skip(name) return name:find("Fishing") or name == "ForeverGoLine" or name:find("Tip") or name:find("Tooltip") or name:find("Picker") or name:find("Chat") end
 local function rects()
 	local out = {}
 	for _, list in ipairs({ T.buttons, ns.Buttons.stance, ns.Buttons.quick }) do for _, f in ipairs(list) do if f:IsVisible() then out[f] = { world.rect(f) } end end end
