@@ -109,8 +109,11 @@ local function setTemp(name, want)
 end
 
 -- The fishing mode: Interact with Target takes what lies before the player with no target picked, farther out and wider than the client's
--- gamepad setup (arc 1, 20 yards), which a long cast can miss. Without the temp value the player's own one is back.
-local FISHING_CVARS = { SoftTargetInteract = "3", SoftTargetInteractArc = "2", SoftTargetInteractRange = "40" }
+-- gamepad setup (arc 1, 20 yards), which a long cast can miss. Over it the game draws its own icon, twice as large as in that setup. Without the temp value the player's own one
+-- is back.
+local FISHING_CVARS = {
+	SoftTargetInteract = "3", SoftTargetInteractArc = "2", SoftTargetInteractRange = "40", SoftTargetIconInteract = "1", SoftTargetIconGameObject = "1", SoftTargetNameplateSize = "40",
+}
 function ns.FishingFeel(on)
 	if not (GetCVar and C_CVar and C_CVar.SetTempCVar and C_CVar.RemoveTempCVar) or on == ns.fishingFeel then return end
 
@@ -118,6 +121,11 @@ function ns.FishingFeel(on)
 	for name, want in pairs(FISHING_CVARS) do
 		if on then setTemp(name, want) else pcall(C_CVar.RemoveTempCVar, name) end
 	end
+end
+
+-- One of the game's volumes while the fishing mode is up (ForeverGo_Fishing/Sound.lua); without want the player's own one is back.
+function ns.FishingVolume(name, want)
+	if want then pcall(C_CVar.SetTempCVar, name, want) else pcall(C_CVar.RemoveTempCVar, name) end
 end
 
 -- Runtime pad/touch handoff. Set only when the value differs. pcall: an unknown CVar must not break the session switch.

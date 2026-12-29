@@ -40,6 +40,8 @@ local function flat() return { w = 2340, h = 1080, density = 2.8125, heightIn = 
 local function upright() return { w = 1080, h = 2340, density = 2.8125, heightIn = 5.9, cutout = 0, top = 34, middle = true, rects = {} } end
 local KEY, FISHING = "CTRL-SHIFT-F8", "Spell 7620"
 local cvars, profession, chords, ns
+-- The client's own: no icon. What is there already is not set again.
+GetCVar = function(name) return cvars[name] or name:find("^SoftTargetIcon") and "0" or "1" end
 
 local function text(v, depth)
 	if type(v) ~= "table" then return tostring(v) end
@@ -68,7 +70,7 @@ local function boot(char, fishing, screen, db, frames)
 	ns = world.boot({
 		char = char, db = db, forms = 3, fishing = fishing, screen = screen or flat(), pixels = screen and { screen.w, screen.h } or { 1360, 628 },
 		screens = fishing and { screen and flat() or upright() } or nil, core = { "Line", "Control", "Beacon", "Haptics" }, frames = frames,
-		setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end,
+		setup = function(n) n.Hub = { AddPage = function(id, page) world.page = page end, Refresh = function() end, Open = function(id) world.opened = id end, Close = function() end, IsOpen = function() return false end } end,
 	})
 	return ns
 end
@@ -116,6 +118,7 @@ local function tap(held)
 	phase(false)
 	return table.concat(did, ", ")
 end
+local function icon() return tostring(cvars.SoftTargetIconInteract) .. " " .. tostring(cvars.SoftTargetIconGameObject) .. " " .. tostring(cvars.SoftTargetNameplateSize) end
 local function shown(name) return world.named[name]:IsVisible() end
 local function feel() return tostring(cvars.SoftTargetInteract) .. " " .. tostring(cvars.SoftTargetInteractArc) .. " " .. tostring(cvars.SoftTargetInteractRange) end
 -- The signal line is laid out for each screen, and the mode's own frames are never seen. A tooltip goes where it is shown. A grid never lays out
@@ -167,6 +170,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	turn(true)
 	assert(ns.Fishing() and ns.Secure:IsVisible() and ns.Wheel.Shown() and saved() == before, what .. ": the wheel is up, nothing saved going in")
 	assert(feel() == "3 2 40")
+	assert(icon() == "1 1 40", what .. ": the game's own icon over the bobber, larger")
 
 	-- Every button of the wheel in the lower right, over the edge of nothing, and each takes its tap.
 	local W, H = ns.Screen()
@@ -271,7 +275,7 @@ for what, char in pairs({ wheel = wheelChar, grid = gridChar }) do
 	assert(not ns.EditMode.IsOpen() and saved() == before, "no moves")
 
 	turn(false)
-	assert(not ns.Fishing() and feel() == "nil nil nil" and not caption(), what .. ": all back")
+	assert(not ns.Fishing() and feel() == "nil nil nil" and icon() == "nil nil nil" and not caption(), what .. ": all back")
 	assert(saved() == before, what .. ": saved data unchanged, byte for byte")
 	same(places, snapshot(), what .. " afterwards")
 
@@ -347,7 +351,7 @@ for name, case in pairs({ turn = { ultra, ultraUp, { 1414, 652 }, { 652, 1414 },
 		local first, second = case[3], case[4]
 		cvars, chords, profession = {}, {}, 4
 		ns = world.boot({ char = char(), forms = 3, fishing = case[5], screen = case[1](), pixels = first, screens = { case[2]() }, core = { "Line", "Control", "Beacon", "Haptics" },
-			setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end })
+			setup = function(n) n.Hub = { AddPage = function(id, page) world.page = page end, Refresh = function() end, Open = function(id) world.opened = id end, Close = function() end, IsOpen = function() return false end } end })
 		world.resize(first[1], first[2])
 		local JUMP = "ForeverywhereTouchKeyJUMP"
 		local function spot() return text({ world.rect(world.named[JUMP]) }) .. tostring(world.named[JUMP]:IsVisible()) end

@@ -11,5 +11,9 @@ Bite.lua
 Row.lua
 Gear.lua
 Lure.lua
+Food.lua
 Again.lua
+Sound.lua
+Catches.lua
 Info.lua
+Page.lua

@@ -67,9 +67,10 @@ end
 function world.item(what, target) did[#did + 1] = ("use %s on %s"):format(what, target) end
 
 local function boot(spec)
-	world.enchant, world.counts, world.usable = nil, spec.counts or {}, {}
+	world.enchant, world.counts, world.usable, world.auras = nil, spec.counts or {}, {}, {}
+	for slot, link in pairs(spec.armor or {}) do spec[slot] = link end
 	chords, did, red, refuseOff = {}, {}, nil, false
-	world.worn, world.bags, world.sizes = { [16] = spec.main, [17] = spec.off }, { [0] = spec.bag or {} }, { [0] = spec.size or 16 }
+	world.worn, world.bags, world.sizes = { [16] = spec.main, [17] = spec.off, [1] = spec[1], [8] = spec[8], [10] = spec[10] }, { [0] = spec.bag or {} }, { [0] = spec.size or 16 }
 	C_CVar = { SetTempCVar = function() end, RemoveTempCVar = function() end }
 	GetProfessions = function() return nil, nil, nil, 4 end
 	GetCurrentKeyBoardFocus, UpdateWindow = function() end, function() end
@@ -80,7 +81,7 @@ local function boot(spec)
 	ns = world.boot({
 		char = spec.char or { layout = { wheel = { point = "BOTTOMRIGHT", x = 100, y = 130, scale = 1.1, visible = true } } }, forms = spec.forms or 3, fishing = spec.fishing ~= false,
 		screen = up and upright() or flat(), pixels = up and { 1080, 2340 } or { 1360, 628 }, screens = { up and flat() or upright() }, core = { "Line", "Control", "Beacon" },
-		setup = function(n) n.Hub = { Open = function() end, Close = function() end, IsOpen = function() return false end } end,
+		setup = function(n) n.Hub = { AddPage = function(id, page) world.page = page end, Refresh = function() end, Open = function(id) world.opened = id end, Close = function() end, IsOpen = function() return false end } end,
 	})
 	function UIErrorsFrame:AddMessage(text) red = text end
 	return ns
@@ -333,6 +334,7 @@ local INFO = "ForeverGoFishingInfo"
 local function line() return shown(INFO) and f(INFO).text:GetText() or nil end
 local fishing = true
 IsFishingLoot = function() return fishing end
+GetNumLootItems = function() return 0 end
 ERR_FISH_ESCAPED = "Your fish got away!"
 GetProfessionInfo = function(i) assert(i == 4) return "Fishing", 1, 143, 150 end
 boot({ main = GOOD })
@@ -351,7 +353,9 @@ fishing = true
 assert(line() == "Fishing 143/150 · 2 caught · 1 got away", line())
 local rects, _, top, _, bottom = ns.HudRects(), world.rect(f(INFO))
 assert(bottom <= rects.cast.t + 0.01 and top >= rects.loot.b and top >= rects.party.b and top >= rects.tracker.b and rects.errors.b < top, "over the cast bar, under the loot window and the rest")
-assert(world.at(select(1, world.rect(f(INFO))) + 5, (top + bottom) / 2) == nil, "a tap goes through it")
+assert(world.at((world.rect(f(INFO))) + 5, (top + bottom) / 2) == f(INFO))
+world.click(f(INFO))
+assert(world.opened == "fishing", "a tap opens the page")
 turn(false)
 assert(not line() and ns.HudRects().loot.b == plain)
 turn(true)
@@ -370,20 +374,263 @@ turn(true)
 assert(not line() and not feel and shown(SWITCH) and tap(YES) ~= "")
 world.addons = nil
 
+-- Hat, boots and gloves go with the pole, and only for a tap outside a fight.
+local HELM, LUCKY, WORN, BOOTS, ANGLER, MITTS, GRIPS, CAP = item(30, "Helm"), item(19972, "Lucky Fishing Hat"), item(7996, "Worn Fishing Hat"), item(31, "Boots"), item(19969, "Angler Boots"), item(32, "Mitts"), item(33, "Grips", 846), item(34, "Cap")
+for id, loc in pairs({ [30] = "HEAD", [19972] = "HEAD", [7996] = "HEAD", [34] = "HEAD", [31] = "FEET", [19969] = "FEET", [32] = "HAND", [33] = "HAND" }) do world.items[id] = { class = 4, sub = 1, loc = "INVTYPE_" .. loc } end
+world.items[19972].lines = { { leftText = "+5 " .. FISHING } }
+world.items[33].lines = { { leftText = FISHING .. " +2" } }
+-- A number after "Equip:" that is not Fishing, and a skill it only asks for.
+world.items[34].lines = { { leftText = "Equip: +40 Attack Power." }, { leftText = "Requires " .. FISHING .. " (100)" } }
+local function armor() return ("%s %s %s"):format(tostring(world.idOf(world.worn[1])), tostring(world.idOf(world.worn[8])), tostring(world.idOf(world.worn[10]))) end
+local function geared(bag) boot({ main = SWORD, off = SHIELD, armor = { [1] = HELM, [8] = BOOTS, [10] = MITTS }, bag = bag or { GOOD, CAP, WORN, LUCKY, ANGLER, GRIPS } }) turn(true) end
+geared()
+assert(tap(YES) == "equip 16 Big Iron Fishing Pole, equip 1 Lucky Fishing Hat, equip 8 Angler Boots, equip 10 Grips" and ids() == "21 nil" and armor() == "19972 19969 33", armor())
+assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield, equip 1 Helm, equip 8 Boots, equip 10 Mitts" and ids() == "10 11" and armor() == "30 31 32" and not ns.char.fishGear, "all of the old ones")
+-- In a fight the weapons only. The armour comes with the next tap after it, and the question on leaving asks for it.
+tap(SWITCH)
+world.fight(true)
+assert(tap(SWITCH) == "equip 16 Sword, equip 17 Shield" and armor() == "19972 19969 33" and icon():find("Fishingpole"))
+assert(tap(SWITCH) == "equip 16 Big Iron Fishing Pole" and tap(SWITCH) == "equip 16 Sword, equip 17 Shield")
+world.fight(false)
+assert(icon() == "item30" and tap(SWITCH) == "equip 1 Helm, equip 8 Boots, equip 10 Mitts" and not ns.char.fishGear and icon():find("Fishingpole"))
+tap(SWITCH)
+world.fight(true)
+tap(SWITCH)
+turn(false)
+world.fight(false)
+assert(shown(ASK) and f(ASK).text:GetText() == "Back to your gear?")
+world.fight(true)
+assert(tap(YES) == "" and ids() == "10 11" and armor() == "19972 19969 33", "never the pole by that button")
+assert(f(SWITCH).attrs.now == "pole", "and the switch is as it was")
+world.fight(false)
+turn(true)
+assert(f(ASK).attrs.kind == "enter" and tap(YES) == "equip 16 Big Iron Fishing Pole" and armor() == "19972 19969 33", "the question for the pole puts the pole on")
+turn(false)
+assert(f(ASK).text:GetText() == "Back to your weapons?" and tap(YES) == "equip 16 Sword, equip 17 Shield, equip 1 Helm, equip 8 Boots, equip 10 Mitts" and not ns.char.fishGear)
+-- Changed by hand: left alone. Sold: forgotten. A UI load keeps the rest.
+geared()
+tap(YES)
+world.macro("/equipslot 1 Cap")
+assert(not ns.char.fishGear.armor[1] and ns.char.fishGear.armor[8].on)
+bag, slot = find("Boots")
+if world.bags[bag][slot] ~= BOOTS then for at, link in pairs(world.bags[bag]) do if link == BOOTS then slot = at end end end
+world.bags[bag][slot] = nil
+world.fire("BAG_UPDATE_DELAYED")
+assert(not ns.char.fishGear.armor[8] and tap(SWITCH) == "equip 16 Sword, equip 17 Shield, equip 10 Mitts" and armor() == "34 19969 32")
+-- Nothing better in the bags, or nothing worn there before: that piece stays on and is not asked for.
+boot({ main = SWORD, armor = { [1] = LUCKY }, bag = { GOOD, WORN, ANGLER } })
+turn(true)
+assert(tap(YES) == "equip 16 Big Iron Fishing Pole, equip 8 Angler Boots" and tap(SWITCH) == "equip 16 Sword" and armor() == "19972 19969 nil" and not ns.char.fishGear)
+-- What an older version saved still goes back.
+boot({ main = GOOD, bag = { SWORD, SHIELD }, char = { fishGear = { main = SWORD, off = SHIELD, on = true } } })
+assert(tap(YES) == "equip 16 Sword, equip 17 Shield" and not ns.char.fishGear)
+
+-- Food: a button only when there was some as the mode opened. One tap eats one, none while eating or with the bonus on.
+local FOOD, BONUS = "ForeverGoFishingFood", 1249521
+local spells = C_Item.GetItemSpell
+C_Item.GetItemSpell = function(id) return "Food", id * 10 end
+boot({ main = GOOD, counts = { [8957] = 1 } })
+assert(not shown(FOOD))
+turn(true)
+assert(tap(FOOD) == "use item:8957 on nil")
+world.counts[6316] = 2
+world.fire("BAG_UPDATE_DELAYED")
+assert(tap(FOOD) == "use item:6316 on nil", "the simplest one")
+world.auras[63160] = { duration = 21, expirationTime = world.now + 21 }
+world.fire("UNIT_AURA", "player")
+assert(tap(FOOD) == "" and not red, "while eating")
+world.auras = { [BONUS] = { duration = 900, expirationTime = world.now + 900 } }
+world.fire("UNIT_AURA", "player")
+assert(tap(FOOD) == "" and not red, "with the bonus on")
+world.auras = {}
+world.fire("UNIT_AURA", "player")
+world.fight(true)
+assert(tap(FOOD) == "", "not in a fight")
+world.fight(false)
+world.counts = {}
+world.fire("BAG_UPDATE_DELAYED")
+assert(shown(FOOD) and tap(FOOD) == "" and red == "No fishing food", "the row stays as it is")
+turn(false)
+turn(true)
+assert(not shown(FOOD))
+C_Item.GetItemSpell = spells
+
+-- Two notices, once each.
+boot({ main = GOOD, bag = { SWORD }, size = 2, counts = { [6529] = 1 } })
+turn(true)
+local function throw(spell) world.fire("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", spell or 7620) end
+local function notice(what) local was = red red = nil return was == what end
+notice()
+throw()
+assert(notice(nil))
+world.bags[0][2] = AXE
+throw()
+assert(notice("Bags are full"))
+throw()
+assert(notice(nil), "not on every cast")
+world.bags[0][2] = nil
+throw()
+world.bags[0][2] = AXE
+throw(99)
+assert(notice(nil), "another channel")
+throw()
+assert(notice("Bags are full"))
+local function lure(ms) world.enchant = ms and { enchantID = 263, remainingTimeMs = ms, hasExpirationTime = true } or nil world.fire("WEAPON_ENCHANT_CHANGED") end
+lure(60000)
+world.now = world.now + 30
+lure()
+assert(notice(nil), "gone before its time")
+lure(60000)
+world.now = world.now + 60
+world.fight(true)
+lure()
+assert(notice("Lure is off"))
+world.fire("WEAPON_ENCHANT_CHANGED")
+assert(notice(nil))
+world.fight(false)
+lure(60000)
+world.worn[16] = SWORD
+world.now = world.now + 60
+lure()
+assert(notice(nil), "no pole on")
+
+-- The catch list: what went into the bags, for this visit, and still there to read afterwards.
+local slots
+GetNumLootItems = function() return #slots end
+GetLootSlotInfo = function(i) return "icon", "name", slots[i][2] end
+GetLootSlotLink = function(i) return slots[i][1] end
+local TROUT, BOOT = item(40, "Trout"), item(41, "Old Boot")
+local page
+local function build()
+	local rows, ui = {}, {}
+	for _, kind in ipairs({ "Section", "Info", "Toggle" }) do ui[kind] = function(a, b, c) rows[#rows + 1] = { kind, a, b, c } end end
+	page = { content = CreateFrame("Frame", nil, UIParent), y = 100, rows = {} }
+	page.content:SetSize(400, 100)
+	world.page.build(page, ui)
+	page.rows[1].refresh()
+	return rows
+end
+local function list()
+	page.rows[1].refresh()
+	local out = {}
+	for _, one in ipairs(world.frames) do if one.parent == page.content and one.count and one:IsVisible() then out[#out + 1] = one.name:GetText():match("%[(.-)%]") .. " " .. one.count:GetText() end end
+	return table.concat(out, ", ")
+end
+local function land(what, taken)
+	slots = what
+	world.fire("LOOT_READY", true)
+	world.fire("LOOT_READY", true)
+	for i = 1, taken or #what do world.fire("LOOT_SLOT_CLEARED", i) end
+	world.fire("LOOT_CLOSED")
+end
+world.boot, slots = world.boot, {}
+boot({ main = GOOD })
+local began = world.now
+turn(true)
+local rows = build()
+assert(list() == "")
+throw() throw()
+land({ { TROUT, 1 } })
+land({ { TROUT, 2 }, { BOOT, 1 } })
+land({ { BOOT, 1 }, { TROUT, 1 } }, 1)
+land({ { nil, 5 } })
+-- The loot told of again after a slot was emptied.
+slots = { { BOOT, 0 }, { BOOT, 0 } }
+world.fire("LOOT_READY", true)
+world.fire("LOOT_SLOT_CLEARED", 1)
+slots[1][2] = 9
+world.fire("LOOT_READY", true)
+world.fire("LOOT_SLOT_CLEARED", 1)
+world.fire("LOOT_CLOSED")
+fishing = false
+land({ { AXE, 1 } })
+fishing = true
+assert(list() == "Trout 3, Old Boot 2", list())
+world.fire("UI_ERROR_MESSAGE", 1, ERR_FISH_ESCAPED)
+world.now = world.now + 125
+turn(false)
+throw()
+land({ { TROUT, 1 } })
+world.fire("UI_ERROR_MESSAGE", 1, ERR_FISH_ESCAPED)
+world.now = world.now + 600
+local values = {}
+for _, row in ipairs(rows) do if row[1] == "Info" then values[#values + 1] = row[2] .. " " .. row[3]() end end
+assert(table.concat(values, ", ") == "Time 2 min, Casts 2, Got away 1, Caught 5" and list() == "Trout 3, Old Boot 2", table.concat(values, ", "))
+turn(true)
+assert(list() == "", "from zero with the next visit")
+turn(false)
+
+-- The sound switch. player: what is saved, temp: over it. Only what a temp value covers can change, and only with the switch on.
+local player, temp, reads = {}, {}, 0
+local getCVar = GetCVar
+GetCVar = function(name)
+	if name:find("^Sound_") then reads = reads + 1 end
+	return temp[name] or player[name] or "1"
+end
+local MUSIC, SFX, MASTER = "Sound_MusicVolume", "Sound_SFXVolume", "Sound_MasterVolume"
+local function cvars()
+	C_CVar = { SetTempCVar = function(name, v) temp[name] = v world.fire("CVAR_UPDATE", name, v) end, RemoveTempCVar = function(name) temp[name] = nil world.fire("CVAR_UPDATE", name, player[name] or "1") end }
+end
+local function volumes() local out = {} for name, v in pairs(temp) do if name:find("^Sound_") then out[#out + 1] = name:match("_(%a+)Volume") .. "=" .. v end end table.sort(out) return table.concat(out, " ") end
+player = { [MUSIC] = "0.4", Sound_AmbienceVolume = "0.6", Sound_DialogVolume = "0", [SFX] = "0.5", [MASTER] = "0.8" }
+local saved = "0.4 0.6 0 0.5 0.8"
+local function own() return ("%s %s %s %s %s"):format(player[MUSIC], player.Sound_AmbienceVolume, player.Sound_DialogVolume, player[SFX], player[MASTER]) end
+boot({ main = GOOD })
+cvars()
+turn(true)
+assert(volumes() == "" and reads == 0 and not ns.FishingQuiet(), "off at first, and then nothing is even read")
+ns.FishingQuiet(true)
+assert(volumes() == "Ambience=0.150 Music=0.100 SFX=1.000" and ns.FishingLoud() == 1 and own() == saved, volumes())
+turn(false)
+assert(volumes() == "" and not ns.FishingLoud() and own() == saved, "back with the mode")
+turn(true)
+ns.FishingQuiet(false)
+assert(volumes() == "" and own() == saved and not ns.db.fishQuiet, "back with the switch")
+ns.FishingQuiet(true)
+world.fight(true)
+turn(false)
+assert(volumes() == "", "in a fight too")
+world.fight(false)
+turn(true)
+-- The player's own change while the mode is open wins.
+player[MUSIC] = "0.9"
+world.fire("CVAR_UPDATE", MUSIC, "0.9")
+assert(volumes() == "Ambience=0.150 SFX=1.000" and GetCVar(MUSIC) == "0.9")
+turn(false)
+assert(volumes() == "" and player[MUSIC] == "0.9")
+-- Ours still there after a UI load: taken off first, never made quieter twice.
+turn(true)
+local db = ForeverGoDB
+local early = C_CVar
+local boots = world.boot
+world.boot = function(spec) spec.db = db C_CVar = early return boots(spec) end
+boot({ main = GOOD, upright = true })
+world.boot = boots
+cvars()
+assert(volumes() == "Ambience=0.150 Music=0.225 SFX=1.000", volumes())
+turn(false)
+assert(volumes() == "")
+-- Beside the other addon, which writes back what it finds.
+world.addons = { SchmendrickFishingForever = true }
+turn(true)
+assert(volumes() == "")
+world.addons = nil
+GetCVar = getCVar
+
 -- Their places: in line, clear of the stick, the wheel, the stances and the custom buttons, and a tap reaches them.
 for _, forms in ipairs({ 0, 3, 7 }) do
 	for _, n in ipairs({ 0, 2, 6 }) do
 		local list = {}
 		for i = 1, n do list[i] = { kind = "spell", id = 100 + i, name = "Spell " .. 100 + i } end
-		boot({ main = SWORD, bag = { GOOD }, forms = forms, char = { quickSeed = 1, quick = { n = n, v = 3, slotless = 1, list = list }, wheelSets = { v = 1, migrated = 1 }, layout = {} } })
+		boot({ main = SWORD, bag = { GOOD }, forms = forms, counts = n == 2 and { [4594] = 1 } or nil, char = { quickSeed = 1, quick = { n = n, v = 3, slotless = 1, list = list }, wheelSets = { v = 1, migrated = 1 }, layout = {} } })
 		turn(true)
 		world.channeling = FISHING
 		world.update()
 		local boxes, W, H = {}, ns.Screen()
 		local L = ns.FISHING_DP
-		for i = 1, 3 do
+		for i = 1, 4 do
 			local button = ns.FishRow.buttons[i]
-			do
+			if n == 2 or i ~= 3 then
 				local l, t, r, b = world.rect(button)
 				assert(l >= ns.Dp(L.latch) - 0.01 and b <= H - ns.Dp(L.wheel) and t >= H - ns.Dp(L.controls), "over the stick and the wheel, under the cast bar")
 				assert(world.at((l + r) / 2, (t + b) / 2) == button)
@@ -393,7 +640,7 @@ for _, forms in ipairs({ 0, 3, 7 }) do
 		for i = 1, forms do boxes[#boxes + 1] = { world.rect(f("ForeverywhereTouchStance" .. i)) } end
 		for i = 1, n do boxes[#boxes + 1] = { world.rect(f("ForeverywhereTouchQuick" .. i)) } end
 		boxes[#boxes + 1] = { world.rect(f(ASK)) }
-		assert(#boxes == forms + n + 4)
+		assert(#boxes == forms + n + (n == 2 and 5 or 4))
 		for i, a in ipairs(boxes) do
 			assert(a[1], ("%d stances, %d buttons: %d has no place"):format(forms, n, i))
 			assert(a[1] >= 0 and a[3] <= W + 0.01)
@@ -413,7 +660,7 @@ for _, open in ipairs({ true, false }) do
 end
 
 -- Any window of the game lies over them.
-for _, name in ipairs({ SWITCH, LURE, AGAIN, ASK, YES, INFO }) do assert(f(name):GetFrameStrata() == "LOW", name) end
+for _, name in ipairs({ SWITCH, LURE, AGAIN, FOOD, ASK, YES, INFO }) do assert(f(name):GetFrameStrata() == "LOW", name) end
 
 -- Every language has every text.
 for code, texts in pairs(ns.FishRow.STRINGS) do for key in pairs(ns.FishRow.STRINGS.enUS) do assert(texts[key], code .. ": " .. key) end end
