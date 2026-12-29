@@ -15,9 +15,9 @@ PATCH="${PATCH-$ROOT/tools/patches/lsfg-vk-delta-motion.patch}"
 OUT_LIB="${OUT_LIB:-$ROOT/app/src/main/jniLibs/arm64-v8a/liblsfg-vk-layer.so}"
 SRC="$OUT/src"
 
-# path | url | commit. v1.0.4-android and the submodules it records; dxbc's recorded address is gone, GameNative's fork has the commit.
+# path | url | commit. v1.0.5-android and the submodules it records; dxbc's recorded address is gone, GameNative's fork has the commit.
 PINS=(
-    ".|https://github.com/GameNative/lsfg-vk-android.git|ea1e3f9cf1196cfda7d75fadfdd51616b388e021"
+    ".|https://github.com/GameNative/lsfg-vk-android.git|d33caceb5e26cc6773834c00b4eb570ad4906272"
     "thirdparty/dxbc|https://github.com/GameNative/dxbc.git|78ab59a8aaeb43cd1b0a5e91ba86722433a10b78"
     "thirdparty/pe-parse|https://github.com/trailofbits/pe-parse.git|31ac5966503689d5693cd9fb520bd525a8710e17"
     "thirdparty/toml11|https://github.com/ToruNiina/toml11.git|be08ba2be2a964edcdb3d3e3ea8d100abc26f286"
