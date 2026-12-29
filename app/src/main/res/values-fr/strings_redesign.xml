@@ -115,6 +115,7 @@
     <string name="fw_driver_note_added">Ajouté par vous</string>
     <string name="fw_driver_note_newer">Plus récent</string>
     <string name="fw_driver_note_newest">Le plus récent</string>
+    <string name="fw_driver_note_untested">Pas encore testé</string>
     <string name="fw_wrapper_tip">Relie le jeu et le pilote</string>
     <string name="fw_fine_tuning">Réglages fins</string>
     <string name="fw_fine_tuning_changed">%1$d modifiés</string>

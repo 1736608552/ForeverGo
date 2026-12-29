@@ -115,6 +115,7 @@
     <string name="fw_driver_note_added">Adăugat de tine</string>
     <string name="fw_driver_note_newer">Mai nou</string>
     <string name="fw_driver_note_newest">Cel mai nou</string>
+    <string name="fw_driver_note_untested">Încă netestat</string>
     <string name="fw_wrapper_tip">Leagă jocul de driver</string>
     <string name="fw_fine_tuning">Reglaj fin</string>
     <string name="fw_fine_tuning_changed">%1$d modificate</string>

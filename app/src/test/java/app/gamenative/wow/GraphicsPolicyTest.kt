@@ -25,7 +25,7 @@ class GraphicsPolicyTest {
     private val otherAdreno = mapOf("Adreno" to "Adreno", "Adreno 710" to "Adreno (TM) 710", "Adreno 720" to "Adreno (TM) 720",
         "Adreno 732" to "Adreno (TM) 732").mapValues { GpuProfile.forRenderer(it.value, 34) }
     private val adreno = listOf(GpuProfile.ADRENO_722, GpuProfile.ADRENO_740, GpuProfile.ADRENO_750, GpuProfile.ADRENO_8XX,
-        GpuProfile.ADRENO_830, GpuProfile.ADRENO_840, GpuProfile.ADRENO_85X, GpuProfile.QUEST) + otherAdreno.values
+        GpuProfile.ADRENO_830, GpuProfile.ADRENO_840, GpuProfile.ADRENO_845, GpuProfile.ADRENO_85X, GpuProfile.QUEST) + otherAdreno.values
     private val panVkMali = GpuProfile.forRenderer("Mali-G715 MC7", 34)
     private val oldMali = GpuProfile.forRenderer("Mali-G78", 30)
     private val immortalis = GpuProfile.forRenderer("Immortalis-G925", 35)
@@ -309,6 +309,33 @@ class GraphicsPolicyTest {
         // Other GPUs can't pick it, and keep their driver and flags.
         (adreno - gpu).forEach { assertEquals(it.label, plan(it), plan(it, build)) }
         (all - gpu).forEach { assertFalse(it.label, plan(it, build).env.contains("flushall")) }
+    }
+
+    @Test fun adreno845RunsOnThePhonesDriverUntilTheDownloadIsPicked() {
+        val build = "Turnip-Banners-A8xx-20261223-r3-a845"
+        val second = "$build-0123456789ab"
+        listOf(build, second, "Turnip Gen8 V41").forEach { addDriver(it, declared = it.removeSuffix("-0123456789ab")) }
+        fun detect(model: Int) = GpuProfile.forRenderer("Adreno (TM) $model", 36)
+        val gpu = detect(845)
+        assertEquals("Adreno 845", gpu.label)
+        assertEquals(GraphicsDrivers.SYSTEM, plan(gpu).driver)
+        assertFalse(plan(gpu).env.contains("TU_DEBUG"))
+        listOf(build, second).forEach {
+            assertEquals(it, plan(gpu, it).driver)
+            assertEquals(it, "noconform,flushall", plan(gpu, it).env("TU_DEBUG"))
+        }
+        assertEquals("V41 keeps the 8xx flags", "noconform,sysmem,nolrz", plan(gpu, "Turnip Gen8 V41").env("TU_DEBUG"))
+        // V32 doesn't know the 845, so an earlier pick goes back to Automatic.
+        listOf(GpuProfile.ADRENO_8XX.driver, GraphicsDrivers.V32_FGFIX).forEach { assertEquals(it, plan(gpu), plan(gpu, it)) }
+
+        for ((model, label) in mapOf(825 to "Adreno 8xx", 830 to "Adreno 830", 840 to "Adreno 840")) {
+            assertEquals(label, detect(model).label)
+            assertEquals(label, "Turnip-V32-kgsl-RP6sched", plan(detect(model)).driver)
+            assertEquals(label, "noconform,sysmem", plan(detect(model)).env("TU_DEBUG"))
+        }
+        assertEquals("Adreno 850", detect(850).label)
+        assertEquals(GraphicsDrivers.SYSTEM, plan(detect(850)).driver)
+        (adreno - gpu).forEach { assertEquals(it.label, plan(it), plan(it, build)) }
     }
 
     @Test fun gen8BuildsAlwaysRunWithoutLrz() {

@@ -115,6 +115,7 @@
     <string name="fw_driver_note_added">Tilføjet af dig</string>
     <string name="fw_driver_note_newer">Nyere</string>
     <string name="fw_driver_note_newest">Nyeste</string>
+    <string name="fw_driver_note_untested">Ikke testet endnu</string>
     <string name="fw_wrapper_tip">Forbinder spil og driver</string>
     <string name="fw_fine_tuning">Finjustering</string>
     <string name="fw_fine_tuning_changed">%1$d ændret</string>

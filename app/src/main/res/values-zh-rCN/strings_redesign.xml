@@ -115,6 +115,7 @@
     <string name="fw_driver_note_added">由你添加</string>
     <string name="fw_driver_note_newer">较新</string>
     <string name="fw_driver_note_newest">最新</string>
+    <string name="fw_driver_note_untested">尚未测试</string>
     <string name="fw_wrapper_tip">连接游戏与驱动</string>
     <string name="fw_fine_tuning">精细调节</string>
     <string name="fw_fine_tuning_changed">已改 %1$d 项</string>

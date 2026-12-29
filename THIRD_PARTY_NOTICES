@@ -599,4 +599,5 @@ https://github.com/StevenMXZ/Adreno-Tools-Drivers and https://github.com/arusias
 Turnip-Banners-A8xx-20261223-r3, for the Adreno 850, comes from https://github.com/jaredgei/wow-forever-android (GPL-3.0),
 commit 2751f9345a7e993053cc8d4c6b8db00634322f10. jaredgei built it from Mesa 874418e5f7 (mostly MIT) with the Adreno 8xx patches of
 https://github.com/The412Banner/Banners-Turnip (GPL-3.0). The build script is tools/build_turnip_a850.sh in that commit, and the
-ZIP carries the licence texts.
+ZIP carries the licence texts. Turnip-Banners-A8xx-20261223-r3-a845, for the Adreno 845, is the same build with a chip entry added,
+from commit f1f941082c3e22240192edf8f8f2d82f87c91d52 with the script in that commit.

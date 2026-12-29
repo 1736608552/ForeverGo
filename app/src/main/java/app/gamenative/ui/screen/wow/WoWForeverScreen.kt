@@ -203,6 +203,12 @@ internal data class GpuProfile(
         val ADRENO_85X = GpuProfile("System", "", "1280x720", "Adreno 850", "Adreno 850 or newer")
 
         /**
+         * Adreno 845 (Snapdragon 8 Elite Gen 6, e.g. Xiaomi 18 Pro): the device's own driver, because neither bundled V32 has
+         * this chip's id. The flags are for a Turnip the player picks, the same as on the other 8xx.
+         */
+        val ADRENO_845 = GpuProfile("System", "noconform,sysmem", "1280x720", "Adreno 845", "Snapdragon 8 Elite Gen 6 / Adreno 845")
+
+        /**
          * An Adreno without a profile of its own, such as the 710, 720 and 732, or one whose renderer gives no [model].
          * It runs on the 740's settings but isn't named or treated as a confirmed 740.
          */
@@ -275,6 +281,7 @@ internal data class GpuProfile(
             val board = if (model == null) hardware else ""
             return when {
                 isAdreno85x(renderer) -> ADRENO_85X
+                model == "845" -> ADRENO_845
                 model == "830" || chip.contains("SM8750", true) -> ADRENO_830
                 model == "840" || chip.contains("SM8850", true) -> ADRENO_840
                 // "sun" is the 8 Elite's board name. A chip we know under another name wins over it.

@@ -115,6 +115,7 @@
     <string name="fw_driver_note_added">직접 추가함</string>
     <string name="fw_driver_note_newer">더 새 버전</string>
     <string name="fw_driver_note_newest">최신</string>
+    <string name="fw_driver_note_untested">아직 테스트되지 않음</string>
     <string name="fw_wrapper_tip">게임과 드라이버를 연결</string>
     <string name="fw_fine_tuning">세부 조정</string>
     <string name="fw_fine_tuning_changed">%1$d개 변경</string>

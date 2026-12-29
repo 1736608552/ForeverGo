@@ -115,6 +115,7 @@
     <string name="fw_driver_note_added">Додано вами</string>
     <string name="fw_driver_note_newer">Новіший</string>
     <string name="fw_driver_note_newest">Найновіший</string>
+    <string name="fw_driver_note_untested">Ще не перевірено</string>
     <string name="fw_wrapper_tip">Зв\'язок гри та драйвера</string>
     <string name="fw_fine_tuning">Тонке налаштування</string>
     <string name="fw_fine_tuning_changed">Змінено: %1$d</string>

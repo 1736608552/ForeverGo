@@ -48,20 +48,28 @@ internal object TurnipCatalog {
         "https://raw.githubusercontent.com/jaredgei/wow-forever-android/2751f9345a7e993053cc8d4c6b8db00634322f10/tools/drivers/turnip-banners-a8xx-20261223-r3.zip",
         "46c7e73e036c720ba26324c6800ca0c71cd941f13d6e1ee1544bf7017f274416")
 
+    // The same build with an entry for the Adreno 845. The 850 keeps the file it was tested with upstream.
+    const val BANNERS_845_NAME = "$BANNERS_NAME-a845"
+    private val banners845 = Build(BANNERS_845_NAME,
+        "https://raw.githubusercontent.com/jaredgei/wow-forever-android/f1f941082c3e22240192edf8f8f2d82f87c91d52/tools/drivers/turnip-banners-a8xx-20261223-r3-a845.zip",
+        "35b0e2a56c2329b749563fe2b1f4050c41222277a90017074a671788068e00c7")
+
     // Use the original profile. Its driver can change after the player makes a selection.
     fun options(gpu: GpuProfile, pageSize: Long): List<Build> = when {
         gpu in adreno8xx -> if (pageSize == 4096L) listOf(previous) + gen8 else gen8
         gpu == GpuProfile.ADRENO_85X -> listOf(banners, rutabaga)
+        // V41 has the 845's chip id too. V38 and Rutabaga don't.
+        gpu == GpuProfile.ADRENO_845 -> listOf(banners845, gen8.last())
         // The 740, the 750 and every Adreno that falls back to the 740's settings.
         gpu.isAdreno && gpu.driver == DEFAULT_DRIVER -> older
         else -> emptyList()
     }
 
     fun isKnown(name: String): Boolean = name == previous.name || name == rutabaga.name || name == banners.name ||
-        gen8.any { it.name == name } || older.any { it.name == name }
+        name == banners845.name || gen8.any { it.name == name } || older.any { it.name == name }
 
-    /** The TU_DEBUG [driver] can't do without, or null to use the profile's. Without flushall this one hangs the GPU on entering the world. */
-    fun flags(driver: String): String? = "noconform,flushall".takeIf { driver.replace(ALTERNATE_ID, "") == banners.name }
+    /** The TU_DEBUG [driver] can't do without, or null to use the profile's. Without flushall these hang the 850 on entering the world. */
+    fun flags(driver: String): String? = "noconform,flushall".takeIf { driver.replace(ALTERNATE_ID, "") in setOf(banners.name, banners845.name) }
 
     // Recheck known builds on ZIP import and after preferences are restored on another phone.
     fun matchesProfile(name: String, gpu: GpuProfile): Boolean = !isKnown(name) || options(gpu, 4096).any { it.name == name }
