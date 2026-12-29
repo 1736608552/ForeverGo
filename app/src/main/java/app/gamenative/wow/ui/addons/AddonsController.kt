@@ -256,7 +256,7 @@ class AddonsController internal constructor(
     }
 
     private fun updateByItself() {
-        if (gameRunning()) return
+        if (gameRunning() || !AddonAutoUpdate.isOn(context)) return
         installed.orEmpty().filter { it.updateAvailable && it.installed?.updatesByItself == true }.forEach(::update)
     }
 

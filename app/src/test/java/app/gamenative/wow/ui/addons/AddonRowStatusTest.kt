@@ -236,6 +236,32 @@ class AddonRowStatusTest {
     }
 
     @Test
+    fun untilTheSettingIsTurnedOnOnlyATapReplacesABuildPutInByHand() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        context.getSharedPreferences("wow_settings", Context.MODE_PRIVATE).edit().clear().commit()
+        val build = "## Interface: 16001\n## Title: Alpha\n## Version: 9-dev\n"
+        File(addonsDir, "Alpha/Alpha.toc").writeText(build)
+        controller.updateOnOpen()
+        controller.refreshInstalled()
+        waitFor { settled() }
+        assertTrue(controller.jobs.isEmpty())
+        assertEquals(build, toc("Alpha"))
+        assertEquals(RowStatus.UPDATE, status("Alpha"))
+
+        controller.update(listing("Alpha"))
+        waitFor { settled() && status("Alpha") == RowStatus.UPDATED }
+        assertFalse(toc("Alpha") == build)
+    }
+
+    @Test
+    fun turningTheSettingOffWhileTheListIsReadStopsTheUpdate() {
+        controller.updateOnOpen()
+        AddonAutoUpdate.set(ApplicationProvider.getApplicationContext(), false)
+        waitFor { settled() }
+        assertTrue(controller.jobs.isEmpty())
+    }
+
+    @Test
     fun anUpdateTheGameOvertakesLeavesTheOldVersion() {
         names.forEach { held[it] = CountDownLatch(1) }
         val before = toc("Alpha")
