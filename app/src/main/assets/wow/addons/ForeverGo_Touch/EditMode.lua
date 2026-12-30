@@ -519,8 +519,6 @@ function EM.SetVisible(id, on)
 	push(id, "visible")
 	local place = ns.Place(id)
 	place.visible = on and true or false
-	-- def.v: the version of the place's data, for an element whose older places need a change at login.
-	if def.v then place.v = def.v end
 	ns.SetPlace(id, place)
 	syncMover(def)
 	notify()
