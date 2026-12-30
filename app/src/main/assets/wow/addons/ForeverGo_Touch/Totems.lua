@@ -195,7 +195,7 @@ ns.Element({
 -- Its first place ---------------------------------------------------------------------------------------------------------------------
 -- What the bar stays off when it first gets a place: { l, t, r, b }, UIParent units. The other layout's buttons count too, so that a switch
 -- between wheel and grid puts nothing under it.
-local HUD = { "player", "pet", "target", "focus", "party", "tabs", "tracker", "buff", "debuff", "minimap", "chat", "cast" }
+local HUD = { "player", "pet", "target", "focus", "party", "raid", "tabs", "tracker", "buff", "debuff", "minimap", "chat", "cast" }
 local function taken()
 	local out = {}
 	local function add(l, t, r, b) if l then out[#out + 1] = { l, t, r, b } end end
@@ -218,7 +218,7 @@ local function taken()
 	end
 	local rects = ns.HudRects()
 	for _, key in ipairs(HUD) do
-		local box = rects[key]
+		local box = rects[key] or {}
 		add(box.l, box.t, box.r, box.b)
 	end
 

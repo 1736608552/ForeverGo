@@ -62,7 +62,7 @@ ns.DEFAULTS = {
 	beacon = true,
 	wheel = true, wheelFold = false, wheelRow3Hide = true, wheelEmptyFade = true, wheelShadow = true, wheelHoldMove = true,
 	quickButtons = true, lockButtons = false, petCluster = true,
-	hudHideBars = true, hudUnitFrames = true, winSideFit = true, itemMenu = true, touchStyle = true, padStyle = true,
+	hudHideBars = true, hudUnitFrames = true, hudOneBox = true, winSideFit = true, itemMenu = true, touchStyle = true, padStyle = true,
 	feelTargeting = true, feelCamera = true, autoLoot = true, bigNameplates = false, hideTutorials = true, castOnDown = false,
 	questSteps = true, blizzInteract = false, stickLock = false, questBg = 0.35, questBgFade = true,
 }

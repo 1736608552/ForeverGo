@@ -330,6 +330,7 @@ local function condition(text)
 		local value = one:match("^@") and true or nil
 		if one == "exists" then value = world.target elseif one == "noexists" then value = not world.target
 		elseif one == "harm" then value = world.target elseif one == "combat" then value = world.combat elseif one == "nocombat" then value = not world.combat
+		elseif one == "group" then value = not not world.group
 		elseif one == "pet" then value = world.pet elseif one == "vehicleui" then value = world.vehicle
 		elseif one == "channeling" then value = not not world.channeling
 		elseif one:match("^channeling:") then value = world.channeling == one:match(":(.+)$")

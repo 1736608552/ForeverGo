@@ -153,7 +153,7 @@ end
 local function isHidden(def) return ns.Place(def.id).visible == false end
 
 local function shownInEdit(def)
-	if not def.frame or ns.Fixed(def) then return false end
+	if not def.frame or ns.Fixed(def) or def.when and not def.when() then return false end
 	if not def.removable then return true end
 
 	return def.frame:IsShown() or isHidden(def)
@@ -531,7 +531,8 @@ function EM.Reset(id)
 	if not (S.open and def) then return end
 
 	push(id, "reset")
-	setRaw(id, nil)
+	-- An empty place is its default; without one def.from's place would count again.
+	setRaw(id, def.from and {} or nil)
 	-- def.resets: settings that belong to the element alone, back to their defaults with its place.
 	for _, key in ipairs(def.resets or {}) do ns.Set(key, ns.DEFAULTS[key]) end
 	syncMover(def, true)

@@ -163,9 +163,14 @@ local function logged()
 	return out
 end
 
+-- The box on its own (Hud.lua, hudOneBox off): only the tracked quests, and no box without one.
+local function apart() return ns.HudApart ~= nil and ns.HudApart() end
+
+function api.Empty() return apart() and #watched() == 0 end
+
 function api.List()
 	local list = watched()
-	if #list > 0 then return list end
+	if #list > 0 or apart() then return list end
 
 	return logged()
 end
@@ -600,7 +605,10 @@ function api.Build()
 
 	local list = api.List()
 	paintHeader(#list)
-	if not InCombatLockdown() then return layout(list) end
+	if not InCombatLockdown() then
+		if apart() then box:SetShown(#list > 0 and ns.On("questBox")) end
+		return layout(list)
+	end
 
 	repaint(list)
 	ns.AfterCombat("quests:build", api.Build)
@@ -619,11 +627,14 @@ end
 -- saved one that never counted.
 local function hasPlace(place) return place.point ~= nil and place.h ~= nil end
 
-function api.Hidden() return (ns.Place and ns.Place("quests") or {}).visible == false end
+-- The box on its own has its own place; until it gets one, the place in the one box counts.
+local function ownPlace() return ns.Place and ns.Place(apart() and "apart:quests" or "quests") or {} end
+
+function api.Hidden() return ownPlace().visible == false end
 
 -- Where the box goes: the player's place, else the left column's rect.
 function api.Rect(column)
-	local place = ns.Place and ns.Place("quests") or {}
+	local place = ownPlace()
 	if not hasPlace(place) then return column end
 
 	local W, H = ns.Screen()
@@ -639,7 +650,7 @@ local function hide()
 end
 
 -- Hud.lua calls this out of combat from applyChrome: a rect places and shows the box, nil hides it. Hidden in our Edit Mode, it is placed
--- all the same: its mover there covers the frame.
+-- all the same: its mover there covers the frame. So it is for Blizzard's tracker in a box of its own.
 function api.Place(rect)
 	if InCombatLockdown() then return ns.AfterCombat("quests:place", function() api.Place(rect) end) end
 	if not rect then return hide() end
@@ -649,7 +660,7 @@ function api.Place(rect)
 	box:ClearAllPoints()
 	box:SetPoint("TOPLEFT", UIParent, "TOPLEFT", rect.l / s, -rect.t / s)
 	box:SetSize(dp(W_DP), rect.h / s)
-	if api.Hidden() then return hide() end
+	if api.Hidden() or not ns.On("questBox") then return hide() end
 
 	box:Show()
 	placed = true
@@ -716,14 +727,17 @@ end)
 
 -- Our Edit Mode: a drag, Visible, the background's opacity (the panel's slider) and its faded edges. Until the first drag the box
 -- is in the left column in place of the party frames and has the column's height. It does not scale.
-api.def = ns.Element({
-	id = "quests", name = "Quest box", frame = box, default = {}, v = PLACE_V,
+-- "apart:quests" is the box on its own. blizz: Fishing.lua, Totems.lua and the fade already have this frame from "quests".
+local function element(id, on, from) return ns.Element({
+	id = id, name = "Quest box", frame = box, default = {}, v = PLACE_V, from = from, blizz = on or nil, when = function() return apart() == on end,
 	note = function(place) return hasPlace(place) and "Stays where you put it." or "Follows the left column until moved." end,
 	height = function() return ns.HudRects().tracker.h end,
 	setting = { key = "questBg", label = "Background" }, option = { key = "questBgFade", label = "Faded edges" },
 	resets = { "questBg", "questBgFade" },
 	apply = function() if ns.HudChrome then ns.HudChrome() end end,
-})
+}) end
+element("apart:quests", true, "quests")
+api.def = element("quests", false)
 
 for _, event in ipairs(EVENTS) do ns.Listen(event, api.Schedule) end
 ns.Listen("FWT_SETTING", function(key)
