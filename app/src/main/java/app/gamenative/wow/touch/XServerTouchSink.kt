@@ -21,7 +21,7 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
     private val held = mutableSetOf<XKeycode>()
     private var pendingRelease: Runnable? = null
     private var pendingPress: Runnable? = null
-    private val controlHeld = mutableSetOf<XKeycode>()
+    private val controlMods = mutableListOf<XKeycode>()
     private var controlRelease: Runnable? = null
     private val buttons = mutableSetOf<MouseButton>()
     private val latches = mutableMapOf<XKeycode, LatchMode>()
@@ -35,7 +35,7 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
         flushPending()
         val (mods, key) = chord
         InputRouting.log("tap ${(mods + key).joinToString("+") { it.name.removePrefix("KEY_") }}")
-        val pressed = mods.filter { held.add(it) }
+        val pressed = mods.filter(::holdFree)
         pressed.forEach { xServer.injectKeyPress(it) }
         // Chord keys are tracked in `held` while down so releaseAll can always find them.
         val press = Runnable { if (held.add(key)) xServer.injectKeyPress(key) }
@@ -55,6 +55,9 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
         }
     }
 
+    /** Whether [mod] is ours to press and let go: a real keyboard's key that is down stays the player's. */
+    private fun holdFree(mod: XKeycode) = !xServer.isKeyDown(mod) && held.add(mod)
+
     private fun flushPending() {
         val release = pendingRelease ?: return
         handler.removeCallbacks(release)
@@ -65,7 +68,8 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
 
     override fun keyDown(key: XKeycode) {
         if (!enabled) return
-        if (!held.add(key)) return
+        // Pressed by a control key at this moment: from now on the player's.
+        if (!held.add(key)) { controlMods.remove(key); return }
         xServer.injectKeyPress(key)
     }
 
@@ -149,15 +153,16 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
         InputRouting.log("control $control")
         if (BuildConfig.DEV) DevLog.session("control $control")
         controlRelease?.let { handler.removeCallbacks(it); it.run() }
-        val pressed = listOf(XKeycode.KEY_CTRL_L, XKeycode.KEY_SHIFT_L).filter { controlHeld.add(it) && held.add(it) }
+        listOf(XKeycode.KEY_CTRL_L, XKeycode.KEY_SHIFT_L).filterTo(controlMods, ::holdFree)
         val key = control.key
         // Modifiers first: a key pressed before Ctrl+Shift reaches the game as a plain key and the binding never fires.
-        pressed.forEach { xServer.injectKeyPress(it) }
-        if (controlHeld.add(key)) xServer.injectKeyPress(key)
+        controlMods.forEach { xServer.injectKeyPress(it) }
+        xServer.injectKeyPress(key)
         val release = Runnable {
             controlRelease = null
-            if (controlHeld.remove(key)) xServer.injectKeyRelease(key)
-            pressed.asReversed().forEach { if (controlHeld.remove(it) && held.remove(it)) xServer.injectKeyRelease(it) }
+            xServer.injectKeyRelease(key)
+            controlMods.asReversed().forEach { if (held.remove(it)) xServer.injectKeyRelease(it) }
+            controlMods.clear()
         }
         controlRelease = release
         handler.postDelayed(release, TouchSpec.TAP_HOLD_MS)

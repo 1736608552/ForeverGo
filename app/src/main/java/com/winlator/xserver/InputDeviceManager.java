@@ -6,6 +6,9 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.ViewConfiguration;
 
+import androidx.collection.ArrayMap;
+import androidx.collection.ArraySet;
+
 import app.gamenative.wow.debug.DebugParts;
 import app.gamenative.wow.debug.DebugTimeline;
 
@@ -33,6 +36,8 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
     private int changedId;
     private long changedAt;
     private boolean pressMissed;
+    // The windows each held key was pressed in. More than one when it repeated while another window had the focus.
+    private final ArrayMap<Byte, ArraySet<Window>> keyWindows = new ArrayMap<>();
     private final XServer xServer;
     private final Handler autoRepeatHandler = new Handler(Looper.getMainLooper());
     private byte currentRepeatingKeycode;
@@ -317,22 +322,14 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
         // Any new key press ends the previous key's repeat, as on a real keyboard.
         autoRepeatHandler.removeCallbacks(autoRepeatRunnable);
 
-        Window focusedWindow = xServer.windowManager.getFocusedWindow();
-        if (focusedWindow == null) return;
-        updatePointWindow();
-
-        Window eventWindow = null;
-        Window child = null;
-        if (focusedWindow.isAncestorOf(pointWindow)) {
-            eventWindow = pointWindow.getAncestorWithEventId(Event.KEY_PRESS, focusedWindow);
-            child = eventWindow.isAncestorOf(pointWindow) ? pointWindow : null;
-        }
+        Window eventWindow = getKeyWindow(Event.KEY_PRESS);
         if (eventWindow == null) {
-            if (!focusedWindow.hasEventListenerFor(Event.KEY_PRESS)) return;
-            eventWindow = focusedWindow;
+            logKey(keycode, true, null);
+            return;
         }
-
-        if (!eventWindow.attributes.isEnabled()) return;
+        Window child = eventWindow.isAncestorOf(pointWindow) ? pointWindow : null;
+        if (!keyWindows.containsKey(keycode)) keyWindows.put(keycode, new ArraySet<>());
+        if (keyWindows.get(keycode).add(eventWindow)) logKey(keycode, true, eventWindow);
 
         Bitmask keyButMask = getKeyButMask();
         short x = xServer.pointer.getX();
@@ -365,29 +362,55 @@ public class InputDeviceManager implements Pointer.OnPointerMotionListener, Keyb
             autoRepeatHandler.removeCallbacks(autoRepeatRunnable);
         }
 
-        Window focusedWindow = xServer.windowManager.getFocusedWindow();
-        if (focusedWindow == null) return;
         updatePointWindow();
-
-        Window eventWindow = null;
-        Window child = null;
-        if (focusedWindow.isAncestorOf(pointWindow)) {
-            eventWindow = pointWindow.getAncestorWithEventId(Event.KEY_RELEASE, focusedWindow);
-            child = eventWindow.isAncestorOf(pointWindow) ? pointWindow : null;
+        // The program that saw the press has to see the release, or it takes the key for held. Wine hides the game's window for some
+        // milliseconds after a new size, and by then the focus is on its desktop: another program.
+        boolean sent = false;
+        ArraySet<Window> pressedIn = keyWindows.remove(keycode);
+        if (pressedIn != null) for (Window window : pressedIn) {
+            if (xServer.windowManager.getWindow(window.id) != window) continue;
+            sendKeyRelease(keycode, window);
+            sent = true;
         }
-        if (eventWindow == null) {
-            if (!focusedWindow.hasEventListenerFor(Event.KEY_RELEASE)) return;
-            eventWindow = focusedWindow;
-        }
+        if (sent) return;
 
-        if (!eventWindow.attributes.isEnabled()) return;
+        Window window = getKeyWindow(Event.KEY_RELEASE);
+        if (window != null) sendKeyRelease(keycode, window);
+        else logKey(keycode, false, null);
+    }
 
-        Bitmask keyButMask = getKeyButMask();
+    private void sendKeyRelease(byte keycode, Window window) {
+        logKey(keycode, false, window);
+        Window child = window.isAncestorOf(pointWindow) ? pointWindow : null;
         short x = xServer.pointer.getX();
         short y = xServer.pointer.getY();
-        short[] localPoint = eventWindow.rootPointToLocal(x, y);
+        short[] localPoint = window.rootPointToLocal(x, y);
+        window.sendEvent(Event.KEY_RELEASE, new KeyRelease(keycode, xServer.windowManager.rootWindow, window, child, x, y, localPoint[0], localPoint[1], getKeyButMask()));
+    }
 
-        eventWindow.sendEvent(Event.KEY_RELEASE, new KeyRelease(keycode, xServer.windowManager.rootWindow, eventWindow, child, x, y, localPoint[0], localPoint[1], keyButMask));
+    /** The window that gets keys now, or null. */
+    private Window getKeyWindow(int eventId) {
+        Window focusedWindow = xServer.windowManager.getFocusedWindow();
+        if (focusedWindow == null) return null;
+        updatePointWindow();
+
+        Window window = focusedWindow.isAncestorOf(pointWindow) ? pointWindow.getAncestorWithEventId(eventId, focusedWindow) : null;
+        if (window == null && focusedWindow.hasEventListenerFor(eventId)) window = focusedWindow;
+        return window != null && window.attributes.isEnabled() ? window : null;
+    }
+
+    /** Modifiers and F keys only: any other key can be something the player types. */
+    private void logKey(byte keycode, boolean pressed, Window to) {
+        if (!DebugTimeline.on) return;
+        for (XKeycode key : XKeycode.values()) {
+            if (key.getId() != keycode) continue;
+            if (!Keyboard.isModifier(keycode) && !key.name().matches("KEY_F\\d+")) return;
+            Window focus = xServer.windowManager.getFocusedWindow();
+            String target = to == null ? "no window" : "window " + to.id + (to.attributes.isMapped() ? "" : " (hidden)");
+            DebugParts.input.line("X key " + key.name().substring(4) + (pressed ? " down" : " up") + " to " + target + ", focus " + (focus == null ? "none" : focus.id)
+                + ", other modifiers " + Long.toHexString(xServer.keyboard.getModifiersMask().getBits()));
+            return;
+        }
     }
 
     private Bitmask createPointerEventMask() {
