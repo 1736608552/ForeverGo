@@ -10,8 +10,6 @@ Hold your phone upright and fish with one hand. Tap **Fishing mode** in the **Qu
 - Your phone vibrates on a bite. You can turn that off.
 - The **Fishing** page in the ForeverGo settings shows what you caught. There you can also choose quieter music and a clearer splash.
 
-When you switch the mode on, the app tells you that it may break Blizzard's terms. We are not sure. You use it at your own risk.
-
 ## New: Virtual pad
 
 The game is in the upper part of the screen, with an on-screen controller below it. Choose **Virtual pad** under **Play with**. Its settings page lets you change the layout, the size of the buttons and sticks, and the camera speed. [lucasvllima](https://github.com/lucasvllima) made this in [#56](https://github.com/racha/ForeverGo/pull/56).
