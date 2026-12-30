@@ -46,6 +46,11 @@ class SessionReducer(private val attachedAt: Long) {
     private var mismatchAt = -1L
     private var defer = false
     private var lastReload = -1L
+    // The beacon says touch or not, so a key for Controller or Desktop that fell into a loading screen goes unnoticed. After a change the
+    // interface style of the next load tells, once: the player may have switched the styles off.
+    private var unproven = false
+    private var gone = false
+    private var checkStyle = false
 
     private fun wanted() = sessionMode(uiMode, handoff, pads)
 
@@ -61,6 +66,8 @@ class SessionReducer(private val attachedAt: Long) {
         lastSend = now
         mismatchAt = -1L
         defer = false
+        unproven = now > attachedAt
+        checkStyle = false
 
         return SessionStep(changed = true, send = control())
     }
@@ -99,6 +106,7 @@ class SessionReducer(private val attachedAt: Long) {
     fun tick(now: Long, beacon: BeaconState?): SessionStep {
         if (pendingSince >= 0 && now - pendingSince >= TouchSpec.PAD_DEBOUNCE_MS) return commit(now)
         if (beacon == null) {
+            gone = true
             if (blindSent || now - attachedAt < BLIND_RESEND_MS) return SessionStep()
             blindSent = true
             lastSend = now
@@ -106,9 +114,18 @@ class SessionReducer(private val attachedAt: Long) {
             return SessionStep(send = control())
         }
         val touch = mode == SessionMode.TOUCH
+        if (gone && unproven) {
+            checkStyle = !touch
+            unproven = false
+        }
+        gone = false
         if (beacon.session == touch) {
             mismatchAt = -1L
             defer = false
+            if (checkStyle && !beacon.typing) {
+                checkStyle = false
+                if (beacon.padUi != (mode == SessionMode.PAD)) return SessionStep(send = control()).also { lastSend = now }
+            }
             // The addon asks (beacon reload bit) when its loaded mode addon is not this mode's: touch code taints Blizzard's gamepad
             // UI, so only a reload into ForeverGo_Controller gives clean face buttons. Also after its voice button Edit Mode saves.
             // The gap stops a bit that stays set from reloading in a loop. Typing, an open Edit Mode or the hub hold it: a reload

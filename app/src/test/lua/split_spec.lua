@@ -148,10 +148,13 @@ command("SESSION_PAD")
 assert(cvars.InputDeviceInterfaceStyle == "1" and ns.styleWritten and ns.reloadWanted and bit(ns, 24), "desktop -> pad asks for a reload")
 ns = boot("pad")
 assert(not ns.styleWritten and not ns.reloadWanted and not bit(ns, 24), "the reload finds the style: no other reload")
--- The boot itself may still fix a wrong style (a crash, an old Config.wtf): that is the load the UI is built from, no reload.
+-- The boot itself may still fix a wrong style (a crash, a mode chosen in the loading screen). Dev 263 showed that this load's UI is
+-- built for the old one: one reload, and none after it.
 cvars.InputDeviceInterfaceStyle = "0"
 ns = boot("pad")
-assert(cvars.InputDeviceInterfaceStyle == "1" and not ns.styleWritten and not ns.reloadWanted, "a boot write asks for no reload")
+assert(cvars.InputDeviceInterfaceStyle == "1" and ns.styleWritten and ns.reloadWanted and bit(ns, 24), "a boot write asks for a reload")
+ns = boot("pad", ns.char)
+assert(not ns.reloadWanted and not bit(ns, 24), "and the next load for none")
 
 -- (a, c) A pad boot loads ForeverGo_Controller and touches no Blizzard frame, hook or Edit Mode API.
 ns = boot("pad")

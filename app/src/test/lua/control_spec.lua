@@ -283,7 +283,61 @@ assert(not ns.Session() and ns.SessionKind() == "pad" and ns.Secure.attrs.sessio
 
 writes = bootSession({ session = { v = "pad", at = 2000 } }, { v = "touch", at = 1000 }, "0")
 assert(writes == 1 and cvars.InputDeviceInterfaceStyle == "1", "a different style is still written once")
-assert(not ns.styleWritten and not ns.reloadWanted, "the boot write asks for no reload (no loop)")
+assert(ns.styleWritten and ns.reloadWanted, "this load's UI was built for the other style: it asks for a reload")
+writes = bootSession(ForeverGoCharDB, { v = "touch", at = 1000 }, "0")
+assert(writes == 1 and not ns.reloadWanted, "a style that does not hold asks no second time (no loop)")
+
+-- Dev 263, 06:51:51: Virtual pad, and back to Touch nine seconds later in the loading screen. The key is lost there, but Settings.lua
+-- has the new mode already (a new size of the screen writes it), so the load comes up in Touch with the pad's style. And the other
+-- way round, and with Desktop, which shares its style with Touch and its addon with the controller.
+local function reload(launch) return bootSession(ForeverGoCharDB, launch, cvars.InputDeviceInterfaceStyle) end
+for _, case in ipairs({ { "touch", "pad", "0", "1" }, { "pad", "touch", "1", "0" }, { "desktop", "pad", "0", "1" }, { "pad", "desktop", "1", "0" } }) do
+	local first, chosen, style, other = table.unpack(case)
+	local name = first .. ", " .. chosen .. ", " .. first
+	clock = 5000
+	bootSession({}, { v = first, at = 5000 }, style)
+	assert(not ns.reloadWanted, name .. ": a plain start asks for nothing")
+	clock = 5010
+	click(nil, "SESSION_" .. chosen:upper())
+	assert(cvars.InputDeviceInterfaceStyle == other, name .. ": written live")
+	writes = reload({ v = first, at = 5019 })
+	assert(ns.SessionKind() == first and writes == 1 and cvars.InputDeviceInterfaceStyle == style, name .. ": the last choice is loaded")
+	assert(ns.reloadWanted, name .. ": but its UI is the other style's, so one more reload")
+	writes = reload({ v = first, at = 5019 })
+	assert(ns.SessionKind() == first and writes == 0 and not ns.reloadWanted, name .. ": which is the last")
+	-- The same again in the same run.
+	clock = 5030
+	click(nil, "SESSION_" .. chosen:upper())
+	reload({ v = first, at = 5039 })
+	assert(ns.reloadWanted, name .. ": a second quick switch counts anew")
+	-- Another live switch before that reload came, and back in its loading screen.
+	clock = 5050
+	click(nil, "SESSION_" .. chosen:upper())
+	reload({ v = first, at = 5059 })
+	assert(ns.reloadWanted, name .. ": also when the reload before it never came")
+	reload({ v = first, at = 5059 })
+	assert(not ns.reloadWanted, name .. ": and rests again")
+end
+
+-- Tapping back and forth in the loading screens: each load asks for the last choice's, and the first quiet one ends it.
+bootSession({}, { v = "touch", at = 5000 }, "0")
+for n = 1, 6 do
+	local mode = n % 2 == 1 and "pad" or "touch"
+	reload({ v = mode, at = 5000 + n })
+	assert(ns.SessionKind() == mode and ns.reloadWanted, "tap " .. n)
+end
+reload({ v = "touch", at = 5006 })
+assert(ns.SessionKind() == "touch" and cvars.InputDeviceInterfaceStyle == "0" and not ns.reloadWanted, "quiet after the last tap")
+
+-- In a fight the style waits, and with it the reload it asks for.
+bootSession({}, { v = "touch", at = 5000 }, "0")
+lockdown = true
+writes = reload({ v = "pad", at = 5010 })
+assert(writes == 0 and not ns.reloadWanted, "nothing in the fight")
+lockdown = false
+ns.Fire("PLAYER_REGEN_ENABLED")
+assert(cvars.InputDeviceInterfaceStyle == "1" and ns.reloadWanted, "the right style and one reload after it")
+assert(reload({ v = "pad", at = 5010 }) == 0 and not ns.reloadWanted, "then rest")
 
 writes = bootSession({ session = { v = "pad", at = 1000 } }, { v = "touch", at = 3000 }, "0")
 assert(writes == 0 and ns.Session() and ns.SessionKind() == "touch" and ns.Secure.shown == true, "a newer launch mode wins")

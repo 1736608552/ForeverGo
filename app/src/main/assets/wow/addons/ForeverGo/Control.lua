@@ -138,8 +138,11 @@ local function setFollow()
 	setTemp("cameraSmoothTrackingStyle", "0")
 end
 
--- A style written after FWT_READY leaves this load's UI built for the other style (the gamepad UI comes up tainted), so it asks
--- for a reload (ns.styleWritten). Plain SetCVar, not temp: the reload must find the new value, or it would write and ask again.
+-- A style written here leaves this load's UI built for the other style (the gamepad UI comes up tainted), so it asks for a reload
+-- (ns.styleWritten). Also at FWT_READY: a mode chosen while the UI was loading comes in with the style of the one before, and the
+-- controller's action bar then stayed on the touch screen. A style that is wrong again after the reload it asked for does not hold,
+-- and asks no second time (char.styleAsked). Plain SetCVar, not temp: the reload must find the new value, or it would write and ask
+-- again.
 -- The app rewrites Config.wtf for the mode at every launch, so a saved value never outlives the session.
 local styleReady
 
@@ -152,12 +155,17 @@ local function setStyle(live)
 	local types = Enum and Enum.InputDeviceInterfaceType
 	local want = tostring(mouse and (types and types.Mkb or 0) or (types and types.Gamepad or 1))
 	local have = GetCVar("InputDeviceInterfaceStyle")
-	if tostring(have) == want then return end
+	local char = ns.char or {}
+	if tostring(have) == want then
+		if not live then char.styleAsked = nil end
+		return
+	end
 
 	if ns.debugOn then ns.DebugCVar("InputDeviceInterfaceStyle") end
 	pcall(SetCVar, "InputDeviceInterfaceStyle", want)
-	if not live then return end
+	if not live and char.styleAsked == want then return end
 
+	char.styleAsked = not live and want or nil
 	ns.styleWritten = true
 	ns.UpdateReload()
 end
@@ -173,8 +181,8 @@ ns.Listen("FWT_ENABLED", function(on)
 			ns.Secure:SetShown(on)
 		end)
 	end
-	local live = styleReady
-	ns.AfterCombat("style", function() setStyle(live) end)
+	-- Before FWT_READY it is a guess, which the one below settles.
+	if styleReady then ns.AfterCombat("style", function() setStyle(true) end) end
 	ns.AfterCombat("follow", setFollow)
 end)
 
