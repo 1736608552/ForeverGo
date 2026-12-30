@@ -221,30 +221,54 @@ old.layout = { quests = { point = "CENTER", x = 40, y = 30 } }
 boot(old)
 inColumn("a leftover place")
 
--- Visible off from before this version never hid the box: it is visible again, once, also in a draft and in the layouts to copy.
+-- Visible off from Beta 5.5 (saved as visible = false alone) took the box off the screen from the next login on: an update does not bring it
+-- back, on the wheel and the grid, alone and in a group, in one box or on its own. Nor in a draft or in the layouts to copy.
 local function hidden() return { quests = { visible = false }, ["blz:chat"] = { visible = false } } end
-local past = newChar()
-past.buttonPlaces, past.layout, past.draft = 4, hidden(), { layout = hidden(), base = hidden(), t = 1 }
-boot(past, nil, { layouts = { ["Realm-Other"] = { name = "Other", realm = "Realm", layout = hidden() } } })
-assert(box:IsShown(), "an old Visible off: still on the screen")
-inColumn("an old Visible off")
-for name, layout in pairs({ saved = ns.char.layout, draft = ns.char.draft.layout, base = ns.char.draft.base, copy = ns.db.layouts["Realm-Other"].layout }) do
-	assert(dump(layout.quests) == "{visible=true}" and dump(layout["blz:chat"]) == "{visible=false}", name .. ": only the quest box, only visible")
-end
-local once = dump(ns.char)
-boot(ns.char, nil, ns.db)
-assert(dump(ns.char) == once and box:IsShown(), "a second load changes nothing")
-EM.Enter()
-EM.SetVisible("quests", false)
-EM.Save()
-EM.Exit()
-for i = 1, 2 do
-	boot(ns.char, nil, ns.db)
-	assert(not box:IsShown() and ns.char.layout.quests.visible == false, "Visible off from now on stays off, reload " .. i)
-end
-assert(ns.db.layouts["Realm-Me"].layout.quests.visible == false, "and in the layout to copy")
+for _, mode in ipairs(MODES) do
+	for _, oneBox in ipairs({ true, false }) do
+		local function say(what) return mode .. (oneBox and ", one box: " or ", on its own: ") .. what end
+		local id = oneBox and "quests" or "apart:quests"
+		start(mode)
+		local past, db = ns.char, ns.db
+		for place, saved in pairs(hidden()) do past.layout[place] = saved end
+		past.draft = { layout = hidden(), base = hidden(), t = 1 }
+		db.layouts = { ["Realm-Other"] = { name = "Other", realm = "Realm", layout = hidden() } }
+		db.settings.values.hudOneBox = oneBox
+		local before = dump(past) .. dump(db.layouts)
+		for i = 1, 2 do
+			boot(past, nil, db)
+			assert(ns.HudApart() == not oneBox, say("the switch"))
+			assert(not box:IsShown() and dump(ns.char) .. dump(ns.db.layouts) == before, say("still off, saved data as it was, login " .. i))
+			for _, tab in ipairs({ "quests", "group" }) do
+				grouped, world.group, ns.char.hudTab = true, true, tab
+				ns.Fire("GROUP_ROSTER_UPDATE")
+				ns.Fire("QUEST_LOG_UPDATE")
+				world.update()
+				assert(not box:IsShown(), say("still off in a group, tab " .. tab))
+			end
+			grouped, world.group, ns.char.hudTab = false, nil, nil
+			ns.Fire("GROUP_ROSTER_UPDATE")
+			world.update()
+			assert(not box:IsShown(), say("and alone again"))
+		end
 
--- Unfinished work with the new Visible off is still off when it is resumed after a reload.
+		-- Visible on in Edit Mode brings it back, in the column, for good.
+		EM.Enter()
+		EM.SetVisible(id, true)
+		assert(box:IsShown(), say("Visible on"))
+		inColumn(say("Visible on"))
+		EM.Save()
+		EM.Exit()
+		boot(ns.char, nil, ns.db)
+		assert(box:IsShown(), say("back after a reload"))
+		inColumn(say("back after a reload"))
+		assert(ns.db.layouts["Realm-Me"].layout[id].visible == true, say("and in the layout to copy"))
+		EM.CopyFrom("Realm-Other")
+		assert(not box:IsShown() or not oneBox and ns.char.layout[id] ~= nil, say("a copied Visible off counts"))
+	end
+end
+
+-- Unfinished work with Visible off is still off when it is resumed after a reload.
 boot(newChar())
 EM.Enter()
 EM.SetVisible("quests", false)
@@ -255,8 +279,8 @@ EM.Enter()
 assert(not box:IsShown(), "the draft is resumed")
 EM.Discard()
 
--- Without that old setting this version's login writes exactly what a login without the quest box's code writes.
-for name, layout in pairs({ none = {}, visible = { quests = { visible = true } }, other = { ["blz:chat"] = { visible = false } } }) do
+-- A login writes exactly what a login without the quest box's code writes.
+for name, layout in pairs({ none = {}, visible = { quests = { visible = true } }, off = hidden() }) do
 	local function saved(files)
 		local char, all = newChar(), world.FILES
 		char.layout = {}
