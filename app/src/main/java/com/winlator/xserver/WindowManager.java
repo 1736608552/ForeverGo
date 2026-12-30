@@ -217,10 +217,9 @@ public class WindowManager extends XResourceManager {
             triggerOnReplaceWindowContent(window, oldContent);
         }
 
-        // Wine's desktop keeps the size it started with: the picture follows the program's window that fills it.
+        // Wine's desktop can get a new size much later: the picture follows the program's window that fills it.
         Window parent = window.getParent();
-        boolean filledScreen = screenFollowsGame && resized && parent != null && parent.getParent() == rootWindow && window.getX() == 0 && window.getY() == 0
-                && window.getWidth() == screenInfo.width && window.getHeight() == screenInfo.height;
+        boolean filledScreen = screenFollowsGame && resized && parent != null && parent.getParent() == rootWindow && fillsScreen(window);
 
         boolean moved = window.getX() != x || window.getY() != y;
 
@@ -340,7 +339,28 @@ public class WindowManager extends XResourceManager {
     }
 
     public Window findPointWindow(short rootX, short rootY) {
-        return findPointWindow(rootWindow, rootX, rootY);
+        Window window = findPointWindow(rootWindow, rootX, rootY);
+        if (window != rootWindow || !screenFollowsGame) return window;
+        Window child = getChildPastLateDesktop(rootX, rootY);
+        return child != null ? findPointWindow(child, rootX, rootY) : window;
+    }
+
+    /**
+     * Wine's desktop can keep the last screen's size until the next input: Wine holds its request back until it has read the answer to the one
+     * before. A window that fills the screen shows that the desktop is late, so its edge does not count. Only Wine may size it.
+     */
+    private Window getChildPastLateDesktop(short rootX, short rootY) {
+        for (Window desktop : rootWindow.getChildren()) {
+            if (!desktop.attributes.isMapped()) continue;
+            for (Window child : desktop.getChildren()) {
+                if (child.attributes.isMapped() && fillsScreen(child)) return desktop.getChildByCoords(rootX, rootY);
+            }
+        }
+        return null;
+    }
+
+    private boolean fillsScreen(Window window) {
+        return window.getX() == 0 && window.getY() == 0 && window.getWidth() == screenInfo.width && window.getHeight() == screenInfo.height;
     }
 
     private Window findPointWindow(Window window, short rootX, short rootY) {

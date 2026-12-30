@@ -80,7 +80,7 @@ class InputDeviceManagerPressTest {
         return dir.walkTopDown().filter { it.isFile }.flatMap { it.readLines() }.filter { " input " in it }.map { it.substringAfter(" I ") }.toList()
     }
 
-    /** One way to the lines of the miss on the phone: a desktop that is still too low when the finger comes down. Not proven to be it. */
+    /** Only where the screen does not follow the game's window. Where it does: InputDeviceManagerLateDesktopTest. */
     @Test
     fun `a press below a desktop that is too low is lost, and the log says where it went`() {
         desktop.height(200)
