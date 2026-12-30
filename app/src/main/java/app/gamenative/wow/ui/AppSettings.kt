@@ -248,11 +248,14 @@ internal fun CreditsPage(onOpen: (SettingsPage) -> Unit, onBack: () -> Unit) {
     Text(stringResource(R.string.fw_about_project), style = Fw.Secondary)
 }
 
-/** Settings, App, Credits and licenses, License texts: THIRD_PARTY_NOTICES, which the build puts in the assets. */
+/** Settings, App, Credits and licenses, License texts: THIRD_PARTY_NOTICES, then LICENSE. The build puts both in the assets. */
 @Composable
 internal fun LicensesPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    val blocks = remember { context.assets.open("THIRD_PARTY_NOTICES").bufferedReader().use { it.readText() }.trim().split(Regex("\\n{2,}")).filter { it != "---" } }
+    val blocks = remember {
+        val (notices, license) = listOf("THIRD_PARTY_NOTICES", "LICENSE").map { name -> context.assets.open(name).bufferedReader().use { it.readText() }.trim() }
+        "$notices\n\n# LICENSE\n\n$license".split(Regex("\\n{2,}")).filter { it != "---" }
+    }
     SettingsPageHeader(stringResource(R.string.fw_set_license_texts), onBack)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 21.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -224,24 +224,24 @@ android {
 
 }
 
-/** Puts the one THIRD_PARTY_NOTICES of the repository in the assets: some licences ask for their notice in every copy of the app. */
+/** Puts the repository's own LICENSE and THIRD_PARTY_NOTICES in the assets: the GPL and others ask for their text in every copy of the app. */
 abstract class CopyNotices : DefaultTask() {
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val notices: RegularFileProperty
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val notices: ConfigurableFileCollection
 
     @get:OutputDirectory
     abstract val assets: DirectoryProperty
 
     @TaskAction
     fun copy() {
-        notices.get().asFile.copyTo(assets.file("THIRD_PARTY_NOTICES").get().asFile, overwrite = true)
+        notices.forEach { it.copyTo(assets.file(it.name).get().asFile, overwrite = true) }
     }
 }
 
 androidComponents {
     onVariants { variant ->
-        val copy = tasks.register<CopyNotices>("copyNotices${variant.name.replaceFirstChar { it.uppercase() }}") { notices = rootProject.file("THIRD_PARTY_NOTICES") }
+        val copy = tasks.register<CopyNotices>("copyNotices${variant.name.replaceFirstChar { it.uppercase() }}") { notices.from(rootProject.files("LICENSE", "THIRD_PARTY_NOTICES")) }
         variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyNotices::assets)
     }
 }

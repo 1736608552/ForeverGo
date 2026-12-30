@@ -241,18 +241,21 @@ open class SettingsScreenTest {
         }
     }
 
-    /** What the MIT licence asks for: its notice is in the app. The page shows the repository's own file, and Back goes to the page before. */
+    /** What the GPL and the MIT licence ask for: their text is in the app. The page shows the repository's own files, and Back goes to the page before. */
     @Test
     fun theLicenseTextsAreInTheApp() {
-        val notices = context.assets.open("THIRD_PARTY_NOTICES").bufferedReader().use { it.readText() }
-        assertEquals(File("../THIRD_PARTY_NOTICES").readText(), notices)
+        listOf("LICENSE", "THIRD_PARTY_NOTICES").forEach { name ->
+            assertEquals(File("../$name").readText(), context.assets.open(name).bufferedReader().use { it.readText() })
+        }
 
         open("App")
         row("Credits and licenses").performScrollTo().performClick()
         listOf("We Have Phones", "DroidDeck").forEach { row(it).performScrollTo().assertExists() }
         row("License texts").performScrollTo().performClick()
-        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Copyright (c) 2026 ashmerra", substring = true))
-        rule.onNodeWithText("Copyright (c) 2026 ashmerra", substring = true).assertIsDisplayed()
+        listOf("Copyright (c) 2026 ashmerra", "15. Disclaimer of Warranty.").forEach {
+            rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(it, substring = true))
+            rule.onNodeWithText(it, substring = true).assertIsDisplayed()
+        }
         systemBack()
         row("We Have Phones").assertExists()
         systemBack()
