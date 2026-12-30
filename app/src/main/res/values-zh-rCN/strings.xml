@@ -813,7 +813,7 @@
     <string name="fw_tuning_shader_hud_detail">DXVK 在编译着色器时会在游戏中显示提示。</string>
     <string name="fw_about_made_by">ForeverGo 由 HouseLegend 开发</string>
     <string name="fw_about_built_on">基于以下项目构建</string>
-    <string name="fw_about_built_on_note">ForeverGo 基于以下开源项目构建，均采用 GPL-3.0 协议。感谢所有为它们做出贡献的开发者。</string>
+    <string name="fw_about_built_on_note">ForeverGo 基于以下开源项目构建。感谢所有为它们做出贡献的开发者。</string>
     <string name="fw_more_turnip">更多 Turnip 版本</string>
     <string name="fw_turnip_note">适用于此 GPU 配置的实验性下载项。在上方选择已安装的驱动即可在下次启动时试用。选择“自动”可撤销更改。</string>
     <string name="fw_turnip_confirm">要从 GitHub 上的 %2$s 下载 %1$s 吗？这将添加第三方图形代码。ForeverGo 会在安装前检查该文件。选用后可能会导致卡死或渲染错误。您当前选择的驱动保持不变。</string>

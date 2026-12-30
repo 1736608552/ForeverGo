@@ -789,7 +789,7 @@
     <string name="fw_tuning_shader_hud_detail">DXVK가 셰이더를 컴파일하는 동안 게임 내에 안내를 표시합니다.</string>
     <string name="fw_about_made_by">ForeverGo는 HouseLegend가 제작했습니다</string>
     <string name="fw_about_built_on">기반 프로젝트</string>
-    <string name="fw_about_built_on_note">ForeverGo는 모두 GPL-3.0인 이 오픈소스 프로젝트들을 바탕으로 만들어졌습니다. 이를 만들어 주신 모든 분들께 감사드립니다.</string>
+    <string name="fw_about_built_on_note">ForeverGo는 이 오픈소스 프로젝트들을 바탕으로 만들어졌습니다. 이를 만들어 주신 모든 분들께 감사드립니다.</string>
     <string name="fw_more_turnip">더 많은 Turnip 버전</string>
     <string name="fw_turnip_note">이 GPU 프로필용 실험적 다운로드입니다. 다음 실행에서 사용해 보려면 위에서 설치된 드라이버를 선택하세요. 되돌리려면 자동을 사용하세요.</string>
     <string name="fw_turnip_confirm">GitHub의 %2$s에서 %1$s을(를) 다운로드하시겠습니까? 타사 그래픽 코드가 추가됩니다. ForeverGo는 설치 전에 파일을 검사합니다. 선택 시 멈춤이나 렌더링 오류가 발생할 수 있습니다. 현재 선택된 드라이버는 유지됩니다.</string>

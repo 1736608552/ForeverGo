@@ -221,4 +221,5 @@
     <string name="fw_set_made_by_tip">GitHub 열기</string>
     <string name="fw_set_credits">제작진 및 라이선스</string>
     <string name="fw_set_credits_tip">ForeverGo의 바탕이 된 프로젝트</string>
+    <string name="fw_set_license_texts">라이선스 전문</string>
 </resources>

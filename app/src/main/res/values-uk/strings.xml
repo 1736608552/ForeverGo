@@ -789,7 +789,7 @@
     <string name="fw_tuning_shader_hud_detail">DXVK показує сповіщення в грі під час компіляції шейдерів.</string>
     <string name="fw_about_made_by">ForeverGo створено HouseLegend</string>
     <string name="fw_about_built_on">Створено на основі</string>
-    <string name="fw_about_built_on_note">ForeverGo спирається на ці проєкти з відкритим вихідним кодом, усі під ліцензією GPL-3.0. Дякуємо кожному, хто їх створив.</string>
+    <string name="fw_about_built_on_note">ForeverGo спирається на ці проєкти з відкритим вихідним кодом. Дякуємо кожному, хто їх створив.</string>
     <string name="fw_more_turnip">Більше версій Turnip</string>
     <string name="fw_turnip_note">Експериментальні завантаження для цього профілю GPU. Виберіть встановлений драйвер вище, щоб спробувати його під час наступного запуску. Використовуйте «Автоматично», щоб скасувати зміну.</string>
     <string name="fw_turnip_confirm">Завантажити %1$s від %2$s із GitHub? Це додасть сторонній графічний код. ForeverGo перевіряє файл перед встановленням. Після вибору він може спричиняти зависання або помилки відображення. Ваш поточний драйвер залишиться вибраним.</string>

@@ -221,4 +221,5 @@
     <string name="fw_set_made_by_tip">Deschide GitHub</string>
     <string name="fw_set_credits">Mulțumiri și licențe</string>
     <string name="fw_set_credits_tip">Proiectele pe care se bazează ForeverGo</string>
+    <string name="fw_set_license_texts">Textele licențelor</string>
 </resources>

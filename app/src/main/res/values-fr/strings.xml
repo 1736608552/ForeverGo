@@ -789,7 +789,7 @@
     <string name="fw_tuning_shader_hud_detail">DXVK affiche une mention dans le jeu pendant la compilation des shaders.</string>
     <string name="fw_about_made_by">ForeverGo est créé par HouseLegend</string>
     <string name="fw_about_built_on">Basé sur</string>
-    <string name="fw_about_built_on_note">ForeverGo repose sur ces projets open source, tous sous licence GPL-3.0. Merci à toutes les personnes qui les ont bâtis.</string>
+    <string name="fw_about_built_on_note">ForeverGo repose sur ces projets open source. Merci à toutes les personnes qui les ont bâtis.</string>
     <string name="fw_more_turnip">Plus de versions de Turnip</string>
     <string name="fw_turnip_note">Téléchargements expérimentaux pour ce profil GPU. Sélectionnez un pilote installé ci-dessus pour l\'essayer au prochain lancement. Utilisez Automatique pour annuler le changement.</string>
     <string name="fw_turnip_confirm">Télécharger %1$s de %2$s sur GitHub ? Cela ajoute du code graphique tiers. ForeverGo vérifie le fichier avant de l\'installer. Une fois sélectionné, il peut provoquer des blocages ou des erreurs d\'affichage. Votre pilote actuel reste sélectionné.</string>

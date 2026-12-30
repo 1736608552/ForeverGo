@@ -221,4 +221,5 @@
     <string name="fw_set_made_by_tip">Apre GitHub</string>
     <string name="fw_set_credits">Crediti e licenze</string>
     <string name="fw_set_credits_tip">I progetti su cui si basa ForeverGo</string>
+    <string name="fw_set_license_texts">Testi delle licenze</string>
 </resources>

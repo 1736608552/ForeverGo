@@ -560,6 +560,43 @@ tools/dev-components.sha256.
 Thanks to goldenpipes for the Pixel 9 Pro XL report and the GameNative wrapper
 and BCn configuration proposed in https://github.com/racha/ForeverGo/pull/2.
 
+## libadrenotools and liblinkernsbypass
+
+**Libraries:** libadrenotools, which loads a custom Adreno driver, and liblinkernsbypass, which it uses
+**Author:** Billy Laws
+**Source (upstream):** https://github.com/bylaws/libadrenotools and https://github.com/bylaws/liblinkernsbypass
+**Source (used here):** https://github.com/Pipetto-crypto/libadrenotools, commit 8483dfdaa2abf97ee89ad0e5f337e7b508550c6b, and
+https://github.com/Pipetto-crypto/liblinkernsbypass, commit b10d48548d608dfca38ffc449d0350335b2f3737
+**Local changes:** `tools/patches/linkernsbypass-bti-mprotect.patch` and `tools/patches/hook-impl-resolve-on-first-use.patch`
+
+They are built into `libextras.so` and `libvulkan_renderer.so`, and ship as `libhook_impl.so` and `libmain_hook.so`. The Vulkan
+wrapper archives above carry builds of their own. Both libraries have this licence:
+
+BSD 2-Clause License
+
+Copyright (c) 2021, Billy Laws
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 ## Turnip V32 (patched)
 
 turnip-gen8-fgfix.zip is Mesa's Turnip driver built from whitebelyash/mesa-unified revision

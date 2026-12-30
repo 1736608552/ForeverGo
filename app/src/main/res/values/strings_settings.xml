@@ -79,4 +79,5 @@
     <string name="fw_set_made_by_tip">Opens GitHub</string>
     <string name="fw_set_credits">Credits and licenses</string>
     <string name="fw_set_credits_tip">The projects ForeverGo is built on</string>
+    <string name="fw_set_license_texts">License texts</string>
 </resources>

@@ -221,4 +221,5 @@
     <string name="fw_set_made_by_tip">Відкриє GitHub</string>
     <string name="fw_set_credits">Подяки та ліцензії</string>
     <string name="fw_set_credits_tip">Проєкти, на яких побудовано ForeverGo</string>
+    <string name="fw_set_license_texts">Тексти ліцензій</string>
 </resources>
