@@ -20,6 +20,25 @@ ForeverGo installs WoW Forever from Blizzard's servers, signs you in and runs th
 
 The game runs as Blizzard's own Windows ARM64 client under Wine with DXVK. Adreno GPUs use a Turnip driver or the phone's own. [Arm Mali and Immortalis](MALI.md), Xclipse and PowerVR support is experimental.
 
+## New in Beta 6
+
+<img src=".github/readme/beta6.jpg" alt="Fishing mode on an upright phone, and the Virtual pad on a foldable with the game on the top half and the controller on the bottom half" width="900">
+
+- **Fishing mode:** hold your phone upright and fish with one hand.
+- **Virtual pad:** made for foldables, with the game on the top half and an on-screen controller on the bottom half. The foldable view is an illustration.
+
+Both modes are off until you switch them on in **Settings → Controls → Extra modes**. Start the game again after that.
+
+The Quest box moves in Edit Mode, and party, raid and quests can have a box each.
+
+<img src=".github/readme/quest-box.gif" alt="Dragging the Quest box to another place in Edit Mode" width="720">
+
+You can also put the gear's menu in your order: hold an entry, then drag it.
+
+<img src=".github/readme/gear-menu.gif" alt="Holding Character in the gear's menu and dragging it to another place" width="560">
+
+Everything else is in the [release notes](https://github.com/racha/ForeverGo/releases/tag/v0.0.1-beta.6%2B600).
+
 ## Install
 
 1. Download `ForeverGo-<version>.apk` from the [latest release](https://github.com/racha/ForeverGo/releases/latest).

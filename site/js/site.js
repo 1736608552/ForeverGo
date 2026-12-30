@@ -66,3 +66,40 @@
 		preload.src = pad.dataset.src;
 	}
 }
+
+// Clips play over their still picture while they are in view. Nothing loads before that, or at all with reduced motion.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+	document.querySelectorAll('[data-clip]').forEach((link) => {
+		const video = document.createElement('video');
+		const toggle = document.createElement('button');
+		let stopped = false;
+
+		Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'none', src: link.dataset.clip });
+		video.setAttribute('aria-hidden', 'true');
+		Object.assign(toggle, { type: 'button', className: 'clip-toggle', hidden: true });
+
+		const label = () => {
+			toggle.textContent = stopped ? '▶' : '❚❚';
+			toggle.setAttribute('aria-label', stopped ? 'Play clip' : 'Pause clip');
+		};
+		// A phone that refuses to autoplay keeps the still picture.
+		const play = () => video.play().catch(() => {});
+
+		label();
+		video.addEventListener('playing', () => { video.classList.add('on'); toggle.hidden = false; });
+		toggle.addEventListener('click', () => {
+			stopped = !stopped;
+			label();
+			if (stopped) video.pause();
+			else play();
+		});
+		link.append(video);
+		link.after(toggle);
+
+		new IntersectionObserver((entries) => {
+			const { isIntersecting } = entries.at(-1);
+			if (isIntersecting && !stopped) play();
+			else video.pause();
+		}, { threshold: 0.3 }).observe(link);
+	});
+}
