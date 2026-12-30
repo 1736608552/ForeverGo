@@ -31,6 +31,9 @@ object FishingMode {
     // This game still has to turn upright by itself.
     @Volatile private var waits = false
 
+    /** Fishing mode is currently upright, or still waiting to turn upright when the player enters the world. */
+    val active get() = on || waits
+
     fun wanted(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
 
     fun setWanted(context: Context, wanted: Boolean) {
