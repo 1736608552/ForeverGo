@@ -10,7 +10,7 @@ local NEWS = {
 		"Virtual pad: the game above, an on-screen controller below. Turn it on in the same place.",
 		"Move the Quest box in Edit Mode, like the other boxes.",
 		"Party, raid and quests can have a box each: turn off Group party, raid and quests in one box on the Windows/HUD page.",
-		"Ghost Wolf and other spells that a talent changes work from your buttons again.",
+		"Ghost Wolf and other spells that a talent changes should work from your buttons again.",
 		"A button follows its spell to a new rank. If you no longer have the spell, item or macro on it, a red message says so.",
 		"The trinkets you wear can go on a button.",
 		"Put the gear's menu in your order: hold an entry, then drag it.",

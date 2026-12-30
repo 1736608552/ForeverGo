@@ -611,3 +611,64 @@ from commit f1f941082c3e22240192edf8f8f2d82f87c91d52 with the script in that com
 Mesa Turnip v27.0.0-20261229-A8xx, for the Adreno 850, comes from https://github.com/The412Banner/Banners-Turnip (GPL-3.0),
 release v27.0.0-20261229. It is Mesa 44a9ebb (mostly MIT) with that repository's Adreno 8xx patches. The build script is
 build_turnip.sh at that tag.
+
+## We Have Phones
+
+These parts of ForeverGo are rebuilt from https://github.com/ashmerra/wehavephones (MIT), changed to fit this app:
+
+- `app/src/main/cpp/extras/gpu_image.c`: the extra buffer reference is released (commit 1e47fed7, by Danysh S).
+- `app/src/main/java/com/winlator/renderer/GPUImage.java`: the buffer stays when its EGL image fails (commit 6b95a1b6).
+- `app/src/main/java/com/winlator/xserver/extensions/PresentExtension.java`: the window keeps its texture when a new buffer fails
+  (commit 059f8ed5).
+- `Keyboard.java` and `requests/KeyboardRequests.java` in `app/src/main/java/com/winlator/xserver/`: the key table reply (commit 6b459ce,
+  by 0xBADBAC0N).
+- `app/src/main/java/app/gamenative/SessionCleanupJob.kt`: the job that ends leftover Wine processes (commit f94283e).
+
+MIT License
+
+Copyright (c) 2023 BrunoSX
+Copyright (c) 2026 ashmerra
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Changes from related GPL-3.0 projects
+
+ForeverGo is GPL-3.0 too, see `LICENSE`. These changes were taken over or rebuilt in 2026 and changed to fit this app.
+
+From GameNative, https://github.com/utkarshdalal/GameNative, beyond the code ForeverGo is based on:
+
+- utkarshdalal: pull requests 2520 (`libhook_impl.so`, with `tools/patches/hook-impl-resolve-on-first-use.patch`), 2228 (name lookups,
+  `gamenative_dns_v4mapped.c`), 2686 (reading the picture on PowerVR), 2434 (`HeatReader.kt`), 2212 (built-in controllers) and 2331 (pasting)
+- butilly: pull requests 2508, 2175 and 2162 (controller, `WinHandler.java`)
+- kudyk: pull request 2272 (`PhysicalControllerHandler.kt`)
+- tapionallanaire: pull request 2110 (mouse button releases, `InputDeviceManager.java`, `XClient.java`)
+- moi952: pull request 1997 (the end of an earlier game, `BionicProgramLauncherComponent.java`)
+- Lisallaroundus: pull request 2527 (USB drives, `InstallScanner.kt`)
+
+From DroidDeck, read at the mirror https://github.com/The412Banner/DroidDeck:
+
+- The412Banner: commit 41a46c1a (which motion the LSFG delta passes read, `app/src/main/cpp/lsfg/`, its test, and
+  `tools/patches/lsfg-vk-delta-motion.patch`). Its message credits Camille LaVey for reporting the fault.
+- MaxsTechReview: pull request 4994, commit 0617416f (`RegistryRepair.kt`)
+
+From gi4c0's wow-forever-android, https://github.com/gi4c0/wow-forever-android: commit 6ac53e0 (Caps Lock and Num Lock, `Keyboard.java`,
+`KeyboardRequests.java`).
+
+From jaredgei's wow-forever-android, https://github.com/jaredgei/wow-forever-android: pull request 114 by Bryan Furia (bryfur)
+(`GameBooster.kt`, `SelfInstaller.kt`).

@@ -21,9 +21,11 @@ The game is in the upper part of the screen, with an on-screen controller below 
 - The **Quest box** can be moved in **Edit Mode**.
 - Party, raid and quests can have a box each. Turn off **Group party, raid and quests in one box** on the **Windows/HUD** page of the ForeverGo settings.
 
-## Ghost Wolf works again
+## Ghost Wolf
 
-Ghost Wolf and other spells that a talent changes did nothing when you tapped them ([#54](https://github.com/racha/ForeverGo/issues/54)). They work again, and a button now also follows its spell to a new rank. If you no longer have the spell, item or macro on a button, a red message says so.
+A tap on Ghost Wolf, or on another spell that a talent changes, could do nothing ([#54](https://github.com/racha/ForeverGo/issues/54)). The button now casts the spell the talent gives you, and it follows a spell to its new rank. If a spell still does nothing, tell us in [#54](https://github.com/racha/ForeverGo/issues/54).
+
+If you no longer have the spell, item or macro on a button, a red message says so.
 
 ## New: totem bar for shamans
 
@@ -90,7 +92,7 @@ To lucasvllima for three pull requests, and to the projects these changes came f
   - tapionallanaire: mouse buttons ([#2110](https://github.com/utkarshdalal/GameNative/pull/2110))
   - moi952: end of an earlier game ([#1997](https://github.com/utkarshdalal/GameNative/pull/1997))
   - Lisallaroundus: USB drives ([#2527](https://github.com/utkarshdalal/GameNative/pull/2527))
-- [We Have Phones](https://github.com/ashmerra/wehavephones) by ashmerra (MIT): the ideas for the totem bar, trinkets on buttons and the mouse camera, and fixes for the keyboard, leftover Wine programs and window pictures, one of them by Danysh S
+- [We Have Phones](https://github.com/ashmerra/wehavephones) by ashmerra (MIT): the ideas for the totem bar, trinkets on buttons and the mouse camera, and fixes for the keyboard (by 0xBADBAC0N), leftover Wine programs and window pictures (one by Danysh S)
 - DroidDeck (GPL-3.0): the LSFG fix, and the Windows repair by MaxsTechReview
 - [wow-forever-android](https://github.com/jaredgei/wow-forever-android) by jaredgei (GPL-3.0): the Turnip drivers for Adreno 845 and 850
 - [Banners-Turnip](https://github.com/The412Banner/Banners-Turnip) by The412Banner (GPL-3.0): a Turnip driver for Adreno 850, and the changes in jaredgei's
