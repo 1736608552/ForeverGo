@@ -1,6 +1,7 @@
 package app.gamenative.wow.touch
 
 import android.content.Context
+import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
@@ -43,6 +44,7 @@ object TouchAddonInstaller {
             val wtf = File(gameRoot, "${product.flavorDir}/WTF")
             renameSavedVariables(File(wtf, "Account"))
             TouchKeySync.syncFromDisk(context, wtf)
+            bringBack(context)
             TouchSettingsSync.syncFromDisk(context, wtf)
             // Before Settings.lua, which carries the player's originals this snapshot took.
             val pads = InputDevice.getDeviceIds().count { ExternalController.isGameController(InputDevice.getDevice(it)) }
@@ -59,13 +61,24 @@ object TouchAddonInstaller {
         }
     }
 
+    /** A control that was saved off the screen goes back to its standard place ([TouchLayoutStore.onScreen]). */
+    private fun bringBack(context: Context) {
+        val profile = TouchLayoutStore.profile()
+        val (saved, screen) = TouchLayoutStore.load(context, profile) to screenOf(context)
+        val fixed = TouchLayoutStore.onScreen(saved, screen.width.toFloat(), screen.height.toFloat(), screen.density)
+        if (fixed != saved) TouchLayoutStore.save(context, profile, fixed, bumpStamp = false)
+    }
+
     /** The last Settings.lua written, and whether for touch. */
     @Volatile private var written: Pair<File, Boolean>? = null
 
-    /** The phone was folded while the game runs: its new screen goes into Settings.lua, which the addon reads at its next load. */
-    fun screenChanged(context: Context) {
+    /**
+     * The phone was folded while the game runs: its new screen goes into Settings.lua, which the addon reads at its next load. [pad] is
+     * the game's size over the Virtual pad, which no screen of the phone has.
+     */
+    fun screenChanged(context: Context, pad: String = "") {
         val (settings, touch) = written ?: return
-        runCatching { TouchHeartbeat.replace(settings, TouchSettingsLua.render(context, touch, screenOf(context))) }.onFailure { Timber.w(it, "Settings.lua not updated") }
+        runCatching { TouchHeartbeat.replace(settings, TouchSettingsLua.render(context, touch, screenOf(context), pad)) }.onFailure { Timber.w(it, "Settings.lua not updated") }
     }
 
     /**
@@ -111,7 +124,20 @@ object TouchAddonInstaller {
         val metrics = context.resources.displayMetrics
         val (w, h) = maxOf(metrics.widthPixels, metrics.heightPixels) to minOf(metrics.widthPixels, metrics.heightPixels)
         val dpi = ((metrics.xdpi + metrics.ydpi) / 2).takeIf { it > 0f } ?: 160f
-        return TouchScreen(w, h, metrics.density, h / dpi, cutoutPx(context) / metrics.density, GameScreen.follows(context), TouchLayoutStore.safeArea(context))
+        return TouchScreen(w, h, metrics.density, h / dpi, cutoutPx(context) / metrics.density, GameScreen.follows(context), TouchLayoutStore.safeArea(context), middle = middleHole(context))
+    }
+
+    /** The camera is a hole in the middle 8 % of the phone's short edge, so that the upright screen has room beside it. */
+    private fun middleHole(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+
+        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY) ?: return false
+        val size = Point().also(display::getRealSize)
+        val holes = display.cutout?.boundingRects.orEmpty()
+        return holes.isNotEmpty() && holes.all { hole ->
+            val (from, to) = if (size.x > size.y) hole.top.toFloat() / size.y to hole.bottom.toFloat() / size.y else hole.left.toFloat() / size.x to hole.right.toFloat() / size.x
+            from > 0.46f && to < 0.54f
+        }
     }
 
     // The game draws under the cutout; any orientation puts it on one edge, so the deepest inset is the one to clear.

@@ -166,6 +166,7 @@ GetMacroInfo = function(i) return "macro" .. i end
 CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 local handlers, jobs, elements, byId, layout, fired = {}, {}, {}, {}, {}, {}
 local ns = {
+	Fishing = function() return false end, ScreenSettled = function() return true end,
 	char = { quick = { n = 2 }, layout = layout },
 	db = {},
 	app = { keysStamp = 4, keys = {
@@ -319,6 +320,7 @@ do
 	ForeverGoUI = real
 	assert(loadfile(TOUCH .. "Slotless.lua"))("ForeverGo", real)
 	ns.Slotless.FromSlot, ns.Slotless.BarsLoaded, ns.Slotless.Release, ns.Slotless.HoldTip = real.Slotless.FromSlot, real.Slotless.BarsLoaded, real.Slotless.Release, real.Slotless.HoldTip
+	ns.Slotless.TellGone = real.Slotless.TellGone
 	ns.Slotless.Macro, ns.Slotless.MacroEntry, ns.Slotless.Castable = real.Slotless.Macro, real.Slotless.MacroEntry, real.Slotless.Castable
 end
 local chunk = assert(loadfile(TOUCH .. "Buttons.lua"))
@@ -796,11 +798,10 @@ do
 	eq(run(true), false, "no Show of an unprotected frame in combat")
 end
 
--- Labels are always there (no hold-to-show): the name to the button's left, right-justified, and the icon sits in the round slot.
+-- Labels are always there (a hold moves the entry, menuorder_spec.lua): the name to the button's left, right-justified, and the icon sits in the round slot.
 for id, button in pairs(api.railEntries) do
 	local pt = button.text.points[1]
 	eq(pt[1], "RIGHT") eq(pt[2], button) eq(pt[3], "LEFT") assert(pt[4] < 0, id .. " label left of the slot")
-	assert(not (button.scripts and button.scripts.OnMouseDown), id .. " no hold-to-show tooltip")
 	assert(slotOf(button) and slotOf(button).icon == button.icon and (slotOf(button).empty == false or id == "quickoptions"), id .. " icon inside the ns.Slot circle")
 	assert(type(button.icon.atlas) ~= "string", id .. " not a micro-menu atlas")
 end
@@ -1254,7 +1255,34 @@ C_MountJournal = { GetMountFromSpell = function(id) return id == 18990 and 7 or 
 api.SetButtonAction("bags", { kind = "spell", spell = 18990, name = "Brown Kodo", icon = "kodo" })
 eq(bagsBtn.attrs.type, "spell") eq(bagsBtn.attrs.spell, "spell18990", "the client's name") eq(ns.char.buttons.bags.spell, 18990, "stored by ID")
 api.SetButtonAction("bags", nil) eq(bagsBtn.attrs.spell, nil)
--- The same on a quick button, however the mount got there; the random mount is a macro like every Go action.
+-- A talent's version of a spell goes by the spell it replaced (issue #54), also when the client knows it only later.
+do
+	local old = C_Spell
+	C_Spell = setmetatable({}, { __index = old })
+	api.SetButtonAction("bags", { kind = "spell", spell = 1238640, name = "Ghost Wolf", icon = "wolf" }) eq(bagsBtn.attrs.spell, 1238640)
+	C_Spell.GetBaseSpell = function(id) return id == 1238640 and 2645 or id end
+	C_Spell.GetSpellSubtext = function() return "" end
+	ns.Fire("FWT_SPELLS") eq(bagsBtn.attrs.spell, 2645) eq(ns.char.buttons.bags.spell, 1238640, "stored as picked")
+	C_Spell = old
+	api.SetButtonAction("bags", nil)
+end
+-- A tap on a fixed button whose spell is gone says so; its own action never does.
+do
+	local told, tell = {}, real.Slotless.TellGone
+	ns.Slotless.TellGone = function(button, entry) told[#told + 1] = { button, entry } return tell(button, entry) end
+	local oldBook, oldTimer, oldErrors, oldTime, texts, clock = C_SpellBook, C_Timer, UIErrorsFrame, GetTime, {}, 100
+	C_SpellBook = { IsSpellKnownOrInSpellBook = function(id) return id == 133 end }
+	C_Timer, UIErrorsFrame = { After = function(_, fn) fn() end }, { AddMessage = function(_, text) texts[#texts + 1] = text end }
+	GetTime = function() return clock end
+	bagsBtn.scripts.PostClick(bagsBtn, "LeftButton") eq(#told, 1) eq(told[1][2], nil, "its own action")
+	api.SetButtonAction("bags", { kind = "spell", spell = 133, name = "Fireball", icon = "fire" }) bagsBtn.scripts.PostClick(bagsBtn, "LeftButton") eq(#texts, 0, "known")
+	api.SetButtonAction("bags", { kind = "spell", spell = 134, name = "Gone", icon = "fire" }) bagsBtn.scripts.PostClick(bagsBtn, "LeftButton")
+	eq(#texts, 1) eq(texts[1], "You no longer have this spell")
+	enemy.scripts.PostClick(enemy, "LeftButton") eq(told[#told][1], enemy, "the target buttons too")
+	api.SetButtonAction("bags", nil)
+	C_SpellBook, C_Timer, UIErrorsFrame, GetTime, ns.Slotless.TellGone = oldBook, oldTimer, oldErrors, oldTime, tell
+end
+-- A mount on a quick button, however it got there; the random mount is a macro like every Go action.
 do
 	local S, stub, old = real.Slotless, ns.Slotless.Set, ns.char.quick
 	ns.Slotless.Set = function(b, entry)

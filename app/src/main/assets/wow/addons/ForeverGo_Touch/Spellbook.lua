@@ -1173,10 +1173,10 @@ end
 -- Tall on the far left: from under the top safe inset (the crest on screen, ns.CrestTop) to the bottom one, at the hub's scale.
 local function place()
 	local g = ns.Grid()
-	local k = ns.Dp(SCALE)
+	local k = math.min(ns.Dp(SCALE), (g.w - g.L - g.R) / L.w)
 	local top = ns.CrestTop(g.T, k)
 	book:SetScale(k)
-	book:SetSize(L.w, (g.h - top - g.B) / k)
+	book:SetSize(L.w, (g.h - top - ns.SheetBottom()) / k)
 	book:ClearAllPoints()
 	book:SetPoint("TOPLEFT", UIParent, "TOPLEFT", g.L / k, -top / k)
 end

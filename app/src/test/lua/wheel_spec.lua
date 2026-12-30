@@ -199,6 +199,7 @@ function UnregisterStateDriver(frame, state)
 end
 
 InCombatLockdown = function() return combat end
+GetTime = function() return 0 end
 local rangeOf, rangeOn = {}, {}
 C_ActionBar = {
 	HasAction = function(slot) return slotsWithAction[slot] end, IsActionInRange = function(slot) return rangeOf[slot] end,
@@ -243,6 +244,7 @@ local elements = {}
 local flags = { wheel = true, wheelFold = true, wheelRow3Hide = false, wheelEmptyFade = true }
 local dirtyCount = 0
 local ns = {
+	Fishing = function() return false end,
 	Dirty = function(on) if on then dirtyCount = dirtyCount + 1 end end,
 	app = {},
 	Secure = CreateFrame("Frame", "ForeverywhereTouchSecure", nil, "SecureHandlerStateTemplate"),
@@ -1303,6 +1305,15 @@ do
 	assert(header.attrs["s1-1-spell"] == "Brown Kodo" and buttons[1].attrs.spell == "Brown Kodo", "a saved mount by name, on the button too")
 	assert(e(1, 1).id == 18990 and buttons[5].attrs.spell == 7384, "stored by ID, a rank still cast by its ID")
 	C_MountJournal = nil
+
+	-- A talent's version of a spell (issue #54), known to the client only after login: every set follows, not only the one on show.
+	char.wheelSets[1][1], char.wheelSets[8][2] = { kind = "spell", id = 1238640 }, { kind = "spell", id = 1238640 }
+	ns.Fire("FWT_READY")
+	assert(buttons[1].attrs.spell == 1238640)
+	C_Spell.GetBaseSpell = function(id) return id == 1238640 and 2645 or id end
+	ns.Fire("SPELLS_CHANGED")
+	assert(buttons[1].attrs.spell == 2645 and header.attrs["s1-1-spell"] == 2645 and header.attrs["s8-2-spell"] == 2645, "the replaced spell")
+	C_Spell.GetBaseSpell = nil
 end
 
 -- A client without the gamepad atlases keeps the old ring look.

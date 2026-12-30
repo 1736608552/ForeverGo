@@ -31,7 +31,7 @@
 --                               or ns.screenWanted (the phone was folded), or
 --                               ns.styleWritten (InputDeviceInterfaceStyle changed live). ns.UpdateReload() recomputes it.
 -- Messages: FWT_READY (saved variables loaded), FWT_SETTING(key), FWT_ENABLED(on) (a master changed or /ftui on|off),
--- FWT_SCREEN (UI scale or display size changed), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n).
+-- FWT_SCREEN (UI scale or display size changed, and settled), FWT_TURN (just before ns.Fishing() changes), FWT_DOCK_CHANGED, FWT_LAYOUT(id), FWT_EDIT(on), FWT_ALERT(kind), FWT_PAGE(n).
 local addonName, ns = ...
 -- The app renders Settings.lua at launch and rewrites its heartbeat every 8 min while the game runs (TouchHeartbeat). The
 -- client re-reads it at every UI load (login, character switch, /reload). A heartbeat older than this, or none, means the app
@@ -62,7 +62,7 @@ ns.DEFAULTS = {
 	beacon = true,
 	wheel = true, wheelFold = false, wheelRow3Hide = true, wheelEmptyFade = true, wheelShadow = true, wheelHoldMove = true,
 	quickButtons = true, lockButtons = false, petCluster = true,
-	hudHideBars = true, hudUnitFrames = true, winSideFit = true, itemMenu = true, touchStyle = true, padStyle = true,
+	hudHideBars = true, hudUnitFrames = true, hudOneBox = true, winSideFit = true, itemMenu = true, touchStyle = true, padStyle = true,
 	feelTargeting = true, feelCamera = true, autoLoot = true, bigNameplates = false, hideTutorials = true, castOnDown = false,
 	questSteps = true, blizzInteract = false, stickLock = false, questBg = 0.35, questBgFade = true,
 }
@@ -270,7 +270,11 @@ local function loadMode(mode)
 	loadedAddon = modeAddon(mode)
 	local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
 	local ok, loaded, reason = pcall(load, loadedAddon)
-	if not (ok and loaded) then ns.Print(("%s did not load: %s"):format(loadedAddon, tostring(ok and reason or loaded))) end
+	if not (ok and loaded) then return ns.Print(("%s did not load: %s"):format(loadedAddon, tostring(ok and reason or loaded))) end
+	if mode ~= "touch" or not app.fishing then return end
+
+	ok, loaded, reason = pcall(load, "ForeverGo_Fishing")
+	if not (ok and loaded) then ns.Print(("ForeverGo_Fishing did not load: %s"):format(tostring(ok and reason or loaded))) end
 end
 
 local waiting, order = {}, {}
@@ -295,6 +299,15 @@ function ns.Screen() return UIParent:GetWidth(), UIParent:GetHeight() end
 -- The frames themselves, never ContainerFrameSettingsManager:GetBagsShown(): that one stores its list (and the list of bag frames
 -- behind it) for Blizzard's own code, so a call from here taints the next bank visit. The free first bank slot is then refused
 -- ("blocked from an action") and BankPanel.bankType stays tainted, which blocks every item used from the bags after it.
+function ns.AnyBagShown()
+	local combined, container = ContainerFrameCombinedBags, ContainerFrameContainer
+	if combined and combined:IsShown() then return true end
+	for _, frame in ipairs(container and container.ContainerFrames or {}) do
+		if frame:IsShown() then return true end
+	end
+	return false
+end
+
 function ns.BagsShown()
 	local shown = {}
 	local combined, container = ContainerFrameCombinedBags, ContainerFrameContainer
@@ -321,6 +334,24 @@ function ns.Unit(v) return v / ns.Dp(1) end
 
 -- Camera cutout depth in UIParent units (0 when the app reports none). It can be on either side edge.
 function ns.Cutout() return ns.Dp(tonumber(screenInfo.cutout) or 0) end
+
+-- The same for an upright screen's top edge.
+function ns.CutoutTop() return ns.Dp(tonumber(screenInfo.top) or 0) end
+
+-- Where what lies left and right of its middle can start: beside a camera hole there, else under the cutout.
+function ns.TopEdge() return screenInfo.middle and 0 or ns.CutoutTop() end
+
+-- The fishing mode's upright screen, up now. The app makes room for it at the game's start (Settings.lua `fishing`) and turns the phone.
+-- It changes only with a settled size (settle below), right after FWT_TURN.
+local function isUpright()
+	if not app.fishing then return false end
+
+	local w, h = GetPhysicalScreenSize()
+	return h > w
+end
+local upright = isUpright()
+
+function ns.Fishing() return upright end
 
 local panelRight
 
@@ -393,7 +424,7 @@ end)
 -- look at the window again. No event tells that, so the app does (Control.lua SCREEN); a UI load looks too, as the phone may have been
 -- folded on a loading screen. Settings.lua carries the measures of the phone's other screens (app.screens) once the app has seen them.
 local SHAPE_SLACK = 0.08
-local MEASURES = { "w", "h", "density", "heightIn", "cutout" }
+local MEASURES = { "w", "h", "density", "heightIn", "cutout", "top", "middle" }
 local otherScreens = type(app.screens) == "table" and app.screens or {}
 
 local function rightShape(screen)
@@ -433,16 +464,78 @@ local function fitScreen()
 	return false
 end
 
-for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
-	ns.Listen(event, function() fitScreen() ns.Fire("FWT_SCREEN") end)
+-- A UI load in the fishing mode: every module starts with the upright screen's measures.
+if ns.Fishing() then fitScreen() end
+
+-- The client can report a new size in two steps: the picture's first, the UI's width later. A place worked out in between is off the
+-- screen, and one that was saved then took the Jump button away. So a new size counts once both have the same shape.
+local SETTLE_TICK, SETTLE_TRIES = 0.1, 20
+
+local function sizesAgree()
+	local w, h = GetPhysicalScreenSize()
+	local uw, uh = ns.Screen()
+
+	return w > 0 and h > 0 and uw > 0 and uh > 0 and math.abs(w / h / (uw / uh) - 1) < SHAPE_SLACK
+end
+
+-- For everything that saves a place it worked out from the screen.
+function ns.ScreenSettled() return sizesAgree() and (not screenInfo.follows or rightShape(screenInfo)) end
+
+local function adopt()
+	if sizesAgree() and isUpright() ~= upright then
+		ns.Fire("FWT_TURN")
+		upright = not upright
+	end
+
+	return fitScreen()
+end
+
+local tries, pending = 0, false
+local function settle()
+	if not sizesAgree() and tries < SETTLE_TRIES and C_Timer then
+		if pending then return end
+
+		tries, pending = tries + 1, true
+		return C_Timer.After(SETTLE_TICK, function() pending = false settle() end)
+	end
+
+	tries = 0
+	adopt()
+	ns.Fire("FWT_SCREEN")
+end
+
+for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do ns.Listen(event, settle) end
+
+-- The game's size over the app's Virtual pad ({} while that is off, nil in a game without it). It is no screen of the phone: the
+-- measures stay, but the size is right.
+local padScreen = type(app.pad) == "table" and app.pad or nil
+local function overPad() return padScreen ~= nil and rightShape(padScreen) end
+
+-- UpdateWindow gives the game the size of its window. Called from a timer it then takes a title bar's 22 rows off the height, though the
+-- window has none; called while a key is handled it does not (all calls in the logs of Dev 259 and 260). So over the pad and back the
+-- app's SCREEN key does it, and presses again when the signal line shows rows missing; the timer is only for a key that never comes.
+local KEY_WAIT, FRESH = 5, 10
+local loadedAt
+
+local function lookAtWindow(why)
+	if ns.debugOn then ns.Debug("screen", ("window looked at, %s, size before %dx%d"):format(why, GetPhysicalScreenSize())) end
+	UpdateWindow()
+end
+
+-- The app presses SCREEN once more over the pad, as it can't see whether the size was right. The size in the file is the one asked for
+-- only shortly after a load.
+local function hasPadSize()
+	local w, h = GetPhysicalScreenSize()
+	return padScreen ~= nil and w == padScreen.w and h == padScreen.h and loadedAt ~= nil and GetTime() - loadedAt < FRESH
 end
 
 function ns.ScreenChanged()
-	if not (UpdateWindow and C_Timer) then return end
+	if not (UpdateWindow and C_Timer) or hasPadSize() then return end
 
-	UpdateWindow()
+	lookAtWindow("the app asked")
 	C_Timer.After(1.5, function()
-		if fitScreen() then return ns.Fire("FWT_SCREEN") end
+		if not sizesAgree() then return settle() end
+		if adopt() or overPad() then return ns.Fire("FWT_SCREEN") end
 
 		-- The first fold ever: only the file has this screen, and only a reload reads it.
 		ns.AfterCombat("screen", function()
@@ -456,7 +549,8 @@ end
 ns.Listen("PLAYER_LOGIN", function()
 	if not (screenInfo.follows and UpdateWindow and C_Timer) then return end
 
-	C_Timer.After(1, function() if not rightShape(screenInfo) then UpdateWindow() end end)
+	loadedAt = padScreen and GetTime()
+	C_Timer.After(padScreen and KEY_WAIT or 1, function() if not (rightShape(screenInfo) or overPad()) then lookAtWindow("after the load") end end)
 end)
 
 local function yes(fn, unit)

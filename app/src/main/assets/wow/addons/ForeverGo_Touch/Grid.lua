@@ -177,7 +177,8 @@ function Grid.Data()
 
 	return type(grid) == "table" and grid.v == VERSION and grid or nil
 end
-function Grid.On() return Grid.Data() ~= nil and ns.char.mode == "grid" end
+-- The fishing mode's upright screen has the wheel for everyone: these places are for a screen as wide as the other one.
+function Grid.On() return Grid.Data() ~= nil and ns.char.mode == "grid" and not ns.Fishing() end
 
 function Grid.Changed()
 	local grid = Grid.Data()
@@ -212,6 +213,7 @@ local PET_CLASS = { HUNTER = true, WARLOCK = true }
 function Grid.Used(element)
 	if element == "pet" then return ns.On("petCluster") and PET_CLASS[select(2, UnitClass("player"))] end
 	if element == "stance" then return #ns.Buttons.stanceForms() >= 2 end
+	if element == "totems" then return ns.Totems.Count() > 0 or (ns.char.layout.totems or {}).visible == false end
 	if element == "quests" then return ns.On("questBox") end
 
 	return true
@@ -284,7 +286,13 @@ function Grid.Fill(grid)
 	grid.items.bags = Grid.Pin(Grid.Nearest(Grid.Reserved(grid), want, m) or want, m)
 	if ns.Place("bags").visible == false then grid.hidden.bags = true end
 end
-ns.Listen("FWT_READY", function() if Grid.Data() then Grid.Fill(Grid.Data()) end end)
+-- A place worked out on the fishing mode's upright screen, or while the screen changes, would be a wrong one: it waits.
+for _, event in ipairs({ "FWT_READY", "FWT_SCREEN" }) do
+	ns.Listen(event, function()
+		local grid = Grid.Data()
+		if grid and (type(grid.items) ~= "table" or not ns.Fishing() and ns.ScreenSettled()) then Grid.Fill(grid) end
+	end)
+end
 
 function Grid.Square(id)
 	local grid = Grid.Data()
@@ -368,6 +376,7 @@ ns.Listen("FWT_EDIT", function(on) editing = not not on end)
 -- takes no touches. While editing it shows without a target too.
 function Grid.Drive(frame, spot)
 	local rule = not spot.shown and "hide" or spot.target and not editing and ns.Wheel.NO_TARGET_HIDE or "show"
+	frame.fgRule = rule
 	RegisterStateDriver(frame, "visibility", rule)
 end
 

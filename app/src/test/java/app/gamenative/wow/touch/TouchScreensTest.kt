@@ -29,6 +29,27 @@ class TouchScreensTest {
     }
 
     @Test
+    fun theUprightScreenOfTheFishingMode() {
+        val file = AppSettingsFile(1, true, closed)
+        assertFalse("nothing of it without the setting", TouchSettingsLua.render(file).contains("fishing"))
+        val text = TouchSettingsLua.render(file.copy(fishing = true, others = listOf(OtherScreen(closed.upright(), emptyMap()))))
+        assertTrue(text, text.contains("\tfishing = true,\n"))
+        assertFalse("the switch is off", text.contains("fishingBite"))
+        assertTrue(TouchSettingsLua.render(file.copy(fishing = true, fishingBite = true)).contains("\tfishingBite = true,\n"))
+        assertFalse("nothing of it without the setting", TouchSettingsLua.render(file.copy(fishingBite = true)).contains("fishing"))
+        assertTrue(text, text.contains("\t\t{ w = 1080, h = 2520, density = 2.625, heightIn = 5.978, cutout = 0, top = 38.857, rects = {  } },"))
+    }
+
+    @Test
+    fun theGamesSizeOverTheVirtualPad() {
+        val file = AppSettingsFile(1, true, closed)
+        assertFalse("nothing of it without the setting", TouchSettingsLua.render(file).contains("pad ="))
+        assertTrue(TouchSettingsLua.render(file.copy(pad = "")).contains("\tpad = {},\n"))
+        val text = TouchSettingsLua.render(file.copy(pad = "1342x1074"))
+        assertTrue(text, text.contains("\tpad = { w = 1342, h = 1074 },\n"))
+    }
+
+    @Test
     fun badTextKnowsNothing() = assertEquals(emptyList<TouchScreen>(), TouchScreens.fromJson("[{\"w\":1}]"))
 
     @Test

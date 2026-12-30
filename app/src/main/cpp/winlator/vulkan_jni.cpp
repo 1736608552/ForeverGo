@@ -336,6 +336,25 @@ Java_com_winlator_renderer_VulkanRenderer_nativeSetFrameSpacing(JNIEnv*, jclass,
     VulkanRendererContext::spacingMode.store((int)mode);
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_winlator_renderer_VulkanRenderer_nativeCountPlainFrames(JNIEnv*, jclass, jboolean on) {
+    VulkanRendererContext::plainCounting.store(on);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_winlator_renderer_VulkanRenderer_nativeSetGameSizeSwapchain(JNIEnv*, jclass, jboolean on) {
+    VulkanRendererContext::gameSizeSwapchain.store(on);
+}
+
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_winlator_renderer_VulkanRenderer_nativeTakePlainCounts(JNIEnv* env, jobject, jlong handle) {
+    int64_t counts[2 + VulkanRendererContext::PLAIN_GAPS];
+    reinterpret_cast<VulkanRendererContext*>(handle)->takePlainCounts(counts);
+    jlongArray out = env->NewLongArray(std::size(counts));
+    if (out) env->SetLongArrayRegion(out, 0, std::size(counts), reinterpret_cast<const jlong*>(counts));
+    return out;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_winlator_renderer_VulkanRenderer_nativeIsFrameGenerationSupported(JNIEnv*, jobject, jlong handle) {
     auto* r = reinterpret_cast<VulkanRendererContext*>(handle);
