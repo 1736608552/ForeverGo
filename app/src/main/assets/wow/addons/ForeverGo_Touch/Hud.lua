@@ -171,6 +171,49 @@ local function moved(rects)
 	end
 end
 
+-- With hudOneBox off party, raid and quests have a box each and no tabs (Quests.lua has the quests' one). Each has its own saved place,
+-- so the one box's places stay as they are. The setting counts from the next applyChrome, so a change in a fight waits for its end.
+local apart = false
+local function split() return apart and not ns.Fishing() end
+ns.HudApart = split
+
+-- w, h: the largest the game makes the frames for a party of 5 and a raid of 10 (members are 124 x 52, a group's title 14): the group frames'
+-- own size changes with the group and is a sliver alone. frame: ours, for Edit Mode's box. It takes no mouse.
+local GROUP_BOXES = {
+	{ key = "party", id = "apart:party", name = "Party frames", w = 128, h = 274 },
+	{ key = "raid", id = "apart:raid", name = "Raid frames", w = 248, h = 274 },
+}
+
+-- Side by side right of the quests, smaller where the move stick or the wheel would be under them. A raid of more than 10 grows to the right.
+local function groupBoxes(column, stickTop, W, H)
+	local gap, wheelL, l, out = ns.Dp(UNIT_GAP_DP), ns.WheelLeft(), column.r + ns.Dp(UNIT_GAP_DP), {}
+	for _, b in ipairs(GROUP_BOXES) do
+		local bottom = l + b.w > wheelL and math.min(stickTop, H - (W - wheelL)) or stickTop
+		local scale, place = math.min(1, (bottom - column.t) / b.h) * ns.HudGroupScale() / 100, ns.Place(b.id)
+		local own = scale * (place.scale or 1)
+		local w, h, x, y = b.w * own, b.h * own, l, column.t
+		if place.point then x, y = ns.EditMode.RectOf(place.point, ns.Dp(place.x), ns.Dp(place.y), w, h, W, H) end
+		out[b.key] = box(x, y, w, h)
+		out[b.key].scale = own
+		l = l + b.w * scale + gap
+	end
+
+	return out.party, out.raid
+end
+
+-- Our frames under Edit Mode's party and raid boxes. Hidden without them: a new grid keeps clear of every shown element (Grid.Others).
+local function placeGroupBoxes(rects)
+	for _, b in ipairs(GROUP_BOXES) do
+		local r = split() and ns.On("hudUnitFrames") and rects[b.key]
+		if r then
+			b.frame:ClearAllPoints()
+			b.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", r.l, -r.t)
+			b.frame:SetSize(r.w, r.h)
+		end
+		if b.frame then b.frame:SetShown(not not r) end
+	end
+end
+
 -- MinimapCluster's frame is padded past its art. The shown children give the art's box at scale s, in UIParent units measured
 -- from the frame's TOPRIGHT, so it does not depend on where the frame is now.
 local function minimapArt(s)
@@ -309,11 +352,13 @@ function ns.HudRects()
 	-- Under the tabs' row and clear of the tracker column, which reaches past the target's left edge on the cutout side.
 	local focus = box(math.max(target.l, g.L + ns.Dp(TRACKER_W_DP) + g.gap), tabs.b + g.gap, pw, ph)
 	-- Solo there are no tabs: the tracker starts right under the player.
-	local grouped = IsInGroup and IsInGroup()
+	local grouped = not split() and IsInGroup and IsInGroup()
 	local columnTop = grouped and tabs.b + g.gap or player.b + g.gap
 	local tracker = box(trackerL, columnTop, ns.Dp(TRACKER_W_DP), stickTop - g.gap - columnTop)
 	local party = box(g.L, columnTop, tracker.w, tracker.h)
 	party.scale = ns.HudGroupScale() / 100
+	local raid
+	if split() then party, raid = groupBoxes(tracker, stickTop, g.w, g.h) end
 	local chatLeft = ns.Dp(MIC_LEFT_DP + MIC_SIZE_DP) + g.cluster
 	local chatH = ns.Dp(CHAT_H_DP)
 	local chatW = math.max(ns.Dp(80), chatEnd(g, chatLeft, chatH) - chatLeft)
@@ -334,7 +379,7 @@ function ns.HudRects()
 
 	local rects = {
 		player = player, pet = pet, xp = xp, buff = buff, debuff = debuff, tracker = tracker, tabs = tabs,
-		target = target, focus = focus, party = party, chat = chat, minimap = minimap, cast = cast,
+		target = target, focus = focus, party = party, raid = raid, chat = chat, minimap = minimap, cast = cast,
 		loot = loot, vehicle = vehicle, stickTop = stickTop,
 	}
 	moved(rects)
@@ -875,11 +920,13 @@ end
 local function placeTracker(rect)
 	local frame = ObjectiveTrackerFrame
 	local on = ns.On("hud") and ns.On("hudTracker") and not editModeOpen()
-	local own = on and ns.Quests and ns.On("questBox") and ns.Quests.Rect(rect)
+	local own = on and ns.Quests and (split() or ns.On("questBox")) and ns.Quests.Rect(rect)
 	-- Visible off in our Edit Mode hides the box and keeps Blizzard's tracker parked: the quests go away, not the box's style.
 	local boxed = own and own.h > 0
 	if ns.Quests then ns.Quests.Place(boxed and own or nil) end
-	if boxed then return parkTracker(frame) end
+	if boxed and ns.On("questBox") then return parkTracker(frame) end
+	-- Blizzard's tracker in a box of its own.
+	if boxed then rect = box(own.l, own.t, rect.w, own.h) end
 	if not on or not frame or rect.h <= 0 then
 		if frame then restoreChrome(frame, true) end
 		if trackerClip and trackerClip.Hide then trackerClip:Hide() end
@@ -981,6 +1028,7 @@ end
 
 releaseChrome = function(anchors)
 	placedAt = {}
+	placeGroupBoxes({})
 	for i = 1, #CHROME_UNITS do
 		if _G[CHROME_UNITS[i]] then restoreChrome(_G[CHROME_UNITS[i]], anchors) end
 	end
@@ -1175,6 +1223,8 @@ end
 applyChrome = function()
 	if not ns.db or InCombatLockdown() then return end
 
+	apart = ns.Get ~= nil and ns.Get("hudOneBox") == false
+
 	lastApply = GetTime and GetTime() or 0
 
 	local on = ns.On("hud") and not editModeOpen()
@@ -1195,9 +1245,9 @@ applyChrome = function()
 			if not ns.MoveBlizz(petFrame, "TOPLEFT", pet.l, -pet.t, pet.w / petFrame:GetWidth()) then ns.Raw(petFrame, "SetScale", pet.scale) end
 		end
 		-- A fixed scale: the live height is 0 or a sliver solo and grows per member (and is stale on GROUP_ROSTER_UPDATE).
-		local party = rects.party
+		local party, raid = rects.party, rects.raid or rects.party
 		placeScaled(_G.PartyFrame or _G.CompactPartyFrame, party.scale, "TOPLEFT", party.l, -party.t)
-		placeScaled(_G.CompactRaidFrameContainer, party.scale, "TOPLEFT", party.l, -party.t)
+		placeScaled(_G.CompactRaidFrameContainer, raid.scale, "TOPLEFT", raid.l, -raid.t)
 		-- Locked to the player frame in the active layout: it follows that frame.
 		if cast and not cast.attachedToPlayerFrame then
 			local c = rects.cast
@@ -1240,6 +1290,7 @@ applyChrome = function()
 		end
 	end
 	placeXP(rects.xp)
+	placeGroupBoxes(rects)
 	placeTracker(rects.tracker)
 	-- placeTracker shows the clip; the Group tab may want it hidden.
 	if ns.HudTabs then ns.HudTabs.paint() end
@@ -1360,6 +1411,11 @@ for _, m in ipairs(MOVABLE) do
 	local frame = _G[m.frame]
 	if frame then ns.Element({ id = m.id, name = m.name, frame = frame, default = {}, blizz = true, apply = applyTracker }) end
 end
+for _, b in ipairs(CreateFrame and GROUP_BOXES or {}) do
+	b.frame = CreateFrame("Frame", nil, UIParent)
+	b.frame:Hide()
+	ns.Element({ id = b.id, name = b.name, frame = b.frame, default = {}, blizz = true, apply = applyTracker, when = function() return split() and ns.On("hud") and ns.On("hudUnitFrames") end })
+end
 if hooksecurefunc and ObjectiveTrackerFrame and type(ObjectiveTrackerFrame.ApplySystemAnchor) == "function" then
 	pcall(hooksecurefunc, ObjectiveTrackerFrame, "ApplySystemAnchor", applyTracker)
 end
@@ -1407,8 +1463,8 @@ local function paintTabs()
 
 	local tab, grouped = ns.HudTab()
 	local on = ns.On("hud") and ns.On("hudUnitFrames") and not editModeOpen()
-	-- Upright the group and the quests have a column each.
-	local both = ns.Fishing()
+	-- Upright the group and the quests have a column each, and with hudOneBox off a box each.
+	local both = ns.Fishing() or split()
 	tabBar:SetShown(on and grouped and not both)
 	for id, button in pairs(tabButtons) do
 		local active = id == tab
@@ -1424,7 +1480,7 @@ local function paintTabs()
 			-- A state driver switches the box in combat too, so joining a group mid-fight still swaps tracker for party.
 			if UnregisterStateDriver then UnregisterStateDriver(box, "visibility") end
 			-- Visible off in our Edit Mode counts on both tabs.
-			if not ns.On("hudTracker") or box ~= trackerClip and ns.Quests.Hidden() then
+			if not ns.On("hudTracker") or (split() and ns.Quests or box ~= trackerClip) and ns.Quests.Hidden() or split() and ns.Quests and ns.Quests.Empty() then
 				box:Hide()
 			elseif wantsGroup and RegisterStateDriver then
 				RegisterStateDriver(box, "visibility", "[group] hide; show")
@@ -1440,10 +1496,13 @@ local function paintTabs()
 			local frame = _G[GROUP_FRAMES[i]]
 			if frame and frame.SetParent and frame.GetParent then
 				local parked = groupHider and frame:GetParent() == groupHider
-				if on and grouped and not showGroup and not parked then
+				local park = on and grouped and not showGroup
+				-- Visible off in our Edit Mode, also alone: a group joined in a fight stays hidden too.
+				if split() then park = on and ns.Place(GROUP_FRAMES[i] == "CompactRaidFrameContainer" and "apart:raid" or "apart:party").visible == false end
+				if park and not parked then
 					groupParents[frame] = frame:GetParent()
 					frame:SetParent(groupHider)
-				elseif (showGroup or not on or not grouped) and parked then
+				elseif parked and not park then
 					frame:SetParent(groupParents[frame] or UIParent)
 					groupParents[frame] = nil
 				end
