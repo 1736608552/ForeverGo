@@ -72,7 +72,6 @@ ForeverGo now uses **Ctrl+Shift+F5** and **Ctrl+Shift+F9** in the game, and **Ct
 
 ## Known problems
 
-- **CurseForge addons:** searching and installing them doesn't work right now, and neither does installing Forever Smart Graphics from the Addons screen. We're waiting for a new API key, and you won't need to update the app when it's back. You can still add an addon from a GitHub link with the **+** button.
 - **Pixel 10 and 11:** support is still experimental, and the game may not start.
 - **Phones with 8 GB of memory or less:** if textures look worse or the game won't start, set **Settings → Graphics → Driver → Fine tuning → Video memory limit** to 4 GB and tell us.
 - **Legacy frame generation** may not work on Mali, Xclipse and PowerVR, and it can add no frames on some phones, such as the Galaxy S26 Ultra. If you see no extra frames with it, use **Native (renderer)**.
