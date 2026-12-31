@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 11402
 ## Title: ForeverGo Touch
 ## Notes: ForeverGo's touch interface. ForeverGo loads it in touch mode.
 ## IconTexture: Interface\AddOns\ForeverGo\Crest

@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 11402
 ## Title: ForeverGo
 ## Notes: Touch-friendly windows, HUD and key bindings for the ForeverGo app. Loads ForeverGo_Touch or ForeverGo_Controller for the mode.
 ## IconTexture: Interface\AddOns\ForeverGo\Crest
@@ -8,6 +8,7 @@
 
 Settings.lua
 Core.lua
+Compat1142.lua
 Line.lua
 Debug.lua
 Control.lua

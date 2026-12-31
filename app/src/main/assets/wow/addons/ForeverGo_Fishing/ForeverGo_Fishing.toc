@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 11402
 ## Title: ForeverGo Fishing
 ## Notes: ForeverGo's fishing mode: Fishing on the main button and a vibration on a bite. ForeverGo loads it when the mode is on in the app.
 ## IconTexture: Interface\AddOns\ForeverGo\Crest

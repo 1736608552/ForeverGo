@@ -33,7 +33,7 @@ object TouchAddonInstaller {
         try {
             // The addon was renamed; both folders would load.
             FileUtils.delete(File(addOns, TouchSpec.OLD_ADDON_FOLDER))
-            if (product != WowProduct.FOREVER) {
+            if (!product.supportsTouch) {
                 TouchSpec.ADDON_FOLDERS.forEach { FileUtils.delete(File(addOns, it)) }
                 return
             }

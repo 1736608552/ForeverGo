@@ -319,6 +319,9 @@ class AddonManager(
      * copy is Classic and a Forever file now exists on any of [group]'s sources.
      */
     private fun needsUpdate(installed: InstalledAddon, group: List<RemoteAddon>): Boolean {
+        // Classic Era 1.14.2 shares the remote `classic` channel with 1.15.x; skip automatic update flags
+        // so compatible 11402 builds are not accidentally replaced by newer 1150x releases.
+        if (target == AddonTarget.CAPYBARA_1142) return false
         val source = installed.source ?: return false
         val own = group.firstOrNull { source.matches(it) }
         val best = own?.let { bestFile(it) }?.second

@@ -14,6 +14,12 @@ const val FOREVER_INTERFACE = 16001
 /** Interface numbers treated as Forever: the whole 1.60.x patch line of [FOREVER_INTERFACE]. */
 val FOREVER_INTERFACE_RANGE = (FOREVER_INTERFACE / 100 * 100)..(FOREVER_INTERFACE / 100 * 100 + 99)
 
+/** The `## Interface` number of Classic Era 1.14.2 (Capybara Paradise / 水豚服). */
+const val CLASSIC_1142_INTERFACE = 11402
+
+/** Interface numbers compatible with Classic Era 1.14.x clients. */
+val CLASSIC_1142_INTERFACE_RANGE = 11400..11499
+
 /**
  * Which game version an addon file is for, relative to the selected [AddonTarget]: [MAIN] is made for
  * it, [FALLBACK] for its fallback (Classic Era, for WoW Forever only). Stored under the names v0.3.0
@@ -47,6 +53,7 @@ class FlavorSpec(
     companion object {
         val FOREVER = FlavorSpec(88568, "forever", listOf("forever", "camelot"), FOREVER_INTERFACE_RANGE)
         val CLASSIC_ERA = FlavorSpec(67408, "classic", listOf("classic", "vanilla"), 10000..15999)
+        val CLASSIC_1142 = FlavorSpec(67408, "classic", listOf("classic", "vanilla"), CLASSIC_1142_INTERFACE_RANGE)
         val ANNIVERSARY = FlavorSpec(73246, "bcc", listOf("bcc", "tbc"), 20000..29999, listOf("classic"))
         val MISTS = FlavorSpec(79434, "mists", listOf("mists", "mop"), 50000..59999, listOf("classic"))
         val RETAIL = FlavorSpec(517, "mainline", listOf("mainline", "retail"), 100000..999999)
@@ -60,6 +67,7 @@ data class AddonTarget(val main: FlavorSpec, val fallback: FlavorSpec?) {
 
     companion object {
         val FOREVER = AddonTarget(FlavorSpec.FOREVER, FlavorSpec.CLASSIC_ERA)
+        val CAPYBARA_1142 = AddonTarget(FlavorSpec.CLASSIC_1142, null)
     }
 }
 
@@ -117,4 +125,8 @@ object FlavorRules {
         return target.flavors.firstOrNull { (flavor, spec) -> flavor in suffixes || interfaces.any { it in spec.interfaces } }?.first
             ?: AddonFlavor.OTHER
     }
+
+    /** True when at least one TOC declares an Interface compatible with Classic Era 1.14.x (`11400..11499`). */
+    fun isCompatibleWith1142(tocs: List<Toc>): Boolean =
+        tocs.any { toc -> toc.interfaces.any { it in CLASSIC_1142_INTERFACE_RANGE } }
 }

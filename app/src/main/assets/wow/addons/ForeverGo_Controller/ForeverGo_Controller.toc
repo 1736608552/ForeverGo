@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 11402
 ## Title: ForeverGo Controller
 ## Notes: ForeverGo with a controller: no touch interface, only a mover for the app's voice button. ForeverGo loads it in controller mode.
 ## IconTexture: Interface\AddOns\ForeverGo\Crest

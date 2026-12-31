@@ -49,6 +49,7 @@ import app.gamenative.wow.touch.TouchAddonInstaller
 import app.gamenative.wow.touch.TouchGesturePreset
 import app.gamenative.wow.product.GameVersion
 import app.gamenative.wow.product.detectProduct
+import app.gamenative.wow.product.detectSupportedProduct
 import app.gamenative.wow.ui.GameMicrophone
 import com.winlator.container.Container
 import com.winlator.container.ContainerManager
@@ -101,14 +102,15 @@ object GamePath {
         val hasStorageAccess: Boolean = true,
     ) {
         val isWrongGame get() = productCode.isNotEmpty() && product == null
-        val isReady get() = exeExists && dataExists && buildInfoExists && hasStorageAccess && !isWrongGame
+        val isReady get() = exeExists && dataExists && (buildInfoExists || product == WowProduct.CLASSIC_ERA) && hasStorageAccess && !isWrongGame
     }
 
     fun status(context: Context, path: String): Status {
         val root = File(path)
-        val product = detectProduct(root)
+        val product = detectSupportedProduct(root)
+        val exeName = product?.resolveExeName(root)
         return Status(
-            exeExists = product != null && File(root, "${product.flavorDir}/${product.armExe}").exists(),
+            exeExists = product != null && exeName != null && File(root, "${product.flavorDir}/$exeName").exists(),
             dataExists = File(root, "Data").listFiles()?.isNotEmpty() == true,
             buildInfoExists = File(root, BUILD_INFO).isFile,
             product = product,
@@ -119,7 +121,7 @@ object GamePath {
 
     fun load(context: Context): String {
         val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GAME_PATH, null)?.let(::File)
-        val usable = listOfNotNull(saved, defaultPath).firstOrNull { detectProduct(it) != null }
+        val usable = listOfNotNull(saved, defaultPath).firstOrNull { detectSupportedProduct(it) != null }
         return (usable ?: saved ?: defaultPath).absolutePath
     }
 
@@ -133,7 +135,7 @@ object GamePath {
     fun findGameRoot(picked: File): File? =
         sequenceOf(picked, picked.parentFile, File(picked, "WoW Forever"), File(picked, "World of Warcraft"))
             .filterNotNull()
-            .firstOrNull { File(it, BUILD_INFO).isFile }
+            .firstOrNull { File(it, BUILD_INFO).isFile || detectSupportedProduct(it) != null }
 }
 
 internal class StorageAccessDeniedException(cause: Throwable) : Exception(cause)
@@ -438,8 +440,10 @@ internal suspend fun prepareLaunch(
     } else requested
     if (plan.dxvk != DXVK_STANDARD) check(installDxvk(context, plan.dxvk, onStatus)) { context.getString(R.string.fw_tuning_dxvk_failed) }
 
-    check(File(gameRoot, BUILD_INFO).exists()) { "Missing $BUILD_INFO in $gameRoot. Copy it from your WoW install." }
-    val touch = product == WowProduct.FOREVER
+    if (product != WowProduct.CLASSIC_ERA) {
+        check(File(gameRoot, BUILD_INFO).exists()) { "Missing $BUILD_INFO in $gameRoot. Copy it from your WoW install." }
+    }
+    val touch = product.supportsTouch
     val wasTouch = TouchModes.lastLaunchWasTouch(context)
     // Touch mode moves through the virtual pad's analog stick, which WoW only reads with gamepad input on.
     val gamePadEnable = if (touch || wasTouch) "1" else null
@@ -457,15 +461,19 @@ internal suspend fun prepareLaunch(
         throw e
     }
 
-    val arm64Exe = File(gameRoot, "${product.flavorDir}/${product.armExe}")
-    if (!arm64Exe.exists()) {
+    val exeName = product.resolveExeName(gameRoot)
+    val gameExe = File(gameRoot, "${product.flavorDir}/$exeName")
+    if (!gameExe.exists()) {
+        check(product != WowProduct.CLASSIC_ERA) {
+            "Missing ${product.flavorDir}/$exeName in $gameRoot. Download or import your Classic Era / Capybara 1.14.2 client first."
+        }
         try {
             WowClientDownloader.download(context, gameRoot, product, onProgress)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (!arm64Exe.exists()) throw IllegalStateException("Couldn't download ${product.armExe}: ${e.message}", e)
-            Timber.w(e, "Client update check failed, launching the existing ${product.armExe}")
+            if (!gameExe.exists()) throw IllegalStateException("Couldn't download $exeName: ${e.message}", e)
+            Timber.w(e, "Client update check failed, launching the existing $exeName")
         }
     }
 
@@ -610,7 +618,7 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         put("containerVariant", "bionic")
         put("fexcoreVersion", "2609-0")
         put("drives", "G:${gameRoot.path}")
-        put("executablePath", "G:\\${product.flavorDir}\\${product.armExe}")
+        put("executablePath", "G:\\${product.flavorDir}\\${product.resolveExeName(gameRoot)}")
         put("execArgs", "-d3d11")
         put("showFPS", true)
         // Always written, so a container that had it on is turned off.
