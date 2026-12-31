@@ -191,11 +191,12 @@ object CapybaraDownloader {
         http: OkHttpClient,
         gameRoot: File,
         info: CapybaraConfig.ExePatchInfo,
+        cdnBase: String = CapybaraConfig.PRIMARY_CDN,
         onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> },
     ): File {
         val target = File(gameRoot, info.path)
         if (target.isFile && sha256Of(target).equals(info.sha256, ignoreCase = true)) return target
-        val url = CapybaraConfig.rewriteCosToCdn(info.url)
+        val url = CapybaraConfig.rewriteCosToCdn(info.url, cdnBase)
         return downloadResumable(http, url, target, info.sha256, info.size, onProgress)
     }
 

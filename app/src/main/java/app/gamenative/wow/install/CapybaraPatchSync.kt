@@ -126,13 +126,13 @@ object CapybaraPatchSync {
             val beforeHash = if (exeFile.isFile) CapybaraDownloader.sha256Of(exeFile) else ""
             if (!beforeHash.equals(exeInfo.sha256, ignoreCase = true)) {
                 onProgress(InstallProgress(InstallProgress.Phase.DOWNLOADING, 0, exeInfo.size, "正在更新 WowClassic.exe..."))
-                CapybaraDownloader.updateExeIfNeeded(http, gameRoot, exeInfo)
+                CapybaraDownloader.updateExeIfNeeded(http, gameRoot, exeInfo, cdnBase = primaryCdn)
                 exeUpdated = true
             }
         }.onFailure { Timber.w(it, "Capybara exe patch check skipped") }
 
         if (!forceVerify && (localBuild == version.buildConfig || hasLocalCascArchives(gameRoot))) {
-            marker.writeText(version.buildConfig)
+            // Never record a synced marker when skipping loose-file sync for a packed local CASC install.
             onProgress(InstallProgress(InstallProgress.Phase.DONE, 0, 0, null))
             return SyncResult(version, updatedFiles = 0, downloadedBytes = 0L, exeUpdated = exeUpdated, skippedUpToDate = true)
         }

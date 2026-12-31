@@ -33,7 +33,8 @@ object CapybaraConfig {
         "https://cdn.capycraft.io",
     )
 
-    const val BASE_INFO_PATH = "/wow_classic_era/base/classic-base.json"
+    const val BASE_INFO_PATH = "/wow_classic_era/base/classic-base-zhCN.json"
+    const val BASE_INFO_EN_PATH = "/wow_classic_era/base/classic-base.json"
     const val EXE_INFO_PATH = "/wow_classic_era/base/classic-exe.json"
     const val CASC_PATH = "wow_classic_era/tpr/wow"
     const val VERSIONS_PATH = "/$CASC_PATH/versions"

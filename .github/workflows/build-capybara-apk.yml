@@ -172,12 +172,12 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 本版重点修复（alpha.18 — 切回 Box64 直启 `WowClassic_ForCustomServers.exe` + 3 项已确认 Bug 修复）
-            - **切回 `proton-11.0-3-x86_64` + `Box64 0.4.2` + `dxvk-2.4.1-x64` 直启 `WowClassic_ForCustomServers.exe`**：`alpha.17` 诊断包证实 `FEX-2612+110-Nightly` 会在 `0x140010F86`（`EXCEPTION_SINGLE_STEP` → `EXCEPTION_PRIV_INSTRUCTION c0000096`，`eflags=00000302`，VEH `0x14002CEA0`）后停止无输出；而此前 `alpha.11` 已实测 `Box64` 能穿过该启动桩。本版首次在不经过 `Arctium` / `.NET 7` 的情况下直接用 `Box64` 启动 `WowClassic_ForCustomServers.exe`（`BOX64_DYNAREC_STRONGMEM=1`）。
-            - **移除错误参数 `-config Config.wtf`**：`-config` 是 Arctium 启动器参数而非游戏本体参数，现改为仅传 `-d3d11`。
-            - **修复 `CLASSIC_ERA` 的 `portal` 丢失端口与被覆盖问题**：`installPortal()` 保留 `"127.0.0.1:1139"`，且 `forcePortal` 不再被地区设置覆盖；若 `Config.wtf` 被改写为 `"127.0.0.1"` 或 `apac.capycraft.io` 会自动恢复为 `"127.0.0.1:1139"`。
-            - **移除 `+seh` 日志风暴**：`alpha.17` 下 `+seh` 在 3 秒内吐出 17.8 万行日志导致 Java 堆反复 GC，现改为 `WINEDEBUG=+err,+loaddll,+process`。
-            - **固定签名沿用不变**：与 `alpha.10`～`alpha.17` 同一证书（`306862f7...`），**可直接覆盖安装或用 App 内置加速更新升级**（因重新内置 `proton-11.0-3-x86_64.wcp`，包体积约 ~309 MiB）。
+            ### 本版重点修复（alpha.19 — 修复 5 处更新与配置逻辑 Bug，保护桌面端修好的客户端）
+            - **默认客户端底包切至官方中文包**：`CapybaraConfig.BASE_INFO_PATH` 从 `classic-base.json`（`enUS`）切换为 `classic-base-zhCN.json`（`CapyClient114-zhCN-20261031-0041.zip`），保留 `BASE_INFO_EN_PATH` 备用。
+            - **不再破坏桌面端修好的 `.build.info`**：跳过 `Data/` 同步时，`ensureCapybaraBuildInfo()` 不再强行覆盖 `Build Key` / `CDN Key`，仅在仍残留死地址 `127.0.0.1:8781` 时重写 CDN 地址；`CapybaraPatchSync.sync()` 跳过同步时也不再写入伪造的 `.capy-synced-build` 标记。
+            - **优先启动最新 `_classic_era_/WowClassic.exe`**：不再强制解压底包里可能过期的 `WowClassic_ForCustomServers.exe` 覆盖启动顺序（`classic-exe.json` 与桌面端更新的都是 `_classic_era_/WowClassic.exe`）。
+            - **修复镜像选择**：`updateExeIfNeeded()` 现尊重用户选中的 `primaryCdn` 镜像；`AppUpdater` 检查版本跳转与下载 `.sha256` 同样改为加速镜像（`gh-proxy.com` / `ghproxy.net`）优先。
+            - **保留 `alpha.18` 全部修复**：`proton-11.0-3-x86_64 + Box64 0.4.2 + dxvk-2.4.1-x64`（已突破 `0x140010F86`）、无 `-config Config.wtf`、锁定 `portal 127.0.0.1:1139`、无 `+seh` 日志风暴、固定签名（`306862f7...`）。
 
             > 说明：本版本原样调用官方包自带程序，**未伪造、拦截或绕过**任何服务端 attestation（`/bnetserver/attest/`）或防篡改校验。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。

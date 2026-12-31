@@ -137,6 +137,27 @@ class GameConfigTest {
     }
 
     @Test
+    fun ensureCapybaraBuildInfoPreservesKeysUnlessDataSynced() {
+        val root = java.nio.file.Files.createTempDirectory("capy-bi").toFile()
+        val bi = java.io.File(root, ".build.info")
+        bi.writeText(
+            "Branch!STRING:0|Active!DEC:1|Build Key!HEX:16|CDN Key!HEX:16|CDN Path!STRING:0|CDN Hosts!STRING:0|CDN Servers!STRING:0|Product!STRING:0\n" +
+                "cn|1|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|wow_classic_era/tpr/wow|127.0.0.1|http://127.0.0.1:8781/?maxhosts=4|wow_classic_era\n",
+        )
+        ensureCapybaraBuildInfo(root, "5bde2f99ab0500d41f2f3885abf572b5", "d02af42b958756cdca0e86faa6bb7f6b", dataSynced = false)
+        val afterSkip = bi.readText()
+        assertTrue(afterSkip.contains("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
+        assertTrue(afterSkip.contains("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"))
+        assertTrue(afterSkip.contains("shuitun.huaijiufu.com"))
+        assertTrue(!afterSkip.contains("127.0.0.1:8781"))
+
+        ensureCapybaraBuildInfo(root, "5bde2f99ab0500d41f2f3885abf572b5", "d02af42b958756cdca0e86faa6bb7f6b", dataSynced = true)
+        val afterSync = bi.readText()
+        assertTrue(afterSync.contains("5bde2f99ab0500d41f2f3885abf572b5"))
+        assertTrue(afterSync.contains("d02af42b958756cdca0e86faa6bb7f6b"))
+    }
+
+    @Test
     fun deadTaiwanPortalIsReplacedWithKorea() {
         val existing = listOf(
             "SET gxMaximize \"1\"",

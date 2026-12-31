@@ -148,7 +148,7 @@ object AppUpdater {
     private fun fetchFromReleasesPage(currentVersion: String): Result<Release?> = runCatching {
         var lastError: Throwable? = null
         var location: String? = null
-        for (url in listOf(LATEST_PAGE_URL) + DOWNLOAD_MIRRORS.filter { it.isNotEmpty() }.map { it + LATEST_PAGE_URL }) {
+        for (url in candidateUrls(LATEST_PAGE_URL)) {
             val attempt = runCatching {
                 val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
                 noRedirectHttp.newCall(request).execute().use { response ->
@@ -193,8 +193,7 @@ object AppUpdater {
 
     private fun fetchExpectedSha256(sha256Url: String?): String? {
         if (sha256Url.isNullOrBlank()) return null
-        val directAndMirrors = listOf(sha256Url) + candidateUrls(sha256Url).filter { it != sha256Url }
-        for (url in directAndMirrors) {
+        for (url in candidateUrls(sha256Url)) {
             val digest = runCatching {
                 val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
                 Net.http.newCall(request).execute().use { response ->

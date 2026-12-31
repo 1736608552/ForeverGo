@@ -473,6 +473,7 @@ internal suspend fun prepareLaunch(
         // Check online incremental patches from Capybara CDN before launch; offline failure never blocks local play.
         var syncedBuildConfig: String? = null
         var syncedCdnConfig: String? = null
+        var dataSynced = false
         try {
             val primaryCdn = app.gamenative.wow.product.CapybaraConfig.selectedCdn(context)
             onStatus("正在检查水豚服在线补丁...")
@@ -487,7 +488,8 @@ internal suspend fun prepareLaunch(
             )
             syncedBuildConfig = sync.version.buildConfig
             syncedCdnConfig = sync.version.cdnConfig
-            if (!sync.skippedUpToDate || sync.exeUpdated) {
+            dataSynced = !sync.skippedUpToDate
+            if (dataSynced || sync.exeUpdated) {
                 Timber.i("Capybara patch synced: build=${sync.version.versionsName} files=${sync.updatedFiles} exeUpdated=${sync.exeUpdated}")
             }
         } catch (e: CancellationException) {
@@ -495,12 +497,9 @@ internal suspend fun prepareLaunch(
         } catch (e: Exception) {
             Timber.w(e, "Capybara online patch check failed, launching existing local client")
         }
-        // Rewrite stale 127.0.0.1:8781 / old CDN Key in .build.info to shuitun.huaijiufu.com so WowClassic.exe can fetch CDN config instead of hitting ERROR #134.
-        runCatching { ensureCapybaraBuildInfo(gameRoot, syncedBuildConfig, syncedCdnConfig) }
+        // Only rewrite Build Key / CDN Key after a real Data/ sync; never clobber a healthy desktop-repaired .build.info.
+        runCatching { ensureCapybaraBuildInfo(gameRoot, syncedBuildConfig, syncedCdnConfig, dataSynced) }
             .onFailure { Timber.w(it, "Failed to refresh Capybara .build.info") }
-        // Extract the bundled standalone custom-server binary so we can launch directly without Arctium (.NET 7 CoreCLR).
-        runCatching { ensureCapybaraCustomExe(gameRoot, onStatus) }
-            .onFailure { Timber.w(it, "Failed to extract WowClassic_ForCustomServers.exe") }
     }
     if (!gameExe.exists()) {
         check(product != WowProduct.CLASSIC_ERA) {
@@ -679,9 +678,15 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
             put("fexcoreVersion", "2609-0")
         }
         put("drives", "G:${gameRoot.path}")
+        val resolvedExe = File(gameRoot, "${product.flavorDir}/${product.resolveExeName(gameRoot)}")
         val customExe = File(gameRoot, "${product.flavorDir}/WowClassic_ForCustomServers.exe")
         val arctiumExe = File(gameRoot, "Arctium WoW Launcher.exe")
         when {
+            // Prefer the live _classic_era_/WowClassic.exe updated by the desktop launcher / classic-exe.json.
+            product == WowProduct.CLASSIC_ERA && resolvedExe.isFile -> {
+                put("executablePath", "G:\\${product.flavorDir}\\${resolvedExe.name}")
+                put("execArgs", "-d3d11")
+            }
             product == WowProduct.CLASSIC_ERA && customExe.isFile -> {
                 put("executablePath", "G:\\${product.flavorDir}\\WowClassic_ForCustomServers.exe")
                 put("execArgs", "-d3d11")
@@ -927,26 +932,37 @@ internal fun installPortal(root: File, product: WowProduct): String {
 }
 
 /**
- * Points `.build.info` away from the desktop launcher's dead `127.0.0.1:8781` content server and stale CDN Key
- * onto Capybara's live HTTP CDN (`shuitun.huaijiufu.com`), fixing WoW 1.14.2 `ERROR #134` at startup.
+ * Refreshes `.build.info` safely without clobbering a healthy desktop-repaired install:
+ * - Only updates `Build Key` / `CDN Key` when [dataSynced] is true (local `Data/` was actually synced).
+ * - Only rewrites `CDN Hosts` / `CDN Servers` / `CDN Path` when `.build.info` still points to the dead
+ *   local desktop relay (`127.0.0.1:8781`), leaving valid remote CDN entries untouched.
  */
-internal fun ensureCapybaraBuildInfo(gameRoot: File, buildConfig: String?, cdnConfig: String?) {
+internal fun ensureCapybaraBuildInfo(
+    gameRoot: File,
+    buildConfig: String?,
+    cdnConfig: String?,
+    dataSynced: Boolean = false,
+) {
     val file = File(gameRoot, app.gamenative.wow.product.BuildInfo.FILE_NAME)
     if (!file.isFile) return
     val info = app.gamenative.wow.product.BuildInfo.read(gameRoot) ?: return
     val target = info.active(WowProduct.CLASSIC_ERA) ?: info.active(null) ?: return
     val columns = info.header.map { it.substringBefore("!") }
+    val hasDeadLoopbackCdn = target["CDN Servers"].orEmpty().contains("127.0.0.1") ||
+        target["CDN Hosts"].orEmpty().trim() == "127.0.0.1"
     val updates = buildMap {
-        if (!buildConfig.isNullOrBlank()) put("Build Key", buildConfig.lowercase())
-        put("CDN Key", (cdnConfig?.takeIf { it.isNotBlank() } ?: "d02af42b958756cdca0e86faa6bb7f6b").lowercase())
-        put("CDN Path", app.gamenative.wow.product.CapybaraConfig.CASC_PATH)
-        put("CDN Hosts", "shuitun.huaijiufu.com")
-        put("CDN Servers", "http://shuitun.huaijiufu.com/?maxhosts=4")
+        if (dataSynced && !buildConfig.isNullOrBlank()) put("Build Key", buildConfig.lowercase())
+        if (dataSynced && !cdnConfig.isNullOrBlank()) put("CDN Key", cdnConfig.lowercase())
+        if (dataSynced || hasDeadLoopbackCdn) {
+            put("CDN Path", app.gamenative.wow.product.CapybaraConfig.CASC_PATH)
+            put("CDN Hosts", "shuitun.huaijiufu.com")
+            put("CDN Servers", "http://shuitun.huaijiufu.com/?maxhosts=4")
+        }
     }.filterKeys { it in columns }
     if (updates.isEmpty() || updates.all { (k, v) -> target[k] == v }) return
     val updated = info.copy(rows = info.rows.map { if (it === target) it + updates else it })
     file.writeTextSafely(updated.serialize())
-    Timber.i("Updated Capybara .build.info CDN -> shuitun.huaijiufu.com (cdnKey=${updates["CDN Key"]})")
+    Timber.i("Updated Capybara .build.info (dataSynced=$dataSynced, fields=${updates.keys.joinToString(",")})")
 }
 
 /**
