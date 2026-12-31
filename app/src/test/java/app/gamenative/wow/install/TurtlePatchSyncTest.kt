@@ -90,6 +90,23 @@ class TurtlePatchSyncTest {
     }
 
     @Test
+    fun validatesMpqHeaderAndContentRange() {
+        val root = Files.createTempDirectory("turtle-mpq").toFile()
+        val f = File(root, "patch-9.mpq")
+        val bytes = ByteArray(48)
+        bytes[0] = 'M'.code.toByte(); bytes[1] = 'P'.code.toByte(); bytes[2] = 'Q'.code.toByte(); bytes[3] = 0x1a.toByte()
+        bytes[8] = 48.toByte()
+        f.writeBytes(bytes)
+        assertTrue(TurtlePatchSync.isValidMpqArchive(f, "Data/patch-9.mpq"))
+        assertFalse(TurtlePatchSync.isValidMpqArchive(f, "Data/other.bin"))
+        bytes[8] = 99.toByte()
+        f.writeBytes(bytes)
+        assertFalse(TurtlePatchSync.isValidMpqArchive(f, "Data/patch-9.mpq"))
+        assertEquals(521400843L, TurtlePatchSync.parseContentRangeTotal("bytes 100-200/521400843"))
+        assertEquals(-1L, TurtlePatchSync.parseContentRangeTotal("bytes 100-200/*"))
+    }
+
+    @Test
     fun vanillaAddonUsesPureLua50Syntax() {
         val code = File("src/main/assets/wow/addons/ForeverGo_Vanilla/ForeverGo_Vanilla.lua")
             .readLines()

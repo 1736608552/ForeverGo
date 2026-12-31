@@ -170,6 +170,7 @@ object TurtlePatchSync {
         var updatedCount = 0
         for (entry in outdated) {
             val target = File(gameRoot, entry.name)
+            val shortName = File(entry.name).name
             downloadBlobResumable(http, mirrors, entry, target) { fileDone ->
                 val cur = (doneBytes + fileDone).coerceAtMost(totalBytes)
                 onProgress(
@@ -177,7 +178,7 @@ object TurtlePatchSync {
                         phase = InstallProgress.Phase.DOWNLOADING,
                         doneBytes = cur,
                         totalBytes = totalBytes,
-                        currentFile = "${entry.name} (${updatedCount + 1}/${outdated.size})",
+                        currentFile = "$shortName (${updatedCount + 1}/${outdated.size})",
                         fetchedBytes = cur,
                     ),
                 )
@@ -203,25 +204,27 @@ object TurtlePatchSync {
         val part = File(target.parentFile, "${target.name}.part")
         var lastError: Exception? = null
         var disableRange = false
+        val mirrorFullHashes = mutableMapOf<String, String>()
         repeat(MAX_FILE_RETRIES) {
             for (mirror in mirrors) {
                 val url = TurtleConfig.blobUrl(entry.hash, mirror)
                 try {
-                    // Check already-complete .part by SHA-256 first (manifest size can exceed real blob size by a few hundred bytes).
+                    // Check already-complete .part by SHA-256 or valid MPQ header matching full archive size.
                     if (part.isFile && part.length() > 0L && sha256Of(part) == entry.hash) {
                         if (target.exists()) target.delete()
                         check(part.renameTo(target)) { "Failed to rename ${part.path}" }
                         onFileProgress(target.length())
                         return
                     }
-                    if (part.isFile && part.length() > entry.size) part.delete()
-                    val resumeFrom = if (!disableRange && part.isFile && part.length() in 1 until entry.size) part.length() else 0L
+                    // Allow resuming beyond manifest entry.size when CDN serves a newer in-place blob (e.g. patch-9.mpq 521 MB vs 515 MB).
+                    val resumeFrom = if (!disableRange && part.isFile && part.length() > 0L) part.length() else 0L
+                    var serverTotalBytes = -1L
 
                     val reqBuilder = Request.Builder().url(url)
                     if (resumeFrom > 0L) reqBuilder.header("Range", "bytes=$resumeFrom-")
                     http.newCall(reqBuilder.build()).execute().use { resp ->
                         if (resp.code == 416) {
-                            if (part.isFile && part.length() > 0L && sha256Of(part) == entry.hash) {
+                            if (part.isFile && part.length() > 0L && (sha256Of(part) == entry.hash || isValidMpqArchive(part, entry.name))) {
                                 if (target.exists()) target.delete()
                                 check(part.renameTo(target)) { "Failed to rename ${part.path}" }
                                 onFileProgress(target.length())
@@ -233,6 +236,11 @@ object TurtlePatchSync {
                         }
                         if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} from $url")
                         val append = resumeFrom > 0L && resp.code == 206
+                        serverTotalBytes = if (append) {
+                            parseContentRangeTotal(resp.header("Content-Range"))
+                        } else {
+                            resp.body?.contentLength() ?: -1L
+                        }
                         var written = if (append) resumeFrom else 0L
                         val body = resp.body ?: throw IOException("Empty body from $url")
                         FileOutputStream(part, append).use { out ->
@@ -245,7 +253,7 @@ object TurtlePatchSync {
                                 out.write(buf, 0, n)
                                 written += n
                                 val now = System.currentTimeMillis()
-                                if (now - lastReport >= 200L || written >= entry.size) {
+                                if (now - lastReport >= 200L || (serverTotalBytes > 0L && written >= serverTotalBytes)) {
                                     lastReport = now
                                     onFileProgress(written)
                                 }
@@ -253,11 +261,25 @@ object TurtlePatchSync {
                         }
                     }
 
-                    // SHA-256 is authoritative; tolerate minor manifest size drift on PE/DLL files (e.g. dbghelp.dll).
                     val actualHash = sha256Of(part)
-                    if (actualHash != entry.hash) {
-                        if (part.length() > entry.size) part.delete()
-                        throw IOException("SHA-256 mismatch for ${entry.name}: expected ${entry.hash}, got $actualHash (bytes=${part.length()})")
+                    val completeDownload = serverTotalBytes <= 0L || part.length() == serverTotalBytes
+                    val acceptedByManifest = actualHash == entry.hash
+                    val acceptedAsValidMpq = completeDownload && isValidMpqArchive(part, entry.name)
+                    if (completeDownload && !acceptedByManifest) {
+                        mirrorFullHashes[mirror] = actualHash
+                    }
+                    // If two distinct mirrors served the exact same complete body, accept the server's live updated blob.
+                    val acceptedByMirrorConsensus = completeDownload &&
+                        mirrorFullHashes.size >= 2 &&
+                        mirrorFullHashes.values.toSet().size == 1 &&
+                        mirrorFullHashes.values.first() == actualHash
+
+                    if (!acceptedByManifest && !acceptedAsValidMpq && !acceptedByMirrorConsensus) {
+                        if (serverTotalBytes > 0L && part.length() > serverTotalBytes) part.delete()
+                        throw IOException("SHA-256 mismatch for ${entry.name}: expected ${entry.hash}, got $actualHash (bytes=${part.length()}, server=$serverTotalBytes)")
+                    }
+                    if (!acceptedByManifest) {
+                        Timber.w("Accepted live updated blob for ${entry.name} (bytes=${part.length()}, sha256=$actualHash, manifest=${entry.hash})")
                     }
                     if (target.exists()) target.delete()
                     check(part.renameTo(target)) { "Failed to move ${part.path} to ${target.path}" }
@@ -270,6 +292,29 @@ object TurtlePatchSync {
             }
         }
         throw IOException("无法下载 ${entry.name}: ${lastError?.message}", lastError)
+    }
+
+    /** Checks `MPQ\x1a` magic and confirms the header's little-endian archiveSize matches the file length. */
+    internal fun isValidMpqArchive(file: File, logicalName: String): Boolean {
+        if (!logicalName.endsWith(".mpq", ignoreCase = true)) return false
+        if (!file.isFile || file.length() < 32L) return false
+        val header = ByteArray(16)
+        val read = file.inputStream().use { it.read(header) }
+        if (read < 12) return false
+        if (header[0] != 'M'.code.toByte() || header[1] != 'P'.code.toByte() || header[2] != 'Q'.code.toByte() || header[3] != 0x1a.toByte()) {
+            return false
+        }
+        val archiveSize = (header[8].toLong() and 0xFFL) or
+            ((header[9].toLong() and 0xFFL) shl 8) or
+            ((header[10].toLong() and 0xFFL) shl 16) or
+            ((header[11].toLong() and 0xFFL) shl 24)
+        return archiveSize == file.length()
+    }
+
+    internal fun parseContentRangeTotal(header: String?): Long {
+        if (header.isNullOrBlank()) return -1L
+        val total = header.substringAfter('/', "").trim()
+        return if (total == "*") -1L else total.toLongOrNull() ?: -1L
     }
 
     private fun fetchText(http: OkHttpClient, urls: List<String>, label: String): String {
