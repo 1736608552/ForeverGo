@@ -174,7 +174,17 @@ class InstallService : Service() {
                     }
                 }
                 val product = req.product
-                val version = if (product == WowProduct.CLASSIC_ERA) {
+                val version = if (product == WowProduct.TURTLE) {
+                    val primaryCdn = app.gamenative.wow.product.TurtleConfig.selectedCdn(applicationContext)
+                    TurtlePatchSync.sync(
+                        http = app.gamenative.utils.Net.downloadHttp,
+                        gameRoot = req.root,
+                        primaryCdn = primaryCdn,
+                        forceVerify = req.full,
+                        onProgress = report,
+                    )
+                    app.gamenative.wow.product.TurtleConfig.VERSION_LABEL
+                } else if (product == WowProduct.CLASSIC_ERA) {
                     val primaryCdn = app.gamenative.wow.product.CapybaraConfig.selectedCdn(applicationContext)
                     val existingExe = File(req.root, "${product.flavorDir}/${product.x64Exe}")
                     if (existingExe.isFile && File(req.root, "Data").isDirectory) {
@@ -203,7 +213,7 @@ class InstallService : Service() {
                 }
                 if (current.stopped) return@launch
                 val install = GameInstall(req.root.absolutePath, product, version)
-                if (product == WowProduct.CLASSIC_ERA) {
+                if (product == WowProduct.TURTLE || product == WowProduct.CLASSIC_ERA) {
                     app.gamenative.ui.screen.wow.GamePath.save(applicationContext, install.root)
                 }
                 InstallRegistry(applicationContext).apply {

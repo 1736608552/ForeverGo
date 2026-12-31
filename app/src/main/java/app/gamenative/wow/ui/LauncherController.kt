@@ -312,11 +312,27 @@ class LauncherController(
         isCheckingVersion = true
         val product = files.product
         if (product == WowProduct.TURTLE) {
-            versionStatus = WowClientDownloader.VersionCheckResult(
-                localVersion = "1.18.1",
-                remoteVersion = "1.18.1",
-                isOutdated = false,
-            )
+            val root = File(gamePath)
+            val status = withContext(Dispatchers.IO) {
+                val primaryCdn = app.gamenative.wow.product.TurtleConfig.selectedCdn(context)
+                val check = runCatching {
+                    app.gamenative.wow.install.TurtlePatchSync.checkForUpdates(app.gamenative.utils.Net.http, root, primaryCdn)
+                }.getOrNull()
+                if (check == null) {
+                    WowClientDownloader.VersionCheckResult(
+                        localVersion = app.gamenative.wow.product.TurtleConfig.VERSION_LABEL,
+                        remoteVersion = app.gamenative.wow.product.TurtleConfig.VERSION_LABEL,
+                        isOutdated = false,
+                    )
+                } else {
+                    WowClientDownloader.VersionCheckResult(
+                        localVersion = app.gamenative.wow.product.TurtleConfig.VERSION_LABEL,
+                        remoteVersion = if (check.missingOrChanged > 0) "有 ${check.missingOrChanged} 个文件待更新" else app.gamenative.wow.product.TurtleConfig.VERSION_LABEL,
+                        isOutdated = check.missingOrChanged > 0,
+                    )
+                }
+            }
+            versionStatus = status
             canConvertToLaunch = false
             isCheckingVersion = false
             versionChecked = true

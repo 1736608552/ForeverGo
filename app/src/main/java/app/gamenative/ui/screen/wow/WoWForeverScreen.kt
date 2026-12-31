@@ -455,7 +455,9 @@ internal suspend fun prepareLaunch(
     val gamePadEnable = if (touch || wasTouch) "1" else null
     try {
         val flavorDir = product.resolveDir(gameRoot)
-        if (!product.isLegacyVanilla) {
+        if (product.isLegacyVanilla) {
+            app.gamenative.wow.touch.VanillaAddonInstaller.sync(context, gameRoot)
+        } else {
             ensureGameConfig(gameRoot, product, GameScreen.startSize(context, screenSize), gamePadEnable)
             if (GameGraphicsPresets.applyPendingIfAny(context, gameRoot, product) == GameGraphicsPresets.Result.FAILED) {
                 app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.fw_preset_failed))
@@ -472,6 +474,29 @@ internal suspend fun prepareLaunch(
 
     val exeName = product.resolveExeName(gameRoot)
     val gameExe = File(product.resolveDir(gameRoot), exeName)
+    if (product == WowProduct.TURTLE && gameExe.exists()) {
+        // Incremental SHA-256 patch sync for Water-Capybara 1.18.1; offline failure never blocks local play.
+        try {
+            val primaryCdn = app.gamenative.wow.product.TurtleConfig.selectedCdn(context)
+            onStatus("正在检查水豚服 1.18.1 更新...")
+            val sync = app.gamenative.wow.install.TurtlePatchSync.sync(
+                http = app.gamenative.utils.Net.downloadHttp,
+                gameRoot = gameRoot,
+                primaryCdn = primaryCdn,
+                onProgress = { p ->
+                    val label = p.currentFile ?: "正在同步水豚服 1.18.1 补丁..."
+                    onProgress(label, p.fraction ?: -1f)
+                },
+            )
+            if (!sync.upToDate) {
+                Timber.i("Turtle 1.18.1 synced: updated=${sync.updatedFiles}/${sync.totalFiles} bytes=${sync.downloadedBytes}")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Turtle 1.18.1 patch check failed, launching existing local client")
+        }
+    }
     if (product == WowProduct.CLASSIC_ERA && gameExe.exists()) {
         // Check online incremental patches from Capybara CDN before launch; offline failure never blocks local play.
         var syncedBuildConfig: String? = null

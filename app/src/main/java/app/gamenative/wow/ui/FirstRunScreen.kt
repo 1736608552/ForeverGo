@@ -549,11 +549,11 @@ fun InstallStep(
         allowed = root == null || StorageUtils.hasStoragePermission(context, root.path)
         onPauseOrDispose {}
     }
-    var product by remember { mutableStateOf<WowProduct?>(WowProduct.CLASSIC_ERA) }
-    val mirrors = app.gamenative.wow.product.CapybaraConfig.MIRROR_OPTIONS
+    var product by remember { mutableStateOf<WowProduct?>(WowProduct.TURTLE) }
+    val mirrors = app.gamenative.wow.product.TurtleConfig.MIRROR_OPTIONS
     var mirrorIndex by remember {
         mutableStateOf(
-            mirrors.indexOfFirst { it.baseUrl == app.gamenative.wow.product.CapybaraConfig.selectedCdn(context) }.coerceAtLeast(0),
+            mirrors.indexOfFirst { it.baseUrl == app.gamenative.wow.product.TurtleConfig.selectedCdn(context) }.coerceAtLeast(0),
         )
     }
     val locale = remember { GameLanguages.chosen?.code ?: deviceLocale() }
@@ -566,8 +566,8 @@ fun InstallStep(
     }
 
     LaunchedEffect(Unit) {
-        // Default to Capybara Paradise 1.14.2 (Classic Era) instead of Blizzard's 430 MB WoW Forever client.
-        product = WowProduct.CLASSIC_ERA
+        // Default directly to Water-Capybara 1.18.1 (MPQ / DX9 WoW.exe).
+        product = WowProduct.TURTLE
     }
     LaunchedEffect(state) {
         // A finished full download belongs to Game files, not to this install.
@@ -578,8 +578,8 @@ fun InstallStep(
         }
     }
 
-    val name = app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME
-    val defaultFolder = app.gamenative.wow.product.CapybaraConfig.DEFAULT_FOLDER
+    val name = app.gamenative.wow.product.TurtleConfig.DISPLAY_NAME
+    val defaultFolder = app.gamenative.wow.product.TurtleConfig.DEFAULT_FOLDER
     val title = stringResource(R.string.fw_install_1_s, name)
     val speed = rememberDownloadSpeed((state as? InstallUiState.Running)?.progress)
     // Forgets the attempt; what is downloaded stays for the next one.
@@ -651,7 +651,7 @@ fun InstallStep(
                         {
                             val p = product ?: return@FwButton
                             val target = root ?: return@FwButton
-                            app.gamenative.wow.product.CapybaraConfig.saveSelectedCdn(context, mirrors[mirrorIndex].baseUrl)
+                            app.gamenative.wow.product.TurtleConfig.saveSelectedCdn(context, mirrors[mirrorIndex].baseUrl)
                             start(InstallRequest(File(target, defaultFolder), p, locale))
                         },
                         enabled = product != null && root != null,
@@ -660,7 +660,7 @@ fun InstallStep(
                     FwButton(stringResource(R.string.fw_allow_file_access), launcher::openStorageSettings)
                 }
             }) {
-                Text("选择安装位置。水豚服 1.14.2 基础包约 14.3 GB，下载与解压建议预留 30 GB 可用空间。", style = Fw.Secondary)
+                Text("选择安装位置。水豚服 1.18.1 完整客户端（含中文包）约 9.6 GB，直接下载无需额外解压空间。", style = Fw.Secondary)
 
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     roots.forEachIndexed { i, option ->
@@ -685,7 +685,7 @@ fun InstallStep(
                     FwChoiceRow("下载线路", mirrors.map { it.label }, mirrorIndex, { mirrorIndex = it }, icon = FwIcons.Language)
                 }
 
-                Text("版本：水豚服 1.14.2 · 服务器：${app.gamenative.wow.product.CapybaraConfig.DEFAULT_REALMLIST}（启动时自动检查在线补丁）", style = Fw.Data)
+                Text("版本：水豚服 1.18.1 · 服务器：apac.capycraft.io（启动时按 SHA-256 自动检查增量补丁）", style = Fw.Data)
             }
         }
     }

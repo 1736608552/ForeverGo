@@ -1,0 +1,8 @@
+## Interface: 11200
+## Title: ForeverGo Vanilla Touch Helper
+## Notes: Lua 5.0 touch/controller helper bar, auto-loot, and auto-junk-sell for 1.18.1 / 1.12.1.
+## Author: ForeverGo
+## Version: 0.1.0
+## SavedVariablesPerCharacter: ForeverGoVanillaDB
+
+ForeverGo_Vanilla.lua

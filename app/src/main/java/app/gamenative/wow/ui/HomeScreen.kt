@@ -472,7 +472,12 @@ private fun StateAndVersion(launcher: LauncherController) {
     }
     // The title above already says Forever; any other version of the game is named here.
     val name = launcher.files.product?.let {
-        if (it == WowProduct.CLASSIC_ERA) app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME else it.takeIf { p -> p != WowProduct.FOREVER }?.displayName
+        when (it) {
+            WowProduct.CLASSIC_ERA -> app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME
+            WowProduct.TURTLE -> app.gamenative.wow.product.TurtleConfig.DISPLAY_NAME
+            WowProduct.FOREVER -> null
+            else -> it.displayName
+        }
     }
     val detail = listOfNotNull(name, version?.localVersion).joinToString(" · ")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
