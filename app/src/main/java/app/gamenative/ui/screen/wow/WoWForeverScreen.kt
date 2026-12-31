@@ -521,7 +521,7 @@ internal suspend fun prepareLaunch(
     Timber.i("Graphics driver: ${plan.driver} (requested ${requested.driver})")
     val useX64 = product.usesX64Exe(gameRoot)
     val usedDxvk = if (useX64) DXVK_X64 else plan.dxvk
-    val usedProton = PROTON_VERSION
+    val usedProton = if (useX64) PROTON_X64_VERSION else PROTON_VERSION
     if (BuildConfig.DEV) {
         val log = app.gamenative.wow.debug.DevLog
         log.launch(log.device(runCatching { GPUInformation.getRenderer(context) }.getOrNull() ?: "?"))
@@ -647,15 +647,16 @@ internal fun dxwrapperConfig(plan: GraphicsPlan): String {
 
 internal fun containerConfig(gameRoot: File, product: WowProduct, plan: GraphicsPlan, screenSize: String, micEnabled: Boolean): JSONObject {
     val useX64 = product.usesX64Exe(gameRoot)
-    // Run x86_64 Capybara 1.14.2 under ARM64EC Proton + FEXCore (matching the smooth Turtle WoW setup on Snapdragon 8 Elite)
-    // with x86_64/i386 DXVK 2.4.1-x64 instead of pure ARM64 DXVK.
-    val wine = "$PROTON_VERSION-1"
+    // Run x86_64 Capybara 1.14.2 directly under x86_64 Proton + Box64 0.4.2 + DXVK 2.4.1-x64:
+    // alpha.17 proved FEX-2612+110 stops at 0x140010F86 (EXCEPTION_SINGLE_STEP -> c0000096 with TF=1),
+    // whereas alpha.11 proved Box64 gets past that startup stub to WowConnectionNet.
+    val wine = if (useX64) "$PROTON_X64_VERSION-1" else "$PROTON_VERSION-1"
     val dxvkVersion = if (useX64) DXVK_X64 else plan.dxvk
     val dxvkCfg = if (useX64) "version=$DXVK_X64-1" else dxwrapperConfig(plan)
     val envVars = if (useX64) {
-        // Launch WowClassic_ForCustomServers.exe directly under FEX-2612+110 nightly (no .NET Arctium launcher needed).
-        // Keep full SMC checks, disable MonoHacks for anti-tamper compatibility, skip Wine Mono/Gecko prompts, and log +process,+seh.
-        "${plan.env} FEX_SMCCHECKS=full FEX_MONOHACKS=0 FEX_HIDEHYPERVISORBIT=1 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll,+process,+seh"
+        // Strong memory ordering for x86_64 WowClassic_ForCustomServers.exe under Box64, skip Wine Mono/Gecko prompts,
+        // and omit +seh to avoid the 56,000 lines/s single-step log storm seen in alpha.17.
+        "${plan.env} BOX64_DYNAREC_STRONGMEM=1 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll,+process"
     } else {
         plan.env
     }
@@ -672,9 +673,10 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         put("dxwrapperConfig", dxvkCfg)
         put("wineVersion", wine)
         put("containerVariant", "bionic")
-        put("fexcoreVersion", if (useX64) FEXCORE_CAPY_VER else "2609-0")
         if (useX64) {
-            put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.COMPATIBILITY)
+            put("box64Version", "0.4.2")
+        } else {
+            put("fexcoreVersion", "2609-0")
         }
         put("drives", "G:${gameRoot.path}")
         val customExe = File(gameRoot, "${product.flavorDir}/WowClassic_ForCustomServers.exe")
@@ -682,7 +684,7 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         when {
             product == WowProduct.CLASSIC_ERA && customExe.isFile -> {
                 put("executablePath", "G:\\${product.flavorDir}\\WowClassic_ForCustomServers.exe")
-                put("execArgs", "-d3d11 -config Config.wtf")
+                put("execArgs", "-d3d11")
             }
             product == WowProduct.CLASSIC_ERA && arctiumExe.isFile -> {
                 put("executablePath", "G:\\Arctium WoW Launcher.exe")
@@ -700,7 +702,7 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         // player fetches an authenticator code from another app (found by upstream).
         put("suspendPolicy", Container.SUSPEND_POLICY_NEVER)
         put("startupSelection", Container.STARTUP_SELECTION_AGGRESSIVE.toInt())
-        put("wow64Mode", true)
+        put("wow64Mode", !useX64)
         put("wincomponents", "direct3d=0,directsound=0,directinput8=0,directinput=0,directmusic=0,directshow=0,directplay=0,vcrun2010=0,wmdecoder=0,opengl=0")
     }
 }
@@ -797,7 +799,7 @@ private fun ensureGameConfig(root: File, product: WowProduct, screenSize: String
         screenSize,
         installLocale(root, product),
         installPortal(root, product),
-        forcePortal = GameRegions.chosen != null,
+        forcePortal = GameRegions.chosen != null && product != WowProduct.CLASSIC_ERA,
         gameAccount = app.gamenative.wow.product.GameAccounts.chosen,
         forceLocale = app.gamenative.wow.product.GameLanguages.chosen != null,
         gamePadEnable = gamePadEnable,
@@ -848,10 +850,13 @@ internal fun buildConfigWtf(
     val missingPortal = existing.none { it.startsWith("SET portal ", ignoreCase = true) }
     // A "TW" portal is a login server that doesn't exist (Taiwan uses KR), so it's replaced even if hand-edited.
     val deadPortal = existing.any { it.trim().equals(DEAD_PORTAL_LINE, ignoreCase = true) }
-    // Revert alpha.10's portal rewrite (apac.capycraft.io times out on 80/443/1119 and hangs Arctium before launching WowClassic.exe);
-    // keep the official Capybara bundle's SET portal "127.0.0.1" so Arctium reaches ngdp.arctium.io and spawns WowClassic.exe.
+    // Restore official Capybara bundle's SET portal "127.0.0.1:1139" if rewritten to dead apac.capycraft.io or portless "127.0.0.1".
     val brokenCapyPortal = product == WowProduct.CLASSIC_ERA && existing.any {
-        it.trim().startsWith("SET portal ", ignoreCase = true) && it.contains("apac.capycraft.io", ignoreCase = true)
+        val t = it.trim()
+        t.startsWith("SET portal ", ignoreCase = true) && (
+            t.contains("apac.capycraft.io", ignoreCase = true) ||
+                t.equals("SET portal \"127.0.0.1\"", ignoreCase = true)
+            )
     }
     val newPortalLine = if (forcePortal || brokenCapyPortal) portalLine else "SET portal \"${GameRegion.TW.portal}\""
     val wrongPortal = (forcePortal || deadPortal || brokenCapyPortal) && existing.any { it.startsWith("SET portal ", ignoreCase = true) && it != newPortalLine }
@@ -916,7 +921,7 @@ internal fun installLocale(root: File, product: WowProduct): String =
  */
 internal fun installPortal(root: File, product: WowProduct): String {
     if (product == WowProduct.BETA) return product.portal
-    if (product == WowProduct.CLASSIC_ERA) return "127.0.0.1"
+    if (product == WowProduct.CLASSIC_ERA) return "127.0.0.1:1139"
     val branch = app.gamenative.wow.product.BuildInfo.read(root)?.active(product)?.get("Branch")
     return GameRegions.chosen?.portal ?: GameRegion.fromCode(branch)?.portal ?: branch?.takeIf { it.length == 2 }?.uppercase() ?: product.portal
 }

@@ -62,29 +62,12 @@ jobs:
           DEV: "1"
         run: tools/fetch_components.sh
 
-      - name: Fetch x86_64 DXVK and FEXCore 2612 for Capybara 1.14.2
+      - name: Fetch x86_64 Proton and DXVK for Capybara 1.14.2
         run: |
           DEST=app/src/main/assets/bundled_components
-          # FEX-2612+110 Nightly (77f89219b, Dec 31 2026) — 110 commits newer than FEX-2612; clean versionName without '+'
-          FEX_TMP="$RUNNER_TEMP/fex_2612_n110"
-          rm -rf "$FEX_TMP" && mkdir -p "$FEX_TMP"
-          curl -fL --retry 3 -o "$RUNNER_TEMP/fex_nightly.wcp" \
-            "https://github.com/The412Banner/Nightlies/releases/download/nightly-20261231-032305/FEX-2612%2B110-Nightly-77f89219b.wcp"
-          tar --zstd -xf "$RUNNER_TEMP/fex_nightly.wcp" -C "$FEX_TMP"
-          cat > "$FEX_TMP/profile.json" <<'EOF'
-          {
-            "type": "FEXCore",
-            "versionName": "2612-n110",
-            "versionCode": 2650,
-            "description": "FEX-2612+110-Nightly-77f89219b (arm64ec/wow64)",
-            "author": "FEX-Emu",
-            "files": [
-              { "source": "system32/libarm64ecfex.dll", "target": "${system32}/libarm64ecfex.dll" },
-              { "source": "system32/libwow64fex.dll", "target": "${system32}/libwow64fex.dll" }
-            ]
-          }
-          EOF
-          (cd "$FEX_TMP" && tar --zstd -cf "$GITHUB_WORKSPACE/$DEST/FEXCore-2612-n110.wcp" .)
+          # Proton 11.0-3 x86_64 (matching arm64ec release) for WowClassic_ForCustomServers.exe under Box64 0.4.2
+          curl -fL --retry 3 -o "$DEST/proton-11.0-3-x86_64.wcp" \
+            "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261221/proton-11.0-3-x86_64.wcp"
           # Repack official x86_64/i386 DXVK 2.4.1 with a ContentsManager profile.json
           TMPD="$RUNNER_TEMP/dxvk_x64_repack"
           rm -rf "$TMPD" && mkdir -p "$TMPD"
@@ -110,7 +93,7 @@ jobs:
           }
           EOF
           (cd "$TMPD" && tar --zstd -cf "$GITHUB_WORKSPACE/$DEST/dxvk-2.4.1-x64.wcp" .)
-          ls -lh "$DEST/FEXCore-2612-n110.wcp" "$DEST/dxvk-2.4.1-x64.wcp"
+          ls -lh "$DEST/proton-11.0-3-x86_64.wcp" "$DEST/dxvk-2.4.1-x64.wcp"
 
       - name: Build ARM64 helper binaries
         if: hashFiles('tools/wow-session-bridge/build.sh') != ''
@@ -189,11 +172,12 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 本版重大突破（alpha.17 — 免 Arctium 直接启动官方包自带 `WowClassic_ForCustomServers.exe`）
-            - **彻底跳过 `Arctium WoW Launcher.exe` 和 `.NET 7 CoreCLR`**：核对水豚服官方包 `CapyClient114` 目录发现 `_classic_era_/WowClassic_ForCustomServers-modified.zip`（42.8 MB）内自带 **`WowClassic_ForCustomServers.exe`**（49.47 MB）。本版启动前自动解压它并直接执行 **`G:\_classic_era_\WowClassic_ForCustomServers.exe -d3d11 -config Config.wtf`**，完全绕开 `.NET 7` `0x8007000E`、`PrepareAntiCrash`、`stack overflow` 与空白光标黑框！
-            - **直接交给 `FEX-2612+110-Nightly` 运行游戏本体**：保留 `proton-11.0-3-arm64ec` + `FEX-2612+110-Nightly-77f89219b`（`COMPATIBILITY` + `FEX_SMCCHECKS=full` + `FEX_MONOHACKS=0` + `FEX_HIDEHYPERVISORBIT=1`）+ `dxvk-2.4.1-x64` + `WINEDEBUG=+err,+loaddll,+process,+seh`。
-            - **保留全部已验证修复**：`.build.info` 自动指向 `shuitun.huaijiufu.com` 与实时 `CDNConfig`（`d02af42b...`）、跳过 `wine-mono`/`wine-gecko` 弹窗、`AppUpdater` 加速 CDN、~229 MiB 瘦身安装包。
-            - **固定签名沿用不变**：与 `alpha.10`～`alpha.16` 同一证书（`306862f7...`），**可直接覆盖安装或用 App 内置加速更新升级**。
+            ### 本版重点修复（alpha.18 — 切回 Box64 直启 `WowClassic_ForCustomServers.exe` + 3 项已确认 Bug 修复）
+            - **切回 `proton-11.0-3-x86_64` + `Box64 0.4.2` + `dxvk-2.4.1-x64` 直启 `WowClassic_ForCustomServers.exe`**：`alpha.17` 诊断包证实 `FEX-2612+110-Nightly` 会在 `0x140010F86`（`EXCEPTION_SINGLE_STEP` → `EXCEPTION_PRIV_INSTRUCTION c0000096`，`eflags=00000302`，VEH `0x14002CEA0`）后停止无输出；而此前 `alpha.11` 已实测 `Box64` 能穿过该启动桩。本版首次在不经过 `Arctium` / `.NET 7` 的情况下直接用 `Box64` 启动 `WowClassic_ForCustomServers.exe`（`BOX64_DYNAREC_STRONGMEM=1`）。
+            - **移除错误参数 `-config Config.wtf`**：`-config` 是 Arctium 启动器参数而非游戏本体参数，现改为仅传 `-d3d11`。
+            - **修复 `CLASSIC_ERA` 的 `portal` 丢失端口与被覆盖问题**：`installPortal()` 保留 `"127.0.0.1:1139"`，且 `forcePortal` 不再被地区设置覆盖；若 `Config.wtf` 被改写为 `"127.0.0.1"` 或 `apac.capycraft.io` 会自动恢复为 `"127.0.0.1:1139"`。
+            - **移除 `+seh` 日志风暴**：`alpha.17` 下 `+seh` 在 3 秒内吐出 17.8 万行日志导致 Java 堆反复 GC，现改为 `WINEDEBUG=+err,+loaddll,+process`。
+            - **固定签名沿用不变**：与 `alpha.10`～`alpha.17` 同一证书（`306862f7...`），**可直接覆盖安装或用 App 内置加速更新升级**（因重新内置 `proton-11.0-3-x86_64.wcp`，包体积约 ~309 MiB）。
 
             > 说明：本版本原样调用官方包自带程序，**未伪造、拦截或绕过**任何服务端 attestation（`/bnetserver/attest/`）或防篡改校验。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。

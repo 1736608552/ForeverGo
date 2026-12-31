@@ -114,6 +114,29 @@ class GameConfigTest {
     }
 
     @Test
+    fun classicEraKeepsLoopbackPortAndFixesPortlessPortal() {
+        val root = java.nio.file.Files.createTempDirectory("wow").toFile()
+        try {
+            app.gamenative.wow.product.GameRegions.chosen = app.gamenative.wow.product.GameRegion.KR
+            assertEquals("127.0.0.1:1139", installPortal(root, WowProduct.CLASSIC_ERA))
+        } finally {
+            app.gamenative.wow.product.GameRegions.chosen = null
+        }
+        val base = listOf(
+            "SET gxMaximize \"1\"",
+            "SET gxApi \"D3D11\"",
+            "SET agentUID \"wow_classic_era\"",
+            "SET gxFullscreenResolution \"1920x1080\"",
+            "SET gxWindowedResolution \"1920x1080\"",
+            "SET showScreenNarrationDialog \"0\"",
+            "SET accessibilityScreenNarrationEnabled \"0\"",
+        )
+        val fixedPortless = buildConfigWtf(base + "SET portal \"127.0.0.1\"", WowProduct.CLASSIC_ERA, "1920x1080", portal = "127.0.0.1:1139")!!
+        assertTrue("SET portal \"127.0.0.1:1139\"" in fixedPortless)
+        assertNull(buildConfigWtf(fixedPortless, WowProduct.CLASSIC_ERA, "1920x1080", portal = "127.0.0.1:1139"))
+    }
+
+    @Test
     fun deadTaiwanPortalIsReplacedWithKorea() {
         val existing = listOf(
             "SET gxMaximize \"1\"",
