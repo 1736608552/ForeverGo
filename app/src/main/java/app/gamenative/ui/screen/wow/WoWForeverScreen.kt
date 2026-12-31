@@ -828,12 +828,13 @@ internal fun buildConfigWtf(
     val missingPortal = existing.none { it.startsWith("SET portal ", ignoreCase = true) }
     // A "TW" portal is a login server that doesn't exist (Taiwan uses KR), so it's replaced even if hand-edited.
     val deadPortal = existing.any { it.trim().equals(DEAD_PORTAL_LINE, ignoreCase = true) }
-    // Capybara's bundle ships SET portal "127.0.0.1" for its desktop HermesProxy; without the proxy, point straight to Capybara's realm host.
-    val loopbackPortal = product == WowProduct.CLASSIC_ERA && existing.any {
-        it.trim().startsWith("SET portal ", ignoreCase = true) && it.contains("127.0.0.1")
+    // Revert alpha.10's portal rewrite (apac.capycraft.io times out on 80/443/1119 and hangs Arctium before launching WowClassic.exe);
+    // keep the official Capybara bundle's SET portal "127.0.0.1" so Arctium reaches ngdp.arctium.io and spawns WowClassic.exe.
+    val brokenCapyPortal = product == WowProduct.CLASSIC_ERA && existing.any {
+        it.trim().startsWith("SET portal ", ignoreCase = true) && it.contains("apac.capycraft.io", ignoreCase = true)
     }
-    val newPortalLine = if (forcePortal || loopbackPortal) portalLine else "SET portal \"${GameRegion.TW.portal}\""
-    val wrongPortal = (forcePortal || deadPortal || loopbackPortal) && existing.any { it.startsWith("SET portal ", ignoreCase = true) && it != newPortalLine }
+    val newPortalLine = if (forcePortal || brokenCapyPortal) portalLine else "SET portal \"${GameRegion.TW.portal}\""
+    val wrongPortal = (forcePortal || deadPortal || brokenCapyPortal) && existing.any { it.startsWith("SET portal ", ignoreCase = true) && it != newPortalLine }
     val agentLine = "SET agentUID \"${product.code}\""
     val wrongAgent = existing.any { it.startsWith("SET agentUID ", ignoreCase = true) && it != agentLine }
     val missingNarrator = NARRATOR_KEYS.filter { key -> existing.none { it.startsWith("SET $key ", ignoreCase = true) } }
@@ -895,7 +896,7 @@ internal fun installLocale(root: File, product: WowProduct): String =
  */
 internal fun installPortal(root: File, product: WowProduct): String {
     if (product == WowProduct.BETA) return product.portal
-    if (product == WowProduct.CLASSIC_ERA) return app.gamenative.wow.product.CapybaraConfig.DEFAULT_REALMLIST
+    if (product == WowProduct.CLASSIC_ERA) return "127.0.0.1"
     val branch = app.gamenative.wow.product.BuildInfo.read(root)?.active(product)?.get("Branch")
     return GameRegions.chosen?.portal ?: GameRegion.fromCode(branch)?.portal ?: branch?.takeIf { it.length == 2 }?.uppercase() ?: product.portal
 }

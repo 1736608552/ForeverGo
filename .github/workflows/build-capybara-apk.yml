@@ -172,11 +172,10 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 本版重点修复（alpha.10 — 修复 Arctium PrepareAntiCrash 崩溃 + 修正 127.0.0.1 地址 + 彻底固定签名）
-            - **修复 `Arctium WoW Launcher.exe` `PrepareAntiCrash` 崩溃（`System.AccessViolationException`）**：`alpha.9` 实测已过 `0x8007000E` 并成功拉起 `WowClassic.exe`，但随后在 `Parallel.For` → `PrepareAntiCrash` 触发 `0xc0000005`（Box64 `PERFORMANCE` 预设默认 `STRONGMEM=0`）。现新增 `BOX64_DYNAREC_STRONGMEM=1` 与 `DOTNET_PROCESSOR_COUNT=1`（仅约束 `.NET` 启动器 `Parallel.For` 单线程运行，`WowClassic.exe` 仍保留全部核心）。
-            - **自动修正 `Config.wtf` 中 `SET portal "127.0.0.1"` 为 `apac.capycraft.io`**：原客户端包内置 `127.0.0.1`（供桌面版 `HermesProxy` 使用），未运行本地代理时自动改写为水豚服直连域名 `apac.capycraft.io`。
-            - **彻底固定 APK 签名**：排查证实 `alpha.8` 与 `alpha.9` v2 签名证书 SHA-256 仍不一致；现改为显式写入 `app/keystores/capybara-debug.keystore` 与 `app/keystores/keystore.properties`（走 `app/build.gradle.kts` 正式签名配置），并在 CI 中用 `apksigner verify --print-certs` 校验输出指纹。*(注：若手机上仍是旧签名 `alpha.8`/`alpha.9`，需卸载重装一次 `alpha.10`，此后所有版本均可无缝覆盖升级。)*
-            - **保留 alpha.9 及之前全部修复**：`DOTNET_*` 内存上限、跳过 `wine-mono`/`wine-gecko` 弹窗、跳过 `BattleNetBrowserLogin` 拦截、修正诊断日志 `dxvk=` 显示、内置 `proton-11.0-3-x86_64` + `dxvk-2.4.1-x64` + `box64-0.4.2`。
+            ### 本版重点修复（alpha.11 — 回滚 apac.capycraft.io 卡死 + 实测 Box64 STRONGMEM=1 与单线程 Arctium）
+            - **自动把 `Config.wtf` 里的 `apac.capycraft.io` 还原回官方包默认的 `127.0.0.1`**：实测 `apac.capycraft.io` 在 80/443/1119/3724/8085 端口均超时（它是 1.12.1 `realmlist.wtf` 域名，不是 `Arctium` 所需的 HTTP/bnet portal），导致 `alpha.10` 的 `Arctium` 在拉起 `WowClassic.exe` 之前就卡死在 `schannel.dll` 请求阶段。现恢复官方包默认的 `SET portal "127.0.0.1"`（已运行过 `alpha.10` 的设备会自动改回），让 `Arctium` 直接走到 `ngdp.arctium.io` 与 `WowClassic.exe`，实际验证 `BOX64_DYNAREC_STRONGMEM=1` + `DOTNET_PROCESSOR_COUNT=1` 修复 `PrepareAntiCrash` 崩溃的效果。
+            - **固定签名已验证生效**：`alpha.10` 实际 APK v2 证书 SHA-256 为 `306862f7ba0d6d3712cd84a7c8d78023d543fb1188e8d4827c6f8a23c130af4d`，本版沿用同一 `app/keystores/keystore.properties` 签名，**可直接覆盖安装 `alpha.10`，无需卸载**。
+            - **保留 alpha.10 及之前全部修复**：`BOX64_DYNAREC_STRONGMEM=1`、`DOTNET_PROCESSOR_COUNT=1`、`DOTNET_*` 内存上限、跳过 `wine-mono`/`wine-gecko` 弹窗、跳过 `BattleNetBrowserLogin` 拦截、内置 `proton-11.0-3-x86_64` + `dxvk-2.4.1-x64` + `box64-0.4.2`。
 
             > 说明：本版本原样调用官方包自带程序，**未伪造、拦截或绕过**任何服务端 attestation（`/bnetserver/attest/`）或防篡改校验。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。
