@@ -144,6 +144,82 @@ object CapybaraDownloader {
         return downloadResumable(http, url, target, info.sha256, info.size, onProgress)
     }
 
+    /**
+     * Full end-to-end installer for the public Capybara Paradise 1.14.2 client archive:
+     * resolves `classic-base.json`, checks free disk space, downloads the zip via CDN with HTTP Range
+     * resume and SHA-256 verification, extracts safely (flattening a single wrapper root folder if present),
+     * deletes the temporary zip, checks `classic-exe.json`, and writes `realmlist.wtf` if missing.
+     */
+    fun installFullClient(
+        http: OkHttpClient,
+        destRoot: File,
+        onProgress: (InstallProgress) -> Unit = {},
+    ): String {
+        onProgress(InstallProgress(InstallProgress.Phase.RESOLVING, 0, 0, "正在获取水豚服 1.14.2 客户端清单..."))
+        val baseInfo = fetchBaseClientInfo(http)
+        val probeDir = generateSequence(destRoot) { it.parentFile }.firstOrNull { it.exists() } ?: destRoot
+        val needed = baseInfo.size + baseInfo.unpackedSize
+        if (probeDir.usableSpace in 1 until needed) {
+            val needGb = "%.1f".format(needed / 1e9)
+            val freeGb = "%.1f".format(probeDir.usableSpace / 1e9)
+            throw IOException("磁盘空间不足：下载并解压水豚服 1.14.2 需要约 ${needGb} GB，当前仅剩 ${freeGb} GB")
+        }
+
+        val staging = File(destRoot, ".capybara-download")
+        val zipFile = File(staging, "CapyClient114-${baseInfo.version}.zip")
+        val downloadUrl = baseInfo.downloadUrl(CapybaraConfig.PRIMARY_CDN)
+        var lastReport = 0L
+        downloadResumable(http, downloadUrl, zipFile, baseInfo.sha256, baseInfo.size) { done, total ->
+            val now = System.currentTimeMillis()
+            if (now - lastReport >= 250L || (total > 0L && done >= total)) {
+                lastReport = now
+                onProgress(
+                    InstallProgress(
+                        phase = InstallProgress.Phase.DOWNLOADING,
+                        doneBytes = done,
+                        totalBytes = total,
+                        currentFile = "水豚服 1.14.2 客户端 (${baseInfo.version})",
+                        fetchedBytes = done,
+                    ),
+                )
+            }
+        }
+
+        onProgress(InstallProgress(InstallProgress.Phase.FINALIZING, baseInfo.size, baseInfo.size, "正在解压客户端文件..."))
+        extractZipSafely(zipFile, destRoot)
+        flattenSingleRootIfNeeded(destRoot)
+        zipFile.delete()
+        staging.delete()
+
+        runCatching {
+            val exeInfo = fetchExePatchInfo(http)
+            onProgress(InstallProgress(InstallProgress.Phase.FINALIZING, baseInfo.size, baseInfo.size, "正在校对 WowClassic.exe..."))
+            updateExeIfNeeded(http, destRoot, exeInfo)
+        }
+
+        val realmlist = File(destRoot, "realmlist.wtf")
+        if (!realmlist.exists()) {
+            realmlist.writeText("SET realmList \"${CapybaraConfig.DEFAULT_REALMLIST}\"\nSET patchList \"${CapybaraConfig.DEFAULT_REALMLIST}\"\n")
+        }
+
+        onProgress(InstallProgress(InstallProgress.Phase.DONE, baseInfo.size, baseInfo.size, null))
+        return baseInfo.version
+    }
+
+    /** If the zip unpacked into a single wrapper directory containing `_classic_era_`, move its children up into [destRoot]. */
+    internal fun flattenSingleRootIfNeeded(destRoot: File) {
+        if (File(destRoot, CapybaraConfig.FLAVOR_DIR).isDirectory) return
+        val entries = destRoot.listFiles()?.filter { it.name != ".capybara-download" }.orEmpty()
+        if (entries.size == 1 && entries[0].isDirectory && File(entries[0], CapybaraConfig.FLAVOR_DIR).isDirectory) {
+            val wrapper = entries[0]
+            wrapper.listFiles().orEmpty().forEach { child ->
+                val target = File(destRoot, child.name)
+                if (!target.exists()) child.renameTo(target)
+            }
+            wrapper.delete()
+        }
+    }
+
     fun sha256Of(file: File): String {
         val md = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->

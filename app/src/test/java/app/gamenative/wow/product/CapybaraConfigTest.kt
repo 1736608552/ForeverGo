@@ -70,4 +70,20 @@ class CapybaraConfigTest {
         assertEquals("_classic_era_/WowClassic.exe", exe.path)
         assertEquals(listOf("eeff"), exe.replaces)
     }
+
+    @Test
+    fun flattensSingleWrapperFolderContainingClassicEra() {
+        val dest = Files.createTempDirectory("capy-flat").toFile()
+        val wrapper = File(dest, "CapyClient114").apply { mkdirs() }
+        File(wrapper, "_classic_era_").mkdirs()
+        File(wrapper, "_classic_era_/WowClassic.exe").writeText("mz")
+        File(wrapper, "Data").mkdirs()
+        File(wrapper, "Data/test.idx").writeText("idx")
+
+        CapybaraDownloader.flattenSingleRootIfNeeded(dest)
+
+        assertTrue(File(dest, "_classic_era_/WowClassic.exe").isFile)
+        assertTrue(File(dest, "Data/test.idx").isFile)
+        assertFalse(wrapper.exists())
+    }
 }

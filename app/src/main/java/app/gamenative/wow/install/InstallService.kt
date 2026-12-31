@@ -173,15 +173,26 @@ class InstallService : Service() {
                         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(req, progress))
                     }
                 }
-                if (req.full) {
-                    FullDownloader(gameRunning = { PluviaApp.xEnvironment != null }).run(req, report)
+                val product = req.product
+                val version = if (product == WowProduct.CLASSIC_ERA) {
+                    CapybaraDownloader.installFullClient(
+                        http = app.gamenative.utils.Net.http,
+                        destRoot = req.root,
+                        onProgress = report,
+                    )
                 } else {
-                    GameInstaller().run(req, onProgress = report)
+                    if (req.full) {
+                        FullDownloader(gameRunning = { PluviaApp.xEnvironment != null }).run(req, report)
+                    } else {
+                        GameInstaller().run(req, onProgress = report)
+                    }
+                    app.gamenative.wow.product.BuildInfo.read(req.root)?.active(product)?.get("Version").orEmpty()
                 }
                 if (current.stopped) return@launch
-                val product = req.product
-                val version = app.gamenative.wow.product.BuildInfo.read(req.root)?.active(product)?.get("Version").orEmpty()
                 val install = GameInstall(req.root.absolutePath, product, version)
+                if (product == WowProduct.CLASSIC_ERA) {
+                    app.gamenative.ui.screen.wow.GamePath.save(applicationContext, install.root)
+                }
                 InstallRegistry(applicationContext).apply {
                     add(install)
                     setActive(install.root, app.gamenative.wow.product.GameVersion.of(product))

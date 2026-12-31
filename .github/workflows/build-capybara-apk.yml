@@ -98,23 +98,27 @@ jobs:
           name: ForeverGo-Capybara-${{ env.TAG }}
           path: dist/*
 
-      - name: Publish GitHub pre-release
+      - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          name: ForeverGo Capybara 1.14.2 (${{ env.TAG }})
-          prerelease: true
-          make_latest: "false"
+          name: ForeverGo 水豚服 1.14.2 适配版 (${{ env.TAG }})
+          prerelease: false
+          make_latest: "true"
           fail_on_unmatched_files: true
           body: |
-            Side-by-side debug build (`-Pdev`, package `app.wowforeverytouch.dev`) adding Classic Era 1.14.2 / Capybara Paradise support foundation:
-            - Recognizes `_classic_era_/WowClassic.exe` installs (with or without `.build.info`)
-            - Uses `x64Exe` fallback (`WowClassic.exe`) instead of attempting Blizzard ARM64 downloads
-            - Syncs all 4 bundled addons (`ForeverGo`, `ForeverGo_Touch`, `ForeverGo_Controller`, `ForeverGo_Fishing`) with `Interface 11402` and `Compat1142.lua`
-            - Includes `CapybaraConfig` / `CapybaraDownloader` for public CDN metadata and resumable downloads (no attestation spoofing/bypass)
-            - Guards `CLASSIC_ERA` addons against blind auto-updates to `1.15.x`
+            面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            > Note: Official server attestation (`/bnetserver/attest/`) is **not** bypassed or spoofed. Device testing against live Capybara 1.14.2 servers is still required.
+            ### 更新内容
+            - **首屏安装切换为水豚服 1.14.2**：不再去暴雪服务器拉取 430 MB《WoW: Forever》起步客户端，改为通过 `shuitun.huaijiufu.com` CDN 拉取水豚服 1.14.2 客户端压缩包（约 14.31 GiB，支持断点续传、SHA-256 校验、自动安全解压并清理临时 zip，同时检查 `classic-exe.json` 更新 `WowClassic.exe`）。
+            - **支持直接挂载本地 1.14.2 目录**：有无 `.build.info` 均可识别 `_classic_era_/WowClassic.exe` + `Data/`，默认走 `x64Exe`。
+            - **内置 4 个触控/手柄 Lua 插件适配 `11402`**：`ForeverGo`、`ForeverGo_Touch`、`ForeverGo_Controller`、`ForeverGo_Fishing` 均声明 `## Interface: 16001, 11402`，新增 `Compat1142.lua` 兼容层（覆盖 `C_Item` / `C_Spell` / `C_Container` / `C_GossipInfo` / `C_UnitAuras` / `Enum` 等缺失 API，对 `16001` 零副作用）。
+            - **第三方插件防误升级**：`GameVersion.CLASSIC_ERA.addonTarget()` 绑定 `11400..11499`，阻止自动更新将 1.14.2 兼容插件覆盖为 `1.15.x`。
+
+            ### 说明与已知边界
+            - Android App 界面内置简体中文（`values-zh-rCN` 967/1002 条）；内置 4 个 Lua 插件界面目前仍主要为英文。
+            - **合规说明**：水豚服官方启动器包含 `/bnetserver/attest/` 校验，本版本**未伪造、拦截或绕过**该机制。
+            - 本版本由 fork 仓库 GitHub Actions 自动编译（Debug 签名），真机实测与帧率表现待反馈。
           files: |
             dist/ForeverGo-Capybara-${{ env.TAG }}-debug.apk
             dist/ForeverGo-Capybara-${{ env.TAG }}-debug.apk.sha256

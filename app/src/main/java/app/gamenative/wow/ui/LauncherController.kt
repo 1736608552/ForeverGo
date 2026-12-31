@@ -277,7 +277,7 @@ class LauncherController(
 
     fun selectInstall(install: GameInstall) {
         registry.add(install)
-        registry.setActive(install.root)
+        registry.setActive(install.root, app.gamenative.wow.product.GameVersion.of(install.product))
         useGameRoot(install.root)
     }
 

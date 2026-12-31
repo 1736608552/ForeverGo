@@ -548,7 +548,7 @@ fun InstallStep(
         allowed = root == null || StorageUtils.hasStoragePermission(context, root.path)
         onPauseOrDispose {}
     }
-    var product by remember { mutableStateOf<WowProduct?>(null) }
+    var product by remember { mutableStateOf<WowProduct?>(WowProduct.CLASSIC_ERA) }
     var region by remember { mutableStateOf(GameRegions.effective(null)) }
     val locale = remember { GameLanguages.chosen?.code ?: deviceLocale() }
     // Android 13+ hides the progress notification unless the app may post notifications. The download
@@ -560,10 +560,8 @@ fun InstallStep(
     }
 
     LaunchedEffect(Unit) {
-        // The launch game; the beta only if Blizzard lists no launch build yet.
-        product = withContext(Dispatchers.IO) {
-            if (runCatching { WowClientDownloader.isProductLive(WowProduct.FOREVER) }.getOrDefault(false)) WowProduct.FOREVER else WowProduct.BETA
-        }
+        // Default to Capybara Paradise 1.14.2 (Classic Era) instead of Blizzard's 430 MB WoW Forever client.
+        product = WowProduct.CLASSIC_ERA
     }
     LaunchedEffect(state) {
         // A finished full download belongs to Game files, not to this install.
@@ -574,7 +572,8 @@ fun InstallStep(
         }
     }
 
-    val name = launcher.version.displayName
+    val name = app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME
+    val defaultFolder = app.gamenative.wow.product.CapybaraConfig.DEFAULT_FOLDER
     val title = stringResource(R.string.fw_install_1_s, name)
     val speed = rememberDownloadSpeed((state as? InstallUiState.Running)?.progress)
     // Forgets the attempt; what is downloaded stays for the next one.
@@ -649,7 +648,7 @@ fun InstallStep(
                             val p = product ?: return@FwButton
                             val target = root ?: return@FwButton
                             GameRegions.save(context, region)
-                            start(InstallRequest(File(target, launcher.version.defaultFolder), p, locale, region = region.code))
+                            start(InstallRequest(File(target, defaultFolder), p, locale, region = region.code))
                         },
                         enabled = product != null && root != null,
                     )
@@ -663,7 +662,7 @@ fun InstallStep(
                     roots.forEachIndexed { i, option ->
                         val selected = i == rootIndex
                         RadioCard(selected, onClick = { rootIndex = i }, modifier = Modifier.fillMaxWidth()) {
-                            InstallTexts(stringResource(if (i == 0) R.string.fw_internal_storage else R.string.fw_sd_card_external_storage), "${File(option, launcher.version.defaultFolder)}", selected, FwIcons.Storage)
+                            InstallTexts(stringResource(if (i == 0) R.string.fw_internal_storage else R.string.fw_sd_card_external_storage), "${File(option, defaultFolder)}", selected, FwIcons.Storage)
 
                             FreeSpace(option)
 
