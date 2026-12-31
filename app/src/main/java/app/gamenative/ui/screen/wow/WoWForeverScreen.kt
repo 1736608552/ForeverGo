@@ -148,7 +148,8 @@ internal const val ADRENO_8XX_DRIVER = "Turnip-V32-kgsl-RP6sched"
 
 private const val PROTON_VERSION = "proton-11.0-3-arm64ec"
 private const val PROTON_X64_VERSION = "proton-11.0-3-x86_64"
-private const val FEXCORE_CAPY = "2612"
+private const val FEXCORE_CAPY = "2612-n110"
+private const val FEXCORE_CAPY_VER = "2612-n110-2650"
 
 /** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. */
 internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-test"
@@ -653,7 +654,7 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         // keep single-threaded .NET Parallel.For to prevent Arctium PrepareAntiCrash AccessViolationException,
         // disable W^X JIT page flipping, enable full SMC checks / disable MonoHacks for CoreCLR & WoW anti-tamper under FEX-2612,
         // and skip Wine Mono/Gecko prompts (Arctium is self-contained .NET Core).
-        "${plan.env} FEX_SMCCHECKS=full FEX_MONOHACKS=0 FEX_HIDEHYPERVISORBIT=1 DOTNET_PROCESSOR_COUNT=1 DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll"
+        "${plan.env} FEX_SMCCHECKS=full FEX_MONOHACKS=0 FEX_HIDEHYPERVISORBIT=1 DOTNET_PROCESSOR_COUNT=1 DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll,+process,+seh"
     } else {
         plan.env
     }
@@ -670,9 +671,9 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         put("dxwrapperConfig", dxvkCfg)
         put("wineVersion", wine)
         put("containerVariant", "bionic")
-        put("fexcoreVersion", if (useX64) "$FEXCORE_CAPY-0" else "2609-0")
+        put("fexcoreVersion", if (useX64) FEXCORE_CAPY_VER else "2609-0")
         if (useX64) {
-            put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.STABILITY)
+            put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.COMPATIBILITY)
         }
         put("drives", "G:${gameRoot.path}")
         val arctiumExe = File(gameRoot, "Arctium WoW Launcher.exe")
