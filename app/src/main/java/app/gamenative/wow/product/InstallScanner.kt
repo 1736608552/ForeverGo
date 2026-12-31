@@ -41,6 +41,9 @@ object InstallScanner {
     }
 
     private fun asInstall(dir: File): GameInstall? {
+        if (findLegacyWowExe(dir) != null) {
+            return GameInstall(dir.absolutePath, WowProduct.TURTLE, TurtleConfig.VERSION_LABEL)
+        }
         val info = BuildInfo.read(dir) ?: return null
         val product = info.products().firstOrNull() ?: return null
         if (File(dir, "Data").listFiles().isNullOrEmpty()) return null

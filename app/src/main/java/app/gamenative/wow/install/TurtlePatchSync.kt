@@ -95,16 +95,17 @@ object TurtlePatchSync {
         return entries.values.toList()
     }
 
-    /** Fast local diff using cached `(size, mtime, hash)` entries in `.turtle-hashes.json`. */
+    /** Fast local diff using cached `(actualSize, mtime, hash)` entries in `.turtle-hashes.json`. */
     fun findOutdated(gameRoot: File, entries: List<FileEntry>, forceHash: Boolean = false): List<FileEntry> {
         val cache = if (forceHash) emptyMap() else readHashCache(gameRoot)
         return entries.filter { entry ->
             val file = File(gameRoot, entry.name)
-            if (!file.isFile || file.length() != entry.size) return@filter true
+            if (!file.isFile || file.length() == 0L) return@filter true
             val cached = cache[entry.name]
-            if (!forceHash && cached != null && cached.size == entry.size && cached.hash == entry.hash && cached.mtime == file.lastModified()) {
+            if (!forceHash && cached != null && cached.hash == entry.hash && cached.size == file.length() && cached.mtime == file.lastModified()) {
                 return@filter false
             }
+            // Trust SHA-256 over manifest size: 9 PE/DLL entries in /wow_112/api/manifest/client have a +400 B size drift.
             val actual = sha256Of(file)
             actual != entry.hash
         }
@@ -138,16 +139,16 @@ object TurtlePatchSync {
         val outdated = ArrayList<FileEntry>()
         for (entry in entries) {
             val file = File(gameRoot, entry.name)
-            if (!file.isFile || file.length() != entry.size) {
+            if (!file.isFile || file.length() == 0L) {
                 outdated.add(entry)
                 continue
             }
             val cached = cache[entry.name]
-            if (!forceVerify && cached != null && cached.size == entry.size && cached.hash == entry.hash && cached.mtime == file.lastModified()) {
+            if (!forceVerify && cached != null && cached.hash == entry.hash && cached.size == file.length() && cached.mtime == file.lastModified()) {
                 continue
             }
             if (sha256Of(file) == entry.hash) {
-                cache[entry.name] = CachedHash(entry.size, file.lastModified(), entry.hash)
+                cache[entry.name] = CachedHash(file.length(), file.lastModified(), entry.hash)
             } else {
                 outdated.add(entry)
             }
@@ -181,7 +182,7 @@ object TurtlePatchSync {
                     ),
                 )
             }
-            cache[entry.name] = CachedHash(entry.size, target.lastModified(), entry.hash)
+            cache[entry.name] = CachedHash(target.length(), target.lastModified(), entry.hash)
             doneBytes += entry.size
             updatedCount++
             writeHashCache(gameRoot, cache)
@@ -201,26 +202,34 @@ object TurtlePatchSync {
         target.parentFile?.mkdirs()
         val part = File(target.parentFile, "${target.name}.part")
         var lastError: Exception? = null
+        var disableRange = false
         repeat(MAX_FILE_RETRIES) {
             for (mirror in mirrors) {
                 val url = TurtleConfig.blobUrl(entry.hash, mirror)
                 try {
-                    val existing = if (part.isFile) part.length() else 0L
-                    if (existing > entry.size) part.delete()
-                    val resumeFrom = if (part.isFile && part.length() in 1 until entry.size) part.length() else 0L
-                    if (part.isFile && part.length() == entry.size && sha256Of(part) == entry.hash) {
+                    // Check already-complete .part by SHA-256 first (manifest size can exceed real blob size by a few hundred bytes).
+                    if (part.isFile && part.length() > 0L && sha256Of(part) == entry.hash) {
                         if (target.exists()) target.delete()
                         check(part.renameTo(target)) { "Failed to rename ${part.path}" }
-                        onFileProgress(entry.size)
+                        onFileProgress(target.length())
                         return
                     }
+                    if (part.isFile && part.length() > entry.size) part.delete()
+                    val resumeFrom = if (!disableRange && part.isFile && part.length() in 1 until entry.size) part.length() else 0L
 
                     val reqBuilder = Request.Builder().url(url)
                     if (resumeFrom > 0L) reqBuilder.header("Range", "bytes=$resumeFrom-")
                     http.newCall(reqBuilder.build()).execute().use { resp ->
                         if (resp.code == 416) {
+                            if (part.isFile && part.length() > 0L && sha256Of(part) == entry.hash) {
+                                if (target.exists()) target.delete()
+                                check(part.renameTo(target)) { "Failed to rename ${part.path}" }
+                                onFileProgress(target.length())
+                                return
+                            }
                             part.delete()
-                            throw IOException("HTTP 416 range mismatch on $url")
+                            disableRange = true
+                            throw IOException("HTTP 416 range mismatch on $url (retrying from byte 0)")
                         }
                         if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} from $url")
                         val append = resumeFrom > 0L && resp.code == 206
@@ -244,17 +253,15 @@ object TurtlePatchSync {
                         }
                     }
 
-                    if (part.length() != entry.size) {
-                        throw IOException("Size mismatch for ${entry.name}: expected ${entry.size}, got ${part.length()}")
-                    }
+                    // SHA-256 is authoritative; tolerate minor manifest size drift on PE/DLL files (e.g. dbghelp.dll).
                     val actualHash = sha256Of(part)
                     if (actualHash != entry.hash) {
-                        part.delete()
-                        throw IOException("SHA-256 mismatch for ${entry.name}: expected ${entry.hash}, got $actualHash")
+                        if (part.length() > entry.size) part.delete()
+                        throw IOException("SHA-256 mismatch for ${entry.name}: expected ${entry.hash}, got $actualHash (bytes=${part.length()})")
                     }
                     if (target.exists()) target.delete()
                     check(part.renameTo(target)) { "Failed to move ${part.path} to ${target.path}" }
-                    onFileProgress(entry.size)
+                    onFileProgress(target.length())
                     return
                 } catch (e: Exception) {
                     lastError = e

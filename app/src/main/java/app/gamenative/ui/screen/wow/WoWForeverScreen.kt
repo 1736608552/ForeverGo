@@ -133,7 +133,14 @@ object GamePath {
         path.isNotEmpty() && status(context, path).isReady
 
     fun findGameRoot(picked: File): File? =
-        sequenceOf(picked, picked.parentFile, File(picked, "WoW Forever"), File(picked, "World of Warcraft"))
+        sequenceOf(
+            picked,
+            picked.parentFile,
+            File(picked, app.gamenative.wow.product.TurtleConfig.DEFAULT_FOLDER),
+            File(picked, "Turtle WoW"),
+            File(picked, "WoW Forever"),
+            File(picked, "World of Warcraft"),
+        )
             .filterNotNull()
             .firstOrNull { File(it, BUILD_INFO).isFile || detectSupportedProduct(it) != null }
 }

@@ -184,15 +184,13 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版重点（`turtle-v0.1.0-alpha.4` — 原版 4 个内置插件完整移植至 1.18.1 / Lua 5.0 `11200`！）
-            - **移植并启用全部 4 个原版内置插件**（位于 `addons_1120/`，原版文件保留未动）：
-              - `ForeverGo`、`ForeverGo_Touch`、`ForeverGo_Controller`、`ForeverGo_Fishing` 全部声明 `## Interface: 11200` 并保留 `Art/` 贴图资源。
-              - 通过词法感知转译脚本 `tools/port_addons_1120.py` 将全部 55 个 `.lua` 文件（20,909 行）中的 `#t` / `a % b` / `...` / 文件头命名空间转换为 **Lua 5.0 语法**（静态校验 **0 处残留、0 括号失衡**，并在 CI 用 `luac5.4 -p` 全量解析校验）。
-              - 新增 `Compat1120.lua` 运行时兼容层：补齐 `print`、`select`、`wipe`、`string.match/gmatch`、`hooksecurefunc`、`C_Timer`、`C_AddOns`、`C_Item/C_Spell/C_SpellBook/C_Container/C_UnitAuras/C_GossipInfo/C_QuestLog/C_Map/C_GamePad`、`SetShown`、`SetColorTexture`、`SetScript` 调用约定适配（`this/event/arg1..arg9`），并把 `SecureActionButtonTemplate` 映射到 1.12.1 原生 `CastSpellByName`/`UseContainerItem`/`RunMacroText`/`UseAction`/`TargetUnit`（1.12.1 无战斗锁定！）。
-              - `TouchAddonInstaller` 自动同步 `addons_1120/` 并生成新鲜 `Settings.lua` 心跳（不污染 1.12.1 的 `Config.wtf` 写现代 `GamePad*` CVar）。
-            - **保留 `alpha.3` 全部 1.18.1 能力**：水豚服 1.18.1 官方清单完整下载（含中文包 `Data/patch-Z.mpq`，约 9.6 GB，直下无需双倍解压空间）、`.turtle-hashes.json` 增量 SHA-256 更新、红米 K80 Pro `ARM64EC + FEXCore 2609-0 (PERFORMANCE) + dxvk-2.4.1-x64 (d3d9.dll)`、~229 MiB 瘦身包、固定签名（`306862f7...`）。
-
-            > **真机测试说明**：因为 4 个原版插件规模庞大（2 万行），第一版转译包如果进游戏有少量 Lua 报错，请开启 `/console scriptErrors 1` 截图或把报错文本发我，我会逐条修 `Compat1120.lua` 直到完全干净流畅！
+            ### 本版重点修复（`turtle-v0.1.0-alpha.5` — 修复 `dbghelp.dll` `HTTP 416` + 修复本地 1.18.1 客户端仍提示「未安装」）
+            - **修复 `HTTP 416 range mismatch`（如 `dbghelp.dll`）**：核实水豚服清单 `/wow_112/api/manifest/client` 中有 9 个 PE/DLL 文件登记的 `size` 比实际 blob 大了几百字节（如 `dbghelp.dll` 清单写 `1039248`，实际 `72877fb0...` 仅 `1038848`）。现改为**以 SHA-256 为唯一校验基准**；遇到 `HTTP 416` 先校验本地 `.part` 哈希（匹配则直接完成），否则删除 `.part` 并关闭 `Range` 从 0 重下；本地 `.turtle-hashes.json` 缓存记录实际磁盘大小，避免每次重复下载。
+            - **修复本地已有 1.18.1 客户端仍提示「未安装」**：
+              - `InstallScanner.asInstall()` 现自动识别根目录 `WoW.exe`（不区分大小写）+ `Data/*.MPQ`，无需 `.build.info`。
+              - `InstallRegistry.all() / active() / remove()` 纳入 `GameVersion.TURTLE`，重开 App 后不再丢失已安装或已导入的 1.18.1 客户端。
+              - `GamePath.findGameRoot()` 补充识别 `Capybara 1.18.1` 与 `Turtle WoW` 子目录。
+            - **保留 `alpha.4` 全部能力**：水豚服 1.18.1 完整官方下载（含中文包 `Data/patch-Z.mpq`）+ SHA-256 增量更新、全部 4 个 Lua 5.0（`11200`）原版移植插件 `addons_1120/` + `Compat1120.lua`、`ARM64EC + FEXCore 2609-0 (PERFORMANCE) + dxvk-2.4.1-x64 (d3d9.dll)`、~228 MiB 瘦身包、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256

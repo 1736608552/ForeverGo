@@ -15,16 +15,21 @@ class InstallRegistry(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val legacyPrefs = context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
 
-    /** The WoW Forever installs. */
-    fun all(): List<GameInstall> = stored().filter { GameVersion.of(it.product) == GameVersion.FOREVER }
+    /** The supported installs (1.18.1 Turtle/Capybara first, plus legacy WoW Forever). */
+    fun all(): List<GameInstall> = stored().filter {
+        val v = GameVersion.of(it.product)
+        v == GameVersion.TURTLE || v == GameVersion.FOREVER
+    }
 
     fun active(): GameInstall? {
         val installs = all()
-        val root = prefs.getString(activeKey(GameVersion.FOREVER), null)
-        return installs.firstOrNull { it.root == root } ?: installs.firstOrNull()
+        val turtleRoot = prefs.getString(activeKey(GameVersion.TURTLE), null)
+        installs.firstOrNull { it.root == turtleRoot && it.product == WowProduct.TURTLE }?.let { return it }
+        val foreverRoot = prefs.getString(activeKey(GameVersion.FOREVER), null)
+        return installs.firstOrNull { it.root == foreverRoot } ?: installs.firstOrNull()
     }
 
-    fun setActive(root: String, version: GameVersion = GameVersion.FOREVER) = saveActive(version, root)
+    fun setActive(root: String, version: GameVersion = GameVersion.TURTLE) = saveActive(version, root)
 
     /**
      * Adds or replaces [install]; it becomes its version's active install if that version had none.
@@ -36,13 +41,14 @@ class InstallRegistry(context: Context) {
         if (prefs.getString(activeKey(version), null) == null) saveActive(version, install.root)
     }
 
-    /** Forgets the selected version's install at [root]; other versions in the same folder stay. */
+    /** Forgets the selected install at [root]. */
     fun remove(root: String) {
-        val version = GameVersion.FOREVER
-        val installs = stored().filterNot { it.root == root && GameVersion.of(it.product) == version }
+        val installs = stored().filterNot { it.root == root }
         saveInstalls(installs)
-        if (prefs.getString(activeKey(version), null) == root) {
-            saveActive(version, installs.firstOrNull { GameVersion.of(it.product) == version }?.root)
+        for (version in listOf(GameVersion.TURTLE, GameVersion.FOREVER)) {
+            if (prefs.getString(activeKey(version), null) == root) {
+                saveActive(version, installs.firstOrNull { GameVersion.of(it.product) == version }?.root)
+            }
         }
     }
 

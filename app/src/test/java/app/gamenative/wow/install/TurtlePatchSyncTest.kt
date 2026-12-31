@@ -66,12 +66,27 @@ class TurtlePatchSyncTest {
         val okFile = File(root, "realmlist.wtf").apply { writeText("SET realmList \"apac.capycraft.io\"\n") }
         val okHash = TurtlePatchSync.sha256Of(okFile)
         val entries = listOf(
-            TurtleConfig.FileEntry("realmlist.wtf", okHash, okFile.length()),
+            // Even with manifest size drift (+400 bytes), matching SHA-256 counts as up to date.
+            TurtleConfig.FileEntry("realmlist.wtf", okHash, okFile.length() + 400L),
             TurtleConfig.FileEntry("WoW.exe", "0".repeat(64), 4907408),
         )
         val outdated = TurtlePatchSync.findOutdated(root, entries, forceHash = true)
         assertEquals(1, outdated.size)
         assertEquals("WoW.exe", outdated[0].name)
+    }
+
+    @Test
+    fun installScannerDetectsLocal1181WithoutBuildInfo() {
+        val storage = Files.createTempDirectory("turtle-scan").toFile()
+        val game = File(storage, "Capybara 1.18.1").apply { mkdirs() }
+        File(game, "WoW.exe").writeText("mz")
+        File(game, "Data").mkdirs()
+        File(game, "Data/patch-2.MPQ").writeText("mpq")
+
+        val found = app.gamenative.wow.product.InstallScanner.scan(listOf(storage))
+        assertEquals(1, found.size)
+        assertEquals(app.gamenative.wow.product.WowProduct.TURTLE, found[0].product)
+        assertEquals(game.absolutePath, found[0].root)
     }
 
     @Test
