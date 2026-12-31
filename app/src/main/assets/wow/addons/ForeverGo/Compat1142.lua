@@ -125,10 +125,49 @@ fill(questLog, "RemoveQuestWatch", _G.RemoveQuestWatch or noop)
 fill(questLog, "GetNumQuestWatches", _G.GetNumQuestWatches or function() return 0 end)
 fill(questLog, "GetQuestWatchType", noop)
 
--- C_GossipInfo (1.14.2 has GetGossipAvailableQuests / GetGossipActiveQuests)
+-- C_GossipInfo (1.14.2 returns flat multi-values from GetGossipAvailableQuests / GetGossipActiveQuests)
 local gossip = ensure("C_GossipInfo")
-fill(gossip, "GetAvailableQuests", function() return {} end)
-fill(gossip, "GetActiveQuests", function() return {} end)
+fill(gossip, "GetAvailableQuests", function()
+	if not _G.GetGossipAvailableQuests then return {} end
+	local raw = { _G.GetGossipAvailableQuests() }
+	local out = {}
+	-- Classic 1.14.2 stride: title, level, isTrivial, frequency, isRepeatable, isLegendary, isIgnored
+	local i = 1
+	while raw[i] ~= nil do
+		out[#out + 1] = {
+			title = raw[i],
+			questLevel = raw[i + 1],
+			isTrivial = raw[i + 2],
+			frequency = raw[i + 3],
+			repeatable = raw[i + 4],
+			isLegendary = raw[i + 5],
+			isIgnored = raw[i + 6],
+			questID = i,
+		}
+		i = i + 7
+	end
+	return out
+end)
+fill(gossip, "GetActiveQuests", function()
+	if not _G.GetGossipActiveQuests then return {} end
+	local raw = { _G.GetGossipActiveQuests() }
+	local out = {}
+	-- Classic 1.14.2 stride: title, level, isTrivial, isComplete, isLegendary, isIgnored
+	local i = 1
+	while raw[i] ~= nil do
+		out[#out + 1] = {
+			title = raw[i],
+			questLevel = raw[i + 1],
+			isTrivial = raw[i + 2],
+			isComplete = raw[i + 3],
+			isLegendary = raw[i + 4],
+			isIgnored = raw[i + 5],
+			questID = i,
+		}
+		i = i + 6
+	end
+	return out
+end)
 fill(gossip, "SelectAvailableQuest", _G.SelectGossipAvailableQuest or noop)
 fill(gossip, "SelectActiveQuest", _G.SelectGossipActiveQuest or noop)
 
@@ -186,3 +225,26 @@ fill(superTrack, "SetSuperTrackedQuestID", noop)
 
 local tradeSkill = ensure("C_TradeSkillUI")
 fill(tradeSkill, "GetBaseProfessionInfo", noop)
+
+local sound = ensure("C_Sound")
+fill(sound, "GetSoundScaledVolume", function() return 0 end)
+
+local texture = ensure("C_Texture")
+fill(texture, "GetAtlasInfo", noop)
+
+-- Minimal Enum fallbacks missing in 1.14.2 (never overwrites native Enum entries).
+local enum = ensure("Enum")
+local function ensureEnum(name, values)
+	local sub = enum[name]
+	if type(sub) ~= "table" then
+		sub = {}
+		enum[name] = sub
+	end
+	for k, v in pairs(values) do
+		if sub[k] == nil then sub[k] = v end
+	end
+end
+ensureEnum("SpellBookSpellBank", { Player = 0 })
+ensureEnum("SpellBookItemType", { Spell = 1 })
+ensureEnum("TradeskillRecipeType", { Enchant = 2 })
+ensureEnum("PowerType", { Mana = 0 })

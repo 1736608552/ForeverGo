@@ -36,6 +36,8 @@ do
 		end,
 		ReloadUI = function() return "reloaded" end,
 		IsSpellKnown = function(id) return id == 133 end,
+		GetGossipAvailableQuests = function() return "Wolf Hunt", 5, false, 1, false, false, false end,
+		GetGossipActiveQuests = function() return "Lost Crate", 4, false, true, false, false end,
 	}
 	env = setmetatable(globals, { __index = function() return nil end })
 	env._G = env
@@ -58,6 +60,15 @@ do
 	assert(env.C_SpellBook.IsSpellInSpellBook(133) == true)
 	assert(env.C_SuperTrack.GetSuperTrackedQuestID() == 0)
 	assert(env.C_TooltipInfo.GetBagItem(0, 1) == nil)
+	local avail = env.C_GossipInfo.GetAvailableQuests()
+	assert(#avail == 1 and avail[1].title == "Wolf Hunt" and avail[1].questLevel == 5)
+	local active = env.C_GossipInfo.GetActiveQuests()
+	assert(#active == 1 and active[1].title == "Lost Crate" and active[1].isComplete == true)
+	assert(env.Enum.SpellBookSpellBank.Player == 0)
+	assert(env.Enum.SpellBookItemType.Spell == 1)
+	assert(env.Enum.TradeskillRecipeType.Enchant == 2)
+	assert(env.C_Sound.GetSoundScaledVolume(1) == 0)
+	assert(env.C_Texture.GetAtlasInfo("foo") == nil)
 end
 
 -- 3. Native 16001 environment: existing functions are never overwritten.

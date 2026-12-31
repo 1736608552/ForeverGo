@@ -27,7 +27,10 @@ local function spells(element)
 
 	return { GetMultiCastTotemSpells(element) }
 end
-local function knows(spell) return C_SpellBook.IsSpellInSpellBook(spell, Enum.SpellBookSpellBank.Player, false) end
+local function knows(spell)
+	local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+	return C_SpellBook.IsSpellInSpellBook(spell, bank, false)
+end
 local function slotOf(element) return (C_ActionBar.GetMultiCastBarIndex() - 1) * BAR_SIZE + element end
 
 local function emptyArt(icon, element)

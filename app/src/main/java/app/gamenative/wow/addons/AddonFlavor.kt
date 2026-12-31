@@ -73,7 +73,7 @@ data class AddonTarget(val main: FlavorSpec, val fallback: FlavorSpec?) {
 
 fun GameVersion.addonTarget(): AddonTarget = when (this) {
     GameVersion.FOREVER -> AddonTarget.FOREVER
-    GameVersion.CLASSIC_ERA -> AddonTarget(FlavorSpec.CLASSIC_ERA, null)
+    GameVersion.CLASSIC_ERA -> AddonTarget.CAPYBARA_1142
     GameVersion.ANNIVERSARY -> AddonTarget(FlavorSpec.ANNIVERSARY, null)
     GameVersion.MISTS -> AddonTarget(FlavorSpec.MISTS, null)
     GameVersion.RETAIL -> AddonTarget(FlavorSpec.RETAIL, null)

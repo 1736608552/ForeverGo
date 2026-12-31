@@ -3,6 +3,8 @@ package app.gamenative.wow.product
 import app.gamenative.wow.addons.AddonTarget
 import app.gamenative.wow.addons.FlavorRules
 import app.gamenative.wow.addons.TocParser
+import app.gamenative.wow.addons.addonTarget
+import app.gamenative.wow.install.CapybaraDownloader
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -50,5 +52,22 @@ class CapybaraConfigTest {
         assertTrue(FlavorRules.isCompatibleWith1142(listOf(both)))
         assertFalse(FlavorRules.isCompatibleWith1142(listOf(era115)))
         assertEquals(11400..11499, AddonTarget.CAPYBARA_1142.main.interfaces)
+        assertEquals(AddonTarget.CAPYBARA_1142, GameVersion.CLASSIC_ERA.addonTarget())
+    }
+
+    @Test
+    fun parsesBaseClientAndExePatchMetadata() {
+        val base = CapybaraDownloader.parseBaseClientInfo(
+            """{"format":1,"version":"20261030-2155","url":"https://shuitun-1358354172.cos.ap-shanghai.myqcloud.com/wow_classic_era/base/CapyClient114.zip","size":100,"sha256":"AABB","unpacked_size":120,"files":10}""",
+        )
+        assertEquals("20261030-2155", base.version)
+        assertEquals("aabb", base.sha256)
+        assertEquals("https://shuitun.huaijiufu.com/wow_classic_era/base/CapyClient114.zip", base.downloadUrl())
+
+        val exe = CapybaraDownloader.parseExePatchInfo(
+            """{"path":"_classic_era_/WowClassic.exe","sha256":"CCDD","size":50,"url":"https://shuitun.huaijiufu.com/exe","replaces":["EEFF"]}""",
+        )
+        assertEquals("_classic_era_/WowClassic.exe", exe.path)
+        assertEquals(listOf("eeff"), exe.replaces)
     }
 }
