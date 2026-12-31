@@ -640,8 +640,9 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
     val dxvkCfg = if (useX64) "version=$DXVK_X64-1" else dxwrapperConfig(plan)
     val envVars = if (useX64) {
         // Bound CoreCLR virtual memory reservation on ARM64/Box64 (default 256 GB region range fails with 0x8007000E),
+        // enforce strong memory ordering & single-threaded .NET Parallel.For to prevent Arctium PrepareAntiCrash AccessViolationException,
         // disable W^X JIT page flipping under Box64, and skip Wine Mono/Gecko prompts (Arctium is self-contained .NET Core).
-        "${plan.env} DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll"
+        "${plan.env} BOX64_DYNAREC_STRONGMEM=1 DOTNET_PROCESSOR_COUNT=1 DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll"
     } else {
         plan.env
     }
@@ -827,8 +828,12 @@ internal fun buildConfigWtf(
     val missingPortal = existing.none { it.startsWith("SET portal ", ignoreCase = true) }
     // A "TW" portal is a login server that doesn't exist (Taiwan uses KR), so it's replaced even if hand-edited.
     val deadPortal = existing.any { it.trim().equals(DEAD_PORTAL_LINE, ignoreCase = true) }
-    val newPortalLine = if (forcePortal) portalLine else "SET portal \"${GameRegion.TW.portal}\""
-    val wrongPortal = (forcePortal || deadPortal) && existing.any { it.startsWith("SET portal ", ignoreCase = true) && it != newPortalLine }
+    // Capybara's bundle ships SET portal "127.0.0.1" for its desktop HermesProxy; without the proxy, point straight to Capybara's realm host.
+    val loopbackPortal = product == WowProduct.CLASSIC_ERA && existing.any {
+        it.trim().startsWith("SET portal ", ignoreCase = true) && it.contains("127.0.0.1")
+    }
+    val newPortalLine = if (forcePortal || loopbackPortal) portalLine else "SET portal \"${GameRegion.TW.portal}\""
+    val wrongPortal = (forcePortal || deadPortal || loopbackPortal) && existing.any { it.startsWith("SET portal ", ignoreCase = true) && it != newPortalLine }
     val agentLine = "SET agentUID \"${product.code}\""
     val wrongAgent = existing.any { it.startsWith("SET agentUID ", ignoreCase = true) && it != agentLine }
     val missingNarrator = NARRATOR_KEYS.filter { key -> existing.none { it.startsWith("SET $key ", ignoreCase = true) } }
@@ -890,6 +895,7 @@ internal fun installLocale(root: File, product: WowProduct): String =
  */
 internal fun installPortal(root: File, product: WowProduct): String {
     if (product == WowProduct.BETA) return product.portal
+    if (product == WowProduct.CLASSIC_ERA) return app.gamenative.wow.product.CapybaraConfig.DEFAULT_REALMLIST
     val branch = app.gamenative.wow.product.BuildInfo.read(root)?.active(product)?.get("Branch")
     return GameRegions.chosen?.portal ?: GameRegion.fromCode(branch)?.portal ?: branch?.takeIf { it.length == 2 }?.uppercase() ?: product.portal
 }
