@@ -141,7 +141,7 @@ class AddonsController internal constructor(
 ) {
     /** The addons of one of the app's own installs. */
     constructor(gameRoot: File, product: WowProduct, scope: CoroutineScope, context: Context, gameRunning: () -> Boolean) :
-        this(File(gameRoot, "${product.flavorDir}/Interface/AddOns"), GameVersion.of(product), scope, context, gameRunning = gameRunning)
+        this(File(product.resolveDir(gameRoot), "Interface/AddOns"), GameVersion.of(product), scope, context, gameRunning = gameRunning)
 
     enum class Mode { INSTALLED, BROWSE }
 

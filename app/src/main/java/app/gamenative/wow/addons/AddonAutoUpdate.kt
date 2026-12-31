@@ -18,5 +18,5 @@ object AddonAutoUpdate {
      * so auto-updating on open is disabled to avoid overwriting working 11402 addons with 1150x builds.
      */
     fun isAllowedFor(context: Context, version: GameVersion): Boolean =
-        version != GameVersion.CLASSIC_ERA && isOn(context)
+        version != GameVersion.CLASSIC_ERA && version != GameVersion.TURTLE && isOn(context)
 }

@@ -311,6 +311,17 @@ class LauncherController(
     private suspend fun fetchVersionStatus() {
         isCheckingVersion = true
         val product = files.product
+        if (product == WowProduct.TURTLE) {
+            versionStatus = WowClientDownloader.VersionCheckResult(
+                localVersion = "1.18.1",
+                remoteVersion = "1.18.1",
+                isOutdated = false,
+            )
+            canConvertToLaunch = false
+            isCheckingVersion = false
+            versionChecked = true
+            return
+        }
         if (product == WowProduct.CLASSIC_ERA) {
             val root = File(gamePath)
             val status = withContext(Dispatchers.IO) {
@@ -354,6 +365,10 @@ class LauncherController(
     }
 
     fun checkVersionStatus() {
+        if (files.product == WowProduct.TURTLE) {
+            scope.launch { fetchVersionStatus() }
+            return
+        }
         if (files.product != WowProduct.CLASSIC_ERA && !File(gamePath, WowClientDownloader.BUILD_INFO).exists()) return
         scope.launch { fetchVersionStatus() }
     }

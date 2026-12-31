@@ -102,7 +102,7 @@ object GamePath {
         val hasStorageAccess: Boolean = true,
     ) {
         val isWrongGame get() = productCode.isNotEmpty() && product == null
-        val isReady get() = exeExists && dataExists && (buildInfoExists || product == WowProduct.CLASSIC_ERA) && hasStorageAccess && !isWrongGame
+        val isReady get() = exeExists && dataExists && (buildInfoExists || product == WowProduct.CLASSIC_ERA || product == WowProduct.TURTLE) && hasStorageAccess && !isWrongGame
     }
 
     fun status(context: Context, path: String): Status {
@@ -110,7 +110,7 @@ object GamePath {
         val product = detectSupportedProduct(root)
         val exeName = product?.resolveExeName(root)
         return Status(
-            exeExists = product != null && exeName != null && File(root, "${product.flavorDir}/$exeName").exists(),
+            exeExists = product != null && exeName != null && File(product.resolveDir(root), exeName).exists(),
             dataExists = File(root, "Data").listFiles()?.isNotEmpty() == true,
             buildInfoExists = File(root, BUILD_INFO).isFile,
             product = product,
@@ -446,7 +446,7 @@ internal suspend fun prepareLaunch(
     } else requested
     if (plan.dxvk != DXVK_STANDARD) check(installDxvk(context, plan.dxvk, onStatus)) { context.getString(R.string.fw_tuning_dxvk_failed) }
 
-    if (product != WowProduct.CLASSIC_ERA) {
+    if (product != WowProduct.CLASSIC_ERA && !product.isLegacyVanilla) {
         check(File(gameRoot, BUILD_INFO).exists()) { "Missing $BUILD_INFO in $gameRoot. Copy it from your WoW install." }
     }
     val touch = product.supportsTouch
@@ -454,21 +454,24 @@ internal suspend fun prepareLaunch(
     // Touch mode moves through the virtual pad's analog stick, which WoW only reads with gamepad input on.
     val gamePadEnable = if (touch || wasTouch) "1" else null
     try {
-        ensureGameConfig(gameRoot, product, GameScreen.startSize(context, screenSize), gamePadEnable)
-        if (GameGraphicsPresets.applyPendingIfAny(context, gameRoot, product) == GameGraphicsPresets.Result.FAILED) {
-            app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.fw_preset_failed))
-            app.gamenative.wow.ui.NextPlay.pending = true
+        val flavorDir = product.resolveDir(gameRoot)
+        if (!product.isLegacyVanilla) {
+            ensureGameConfig(gameRoot, product, GameScreen.startSize(context, screenSize), gamePadEnable)
+            if (GameGraphicsPresets.applyPendingIfAny(context, gameRoot, product) == GameGraphicsPresets.Result.FAILED) {
+                app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.fw_preset_failed))
+                app.gamenative.wow.ui.NextPlay.pending = true
+            }
+            app.gamenative.wow.LayoutBackup.backup(context, flavorDir)
+            TouchAddonInstaller.sync(context, gameRoot, product, touch)
         }
-        app.gamenative.wow.LayoutBackup.backup(context, File(gameRoot, product.flavorDir))
-        TouchAddonInstaller.sync(context, gameRoot, product, touch)
-        app.gamenative.wow.debug.DebugReport.gameFolder = File(gameRoot, product.flavorDir)
+        app.gamenative.wow.debug.DebugReport.gameFolder = flavorDir
     } catch (e: Exception) {
         if (e.isPermissionDenied()) throw StorageAccessDeniedException(e)
         throw e
     }
 
     val exeName = product.resolveExeName(gameRoot)
-    val gameExe = File(gameRoot, "${product.flavorDir}/$exeName")
+    val gameExe = File(product.resolveDir(gameRoot), exeName)
     if (product == WowProduct.CLASSIC_ERA && gameExe.exists()) {
         // Check online incremental patches from Capybara CDN before launch; offline failure never blocks local play.
         var syncedBuildConfig: String? = null
@@ -502,8 +505,8 @@ internal suspend fun prepareLaunch(
             .onFailure { Timber.w(it, "Failed to refresh Capybara .build.info") }
     }
     if (!gameExe.exists()) {
-        check(product != WowProduct.CLASSIC_ERA) {
-            "Missing ${product.flavorDir}/$exeName in $gameRoot. Download or import your Classic Era / Capybara 1.14.2 client first."
+        check(product != WowProduct.CLASSIC_ERA && !product.isLegacyVanilla) {
+            "Missing $exeName in ${product.resolveDir(gameRoot)}. Import your game client first."
         }
         try {
             WowClientDownloader.download(context, gameRoot, product, onProgress)
@@ -520,7 +523,7 @@ internal suspend fun prepareLaunch(
     Timber.i("Graphics driver: ${plan.driver} (requested ${requested.driver})")
     val useX64 = product.usesX64Exe(gameRoot)
     val usedDxvk = if (useX64) DXVK_X64 else plan.dxvk
-    val usedProton = if (useX64) PROTON_X64_VERSION else PROTON_VERSION
+    val usedProton = if (product == WowProduct.CLASSIC_ERA && useX64) PROTON_X64_VERSION else PROTON_VERSION
     if (BuildConfig.DEV) {
         val log = app.gamenative.wow.debug.DevLog
         log.launch(log.device(runCatching { GPUInformation.getRenderer(context) }.getOrNull() ?: "?"))
@@ -646,22 +649,26 @@ internal fun dxwrapperConfig(plan: GraphicsPlan): String {
 
 internal fun containerConfig(gameRoot: File, product: WowProduct, plan: GraphicsPlan, screenSize: String, micEnabled: Boolean): JSONObject {
     val useX64 = product.usesX64Exe(gameRoot)
-    // Run x86_64 Capybara 1.14.2 directly under x86_64 Proton + Box64 0.4.2 + DXVK 2.4.1-x64:
-    // alpha.17 proved FEX-2612+110 stops at 0x140010F86 (EXCEPTION_SINGLE_STEP -> c0000096 with TF=1),
-    // whereas alpha.11 proved Box64 gets past that startup stub to WowConnectionNet.
-    val wine = if (useX64) "$PROTON_X64_VERSION-1" else "$PROTON_VERSION-1"
+    val isTurtle = product.isLegacyVanilla
+    // Turtle WoW 1.18.1 (32-bit DX9 Wow.exe): match the smooth Winlator-CMOD setup on Redmi K80 Pro
+    // (ARM64EC Proton + FEXCore PERFORMANCE + dxvk-2.4.1-x64 syswow64/d3d9.dll + LC_ALL=zh_CN.UTF-8).
+    // Capybara 1.14.2 (CLASSIC_ERA): x86_64 Proton + Box64 0.4.2 + dxvk-2.4.1-x64.
+    val useBox64 = product == WowProduct.CLASSIC_ERA && useX64
+    val wine = if (useBox64) "$PROTON_X64_VERSION-1" else "$PROTON_VERSION-1"
     val dxvkVersion = if (useX64) DXVK_X64 else plan.dxvk
     val dxvkCfg = if (useX64) "version=$DXVK_X64-1" else dxwrapperConfig(plan)
-    val envVars = if (useX64) {
-        // Strong memory ordering for x86_64 WowClassic_ForCustomServers.exe under Box64, skip Wine Mono/Gecko prompts,
-        // and omit +seh to avoid the 56,000 lines/s single-step log storm seen in alpha.17.
-        "${plan.env} BOX64_DYNAREC_STRONGMEM=1 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll,+process"
-    } else {
-        plan.env
+    val envVars = when {
+        isTurtle -> "${plan.env} LC_ALL=zh_CN.UTF-8 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll"
+        useBox64 -> "${plan.env} BOX64_DYNAREC_STRONGMEM=1 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll,+process"
+        else -> plan.env
     }
     return JSONObject().apply {
         put("id", CONTAINER_ID)
-        put("name", if (product == WowProduct.CLASSIC_ERA) app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME else "WoW Forever")
+        put("name", when (product) {
+            WowProduct.CLASSIC_ERA -> app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME
+            WowProduct.TURTLE -> product.displayName
+            else -> "WoW Forever"
+        })
         put("screenSize", screenSize)
         put("envVars", envVars)
         put("graphicsDriver", plan.wrapper)
@@ -672,16 +679,21 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         put("dxwrapperConfig", dxvkCfg)
         put("wineVersion", wine)
         put("containerVariant", "bionic")
-        if (useX64) {
+        if (useBox64) {
             put("box64Version", "0.4.2")
         } else {
             put("fexcoreVersion", "2609-0")
+            if (isTurtle) put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.PERFORMANCE)
         }
         put("drives", "G:${gameRoot.path}")
-        val resolvedExe = File(gameRoot, "${product.flavorDir}/${product.resolveExeName(gameRoot)}")
+        val resolvedExe = File(product.resolveDir(gameRoot), product.resolveExeName(gameRoot))
         val customExe = File(gameRoot, "${product.flavorDir}/WowClassic_ForCustomServers.exe")
         val arctiumExe = File(gameRoot, "Arctium WoW Launcher.exe")
         when {
+            isTurtle -> {
+                put("executablePath", "G:\\${resolvedExe.name}")
+                put("execArgs", "")
+            }
             // Prefer the live _classic_era_/WowClassic.exe updated by the desktop launcher / classic-exe.json.
             product == WowProduct.CLASSIC_ERA && resolvedExe.isFile -> {
                 put("executablePath", "G:\\${product.flavorDir}\\${resolvedExe.name}")
@@ -707,7 +719,7 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         // player fetches an authenticator code from another app (found by upstream).
         put("suspendPolicy", Container.SUSPEND_POLICY_NEVER)
         put("startupSelection", Container.STARTUP_SELECTION_AGGRESSIVE.toInt())
-        put("wow64Mode", !useX64)
+        put("wow64Mode", !useBox64)
         put("wincomponents", "direct3d=0,directsound=0,directinput8=0,directinput=0,directmusic=0,directshow=0,directplay=0,vcrun2010=0,wmdecoder=0,opengl=0")
     }
 }

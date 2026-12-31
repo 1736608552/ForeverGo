@@ -7,6 +7,7 @@ package app.gamenative.wow.product
 enum class GameVersion(val key: String, val displayName: String, val products: List<WowProduct>, val defaultFolder: String) {
     FOREVER("forever", "WoW Forever", listOf(WowProduct.FOREVER, WowProduct.BETA), "WoW Forever"),
     CLASSIC_ERA("classic_era", "Classic Era", listOf(WowProduct.CLASSIC_ERA), "World of Warcraft"),
+    TURTLE("turtle", "Turtle WoW 1.18.1", listOf(WowProduct.TURTLE), "World of Warcraft"),
     ANNIVERSARY("anniversary", "Burning Crusade Anniversary", listOf(WowProduct.ANNIVERSARY), "World of Warcraft"),
     MISTS("mists", "Mists of Pandaria Classic", listOf(WowProduct.MISTS), "World of Warcraft"),
     RETAIL("retail", "Retail", listOf(WowProduct.RETAIL), "World of Warcraft"),

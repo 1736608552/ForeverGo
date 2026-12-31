@@ -56,7 +56,7 @@ object AppUpdater {
         // Core numbers, whether it is a final release, and the pre-release numbers. "+401" style metadata is dropped:
         // it only exists so beta 1-3, which read the digits at the end of a tag, see 4.1 and later as newer.
         fun parse(v: String): Triple<List<Int>, Boolean, List<Long>> {
-            val body = v.removePrefix("capy-").trimStart('v', 'V').replace(Regex("""\+\d+"""), "")
+            val body = v.removePrefix("capy-").removePrefix("turtle-").trimStart('v', 'V').replace(Regex("""\+\d+"""), "")
             val cut = body.indexOfAny(charArrayOf('-', '_', '+'))
             val core = (if (cut < 0) body else body.take(cut)).split('.').mapNotNull { it.toIntOrNull() }
             if (cut < 0) return Triple(core, true, emptyList())
@@ -109,7 +109,7 @@ object AppUpdater {
             }
         }
         return Release(
-            version = tag.removePrefix("capy-").trimStart('v', 'V').substringBefore('+'),
+            version = tag.removePrefix("capy-").removePrefix("turtle-").trimStart('v', 'V').substringBefore('+'),
             name = json.optString("name", tag),
             notes = json.optString("body"),
             downloadUrl = apkUrl,
@@ -167,7 +167,7 @@ object AppUpdater {
         val apkName = fallbackApkName(tag)
         val downloadUrl = "https://github.com/$REPO/releases/download/$tag/$apkName"
         Release(
-            version = tag.removePrefix("capy-").trimStart('v', 'V').substringBefore('+'),
+            version = tag.removePrefix("capy-").removePrefix("turtle-").trimStart('v', 'V').substringBefore('+'),
             name = tag,
             notes = fetchReleaseNotes(tag),
             downloadUrl = downloadUrl,
@@ -176,9 +176,12 @@ object AppUpdater {
         )
     }
 
-    // release.yml publishes ForeverGo-<tag>.apk; Capybara builds publish ForeverGo-Capybara-<tag>-debug.apk.
-    fun fallbackApkName(tag: String) =
-        if (tag.startsWith("capy-")) "ForeverGo-Capybara-$tag-debug.apk" else "ForeverGo-$tag.apk"
+    // release.yml publishes ForeverGo-<tag>.apk; Capybara/Turtle builds publish dedicated debug APK names.
+    fun fallbackApkName(tag: String) = when {
+        tag.startsWith("capy-") -> "ForeverGo-Capybara-$tag-debug.apk"
+        tag.startsWith("turtle-") -> "ForeverGo-Turtle-$tag-debug.apk"
+        else -> "ForeverGo-$tag.apk"
+    }
 
     fun tagFromLatestRedirect(location: String?): String? =
         location?.substringAfter("/releases/tag/", "")?.substringBefore('?')?.trimEnd('/')?.takeIf { it.isNotBlank() && '/' !in it }

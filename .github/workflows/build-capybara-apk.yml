@@ -7,6 +7,7 @@ on:
   push:
     tags:
       - "capy-*"
+      - "turtle-*"
   workflow_dispatch:
     inputs:
       tag:
@@ -62,12 +63,14 @@ jobs:
           DEV: "1"
         run: tools/fetch_components.sh
 
-      - name: Fetch x86_64 Proton and DXVK for Capybara 1.14.2
+      - name: Fetch x86_64 Proton (Capybara only) and x86/x86_64 DXVK 2.4.1
         run: |
           DEST=app/src/main/assets/bundled_components
-          # Proton 11.0-3 x86_64 (matching arm64ec release) for WowClassic_ForCustomServers.exe under Box64 0.4.2
-          curl -fL --retry 3 -o "$DEST/proton-11.0-3-x86_64.wcp" \
-            "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261221/proton-11.0-3-x86_64.wcp"
+          # Capybara 1.14.2 uses x86_64 Proton + Box64; Turtle WoW 1.18.1 runs directly on ARM64EC Proton + FEXCore 2609-0.
+          if [[ "$TAG" != turtle-* ]]; then
+            curl -fL --retry 3 -o "$DEST/proton-11.0-3-x86_64.wcp" \
+              "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261221/proton-11.0-3-x86_64.wcp"
+          fi
           # Repack official x86_64/i386 DXVK 2.4.1 with a ContentsManager profile.json
           TMPD="$RUNNER_TEMP/dxvk_x64_repack"
           rm -rf "$TMPD" && mkdir -p "$TMPD"
@@ -93,7 +96,7 @@ jobs:
           }
           EOF
           (cd "$TMPD" && tar --zstd -cf "$GITHUB_WORKSPACE/$DEST/dxvk-2.4.1-x64.wcp" .)
-          ls -lh "$DEST/proton-11.0-3-x86_64.wcp" "$DEST/dxvk-2.4.1-x64.wcp"
+          ls -lh "$DEST/dxvk-2.4.1-x64.wcp" "$DEST"/proton-*.wcp 2>/dev/null || true
 
       - name: Build ARM64 helper binaries
         if: hashFiles('tools/wow-session-bridge/build.sh') != ''
@@ -133,21 +136,27 @@ jobs:
             echo "::warning::CAPYBARA_DEBUG_KEYSTORE_BASE64 secret is not set; using an ephemeral debug keystore (upgrades will show signature mismatch -7)."
           fi
 
-      - name: Build ForeverGo Capybara Dev APK
+      - name: Build ForeverGo Dev APK
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           # Derive monotonically increasing versionCode from run number + readable versionName from TAG.
           CAPY_VER_CODE=$((300 + GITHUB_RUN_NUMBER))
+          VER_NAME="${TAG#capy-v}"
+          VER_NAME="${VER_NAME#turtle-v}"
           ./gradlew --no-daemon -Pdev \
             -PforeverGoRepo="${{ github.repository }}" \
-            -PcapyVersionName="${TAG#capy-v}" \
+            -PcapyVersionName="$VER_NAME" \
             -PcapyVersionCode="$CAPY_VER_CODE" \
             :app:assembleModernDebug
 
       - name: Package APK, checksum, and addon zip
         run: |
           mkdir -p dist
-          APK="ForeverGo-Capybara-$TAG-debug.apk"
+          if [[ "$TAG" == turtle-* ]]; then
+            APK="ForeverGo-Turtle-$TAG-debug.apk"
+          else
+            APK="ForeverGo-Capybara-$TAG-debug.apk"
+          fi
           cp app/build/outputs/apk/modern/debug/app-modern-debug.apk "dist/$APK"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs "dist/$APK" | grep -E "Signer #1 certificate SHA-256" || true
@@ -158,38 +167,31 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ForeverGo-Capybara-${{ env.TAG }}
+          name: ForeverGo-${{ env.TAG }}
           path: dist/*
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          name: ForeverGo 水豚服 1.14.2 适配版 (${{ env.TAG }})
+          name: ForeverGo 1.18.1 乌龟服适配版 (${{ env.TAG }})
           prerelease: false
           make_latest: "true"
           fail_on_unmatched_files: true
           body: |
-            面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
+            面向 **Turtle WoW / 1.18.1（1.12.1 引擎，32 位 DX9 `Wow.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版重点修复（alpha.19 — 修复 5 处更新与配置逻辑 Bug，保护桌面端修好的客户端）
-            - **默认客户端底包切至官方中文包**：`CapybaraConfig.BASE_INFO_PATH` 从 `classic-base.json`（`enUS`）切换为 `classic-base-zhCN.json`（`CapyClient114-zhCN-20261031-0041.zip`），保留 `BASE_INFO_EN_PATH` 备用。
-            - **不再破坏桌面端修好的 `.build.info`**：跳过 `Data/` 同步时，`ensureCapybaraBuildInfo()` 不再强行覆盖 `Build Key` / `CDN Key`，仅在仍残留死地址 `127.0.0.1:8781` 时重写 CDN 地址；`CapybaraPatchSync.sync()` 跳过同步时也不再写入伪造的 `.capy-synced-build` 标记。
-            - **优先启动最新 `_classic_era_/WowClassic.exe`**：不再强制解压底包里可能过期的 `WowClassic_ForCustomServers.exe` 覆盖启动顺序（`classic-exe.json` 与桌面端更新的都是 `_classic_era_/WowClassic.exe`）。
-            - **修复镜像选择**：`updateExeIfNeeded()` 现尊重用户选中的 `primaryCdn` 镜像；`AppUpdater` 检查版本跳转与下载 `.sha256` 同样改为加速镜像（`gh-proxy.com` / `ghproxy.net`）优先。
-            - **保留 `alpha.18` 全部修复**：`proton-11.0-3-x86_64 + Box64 0.4.2 + dxvk-2.4.1-x64`（已突破 `0x140010F86`）、无 `-config Config.wtf`、锁定 `portal 127.0.0.1:1139`、无 `+seh` 日志风暴、固定签名（`306862f7...`）。
-
-            > 说明：本版本原样调用官方包自带程序，**未伪造、拦截或绕过**任何服务端 attestation（`/bnetserver/attest/`）或防篡改校验。
-            - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。
-            - **支持直接挂载本地 1.14.2 目录**：有无 `.build.info` 均可识别 `_classic_era_/WowClassic.exe` + `Data/`，默认走 `x64Exe`。
-            - **内置 4 个触控/手柄 Lua 插件适配 `11402`**：`ForeverGo`、`ForeverGo_Touch`、`ForeverGo_Controller`、`ForeverGo_Fishing` 均声明 `## Interface: 16001, 11402`，新增 `Compat1142.lua` 兼容层（覆盖 `C_Item` / `C_Spell` / `C_Container` / `C_GossipInfo` / `C_UnitAuras` / `Enum` 等缺失 API，对 `16001` 零副作用）。
-            - **第三方插件防误升级**：`GameVersion.CLASSIC_ERA.addonTarget()` 绑定 `11400..11499`，阻止自动更新将 1.14.2 兼容插件覆盖为 `1.15.x`。
-
-            ### 说明与已知边界
-            - Android App 界面内置简体中文（`values-zh-rCN` 967/1002 条）；内置 4 个 Lua 插件界面目前仍主要为英文。
-            - **合规说明**：水豚服官方启动器包含 `/bnetserver/attest/` 校验，本版本**未伪造、拦截或绕过**该机制。
-            - 本版本由 fork 仓库 GitHub Actions 自动编译（Debug 签名），真机实测与帧率表现待反馈。
+            ### 本版重点（`turtle-v0.1.0-alpha.1`）
+            - **自动识别 1.18.1 客户端目录**：直接挂载包含根目录 `Wow.exe`（不区分大小写）和 `Data/*.MPQ` 的文件夹，**无需 `.build.info`、战网登录、`Arctium` 或 `HermesProxy`**。
+            - **对齐红米 K80 Pro 实测流畅运行配置**：
+              - **`proton-11.0-3-arm64ec` + `FEXCore 2609-0`（`PERFORMANCE` 预设）+ `wow64Mode = true`**
+              - **`dxvk-2.4.1-x64`（含 32 位 `syswow64/d3d9.dll`）+ `Wrapper` + `Turnip`**
+              - **`LC_ALL=zh_CN.UTF-8`、`WINEDLLOVERRIDES=mscoree,mshtml=`、`WINEDEBUG=+err,+loaddll`**
+              - 不再传 `-d3d11`，也不再往 1.12.1 的 `WTF/Config.wtf` 写 `D3D11` / `portal` / `agentUID`。
+            - **包体积瘦身 ~80 MiB**：`turtle-*` 版本不再打包用不到的 `proton-11.0-3-x86_64.wcp`（约 ~229 MiB）。
+            - **保留 Android 原生虚拟触控/手柄悬浮层**：通过键盘/鼠标/手柄事件直接驱动游戏；暂不向 1.12.1 的 Lua 5.0 环境写入不兼容的 `16001/11402` 内置插件（后续可按需另做 `11200` 适配），且禁用自动插件更新避免覆盖为 `1.15.x`。
+            - **固定签名沿用不变**：与 `alpha.10`～`alpha.19` 同一证书（`306862f7...`），**可直接覆盖安装**。
           files: |
-            dist/ForeverGo-Capybara-${{ env.TAG }}-debug.apk
-            dist/ForeverGo-Capybara-${{ env.TAG }}-debug.apk.sha256
+            dist/*-${{ env.TAG }}-debug.apk
+            dist/*-${{ env.TAG }}-debug.apk.sha256
             dist/ForeverGo-addon-${{ env.TAG }}.zip

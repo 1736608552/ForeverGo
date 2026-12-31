@@ -276,7 +276,7 @@ private fun BoxScope.Shortcuts(
             modifier = Modifier.focusRequester(addonsFocus),
         )
 
-        if (launcher.files.product != WowProduct.CLASSIC_ERA) {
+        if (launcher.files.product != WowProduct.CLASSIC_ERA && launcher.files.product != WowProduct.TURTLE) {
             divider()
 
             Shortcut(

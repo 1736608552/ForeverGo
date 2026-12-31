@@ -54,6 +54,7 @@ class FlavorSpec(
         val FOREVER = FlavorSpec(88568, "forever", listOf("forever", "camelot"), FOREVER_INTERFACE_RANGE)
         val CLASSIC_ERA = FlavorSpec(67408, "classic", listOf("classic", "vanilla"), 10000..15999)
         val CLASSIC_1142 = FlavorSpec(67408, "classic", listOf("classic", "vanilla"), CLASSIC_1142_INTERFACE_RANGE)
+        val CLASSIC_1120 = FlavorSpec(67408, "classic", listOf("vanilla", "classic"), 11200..11299)
         val ANNIVERSARY = FlavorSpec(73246, "bcc", listOf("bcc", "tbc"), 20000..29999, listOf("classic"))
         val MISTS = FlavorSpec(79434, "mists", listOf("mists", "mop"), 50000..59999, listOf("classic"))
         val RETAIL = FlavorSpec(517, "mainline", listOf("mainline", "retail"), 100000..999999)
@@ -68,12 +69,14 @@ data class AddonTarget(val main: FlavorSpec, val fallback: FlavorSpec?) {
     companion object {
         val FOREVER = AddonTarget(FlavorSpec.FOREVER, FlavorSpec.CLASSIC_ERA)
         val CAPYBARA_1142 = AddonTarget(FlavorSpec.CLASSIC_1142, null)
+        val TURTLE_1120 = AddonTarget(FlavorSpec.CLASSIC_1120, null)
     }
 }
 
 fun GameVersion.addonTarget(): AddonTarget = when (this) {
     GameVersion.FOREVER -> AddonTarget.FOREVER
     GameVersion.CLASSIC_ERA -> AddonTarget.CAPYBARA_1142
+    GameVersion.TURTLE -> AddonTarget.TURTLE_1120
     GameVersion.ANNIVERSARY -> AddonTarget(FlavorSpec.ANNIVERSARY, null)
     GameVersion.MISTS -> AddonTarget(FlavorSpec.MISTS, null)
     GameVersion.RETAIL -> AddonTarget(FlavorSpec.RETAIL, null)

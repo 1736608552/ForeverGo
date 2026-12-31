@@ -47,6 +47,24 @@ class CapybaraConfigTest {
     }
 
     @Test
+    fun detectsTurtle1181RootWowExeWithMpqData() {
+        val root = Files.createTempDirectory("turtle1181").toFile()
+        File(root, "wow.exe").writeText("mz")
+        File(root, "Data").mkdirs()
+        File(root, "Data/patch.MPQ").writeText("mpq")
+
+        assertNull(detectProduct(root))
+        assertEquals(WowProduct.TURTLE, detectSupportedProduct(root))
+        assertEquals("wow.exe", WowProduct.TURTLE.resolveExeName(root))
+        assertTrue(WowProduct.TURTLE.usesX64Exe(root))
+        assertTrue(WowProduct.TURTLE.isLegacyVanilla)
+        assertFalse(WowProduct.TURTLE.supportsTouch)
+        assertEquals(root, WowProduct.TURTLE.resolveDir(root))
+        assertEquals(11200..11299, AddonTarget.TURTLE_1120.main.interfaces)
+        assertEquals(AddonTarget.TURTLE_1120, GameVersion.TURTLE.addonTarget())
+    }
+
+    @Test
     fun addonCompatibilityChecks1142Range() {
         val both = TocParser.parse("ForeverGo", "ForeverGo.toc", "## Interface: 16001, 11402\n## Title: ForeverGo\n")
         val era115 = TocParser.parse("Other", "Other.toc", "## Interface: 11507\n## Title: Other\n")
