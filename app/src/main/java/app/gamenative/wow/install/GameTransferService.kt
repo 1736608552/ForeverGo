@@ -146,7 +146,7 @@ class GameTransferService : Service() {
         val install = installAt(destination) ?: throw TransferException(R.string.fw_storage_error_incomplete)
         val registry = InstallRegistry(this)
         registry.add(install)
-        registry.setActive(install.root)
+        registry.setActive(install.root, app.gamenative.wow.product.GameVersion.of(install.product))
         val switched = registry.flush() && registry.active()?.root == install.root
         if (!deleteSource) return TransferState.Done(install)
 

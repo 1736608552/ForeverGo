@@ -102,7 +102,9 @@ object GamePath {
         val hasStorageAccess: Boolean = true,
     ) {
         val isWrongGame get() = productCode.isNotEmpty() && product == null
-        val isReady get() = exeExists && dataExists && (buildInfoExists || product == WowProduct.CLASSIC_ERA || product == WowProduct.TURTLE) && hasStorageAccess && !isWrongGame
+        /** Legacy clients (`TURTLE` 1.18.1 / `CLASSIC_ERA` 1.14.2) have no `.build.info`; `Data/` + `WoW.exe` means installed. */
+        val hasRequiredFiles get() = dataExists && (buildInfoExists || ((product == WowProduct.CLASSIC_ERA || product == WowProduct.TURTLE) && exeExists))
+        val isReady get() = exeExists && hasRequiredFiles && hasStorageAccess && !isWrongGame
     }
 
     fun status(context: Context, path: String): Status {

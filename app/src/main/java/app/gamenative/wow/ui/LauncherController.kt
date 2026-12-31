@@ -194,7 +194,7 @@ class LauncherController(
     private val launchPreparationLock = Mutex()
     private var pendingInstallPermission = false
 
-    val filesMissing get() = !(files.dataExists && files.buildInfoExists)
+    val filesMissing get() = !files.hasRequiredFiles
     val canPlay get() = !busy && !filesMissing && !files.isWrongGame
     val busy get() = isLaunching || isUpdating || isClearingData || isTransferring || isDeletingCopy
 
@@ -288,8 +288,13 @@ class LauncherController(
         GamePath.save(context, root)
         versionStatus = null
         val ok = checkFiles()
-        files.product?.let { registry.add(GameInstall(root, it, versionStatus?.localVersion.orEmpty())) }
-        registry.setActive(root)
+        files.product?.let {
+            val ver = versionStatus?.localVersion.orEmpty().ifBlank {
+                if (it == WowProduct.TURTLE) app.gamenative.wow.product.TurtleConfig.VERSION_LABEL else ""
+            }
+            registry.add(GameInstall(root, it, ver))
+            registry.setActive(root, app.gamenative.wow.product.GameVersion.of(it))
+        } ?: registry.setActive(root)
         if (!files.hasStorageAccess) needsStoragePermission = true else if (ok) checkVersionStatus()
     }
 
@@ -563,15 +568,35 @@ class LauncherController(
         val autoStart = WoWLauncherState.startsOnOpen(context)
         scope.launch {
             try {
-                // The full installer, not upstream's binaries-only updater: patches also change the
-                // client's .dat/.pak/.bin files (see the installer spike notes).
                 val root = File(gamePath)
-                GameInstaller().run(InstallRequest(root, product, installLocale(root, product))) { p ->
-                    scope.launch(Dispatchers.Main) {
-                        updateStatusText = when (p.phase) {
-                            InstallProgress.Phase.RESOLVING -> context.getString(R.string.fw_reading_build, target.remoteVersion)
-                            InstallProgress.Phase.DOWNLOADING -> p.fraction?.let { context.getString(R.string.fw_updating_game_progress, (it * 100).toInt()) } ?: context.getString(R.string.fw_updating_game)
-                            else -> context.getString(R.string.fw_finishing_update)
+                if (product == WowProduct.TURTLE) {
+                    val primaryCdn = app.gamenative.wow.product.TurtleConfig.selectedCdn(context)
+                    withContext(Dispatchers.IO) {
+                        app.gamenative.wow.install.TurtlePatchSync.sync(
+                            http = app.gamenative.utils.Net.downloadHttp,
+                            gameRoot = root,
+                            primaryCdn = primaryCdn,
+                            forceVerify = false,
+                        ) { p ->
+                            scope.launch(Dispatchers.Main) {
+                                updateStatusText = when (p.phase) {
+                                    InstallProgress.Phase.RESOLVING -> p.currentFile ?: "正在检查水豚服 1.18.1 更新..."
+                                    InstallProgress.Phase.DOWNLOADING -> p.currentFile ?: context.getString(R.string.fw_updating_game)
+                                    else -> context.getString(R.string.fw_finishing_update)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // The full installer, not upstream's binaries-only updater: patches also change the
+                    // client's .dat/.pak/.bin files (see the installer spike notes).
+                    GameInstaller().run(InstallRequest(root, product, installLocale(root, product))) { p ->
+                        scope.launch(Dispatchers.Main) {
+                            updateStatusText = when (p.phase) {
+                                InstallProgress.Phase.RESOLVING -> context.getString(R.string.fw_reading_build, target.remoteVersion)
+                                InstallProgress.Phase.DOWNLOADING -> p.fraction?.let { context.getString(R.string.fw_updating_game_progress, (it * 100).toInt()) } ?: context.getString(R.string.fw_updating_game)
+                                else -> context.getString(R.string.fw_finishing_update)
+                            }
                         }
                     }
                 }
@@ -587,7 +612,8 @@ class LauncherController(
 
     internal fun finishUpdate(installedVersion: String, autoStart: Boolean) {
         checkFiles()
-        versionStatus = versionStatus?.copy(isOutdated = false, localVersion = installedVersion)
+        val shownVer = if (files.product == WowProduct.TURTLE) app.gamenative.wow.product.TurtleConfig.VERSION_LABEL else installedVersion
+        versionStatus = versionStatus?.copy(isOutdated = false, localVersion = shownVer)
         isUpdating = false
         if (autoStart && startsByItself()) launchGame()
     }
@@ -789,7 +815,7 @@ class LauncherController(
     /** The start-up sequence: with the setting on, the game starts once the files, the game and the app are current and nothing waits for the player. */
     suspend fun start() = coroutineScope {
         val ready = checkFilesAsync()
-        if (!files.hasStorageAccess && (files.dataExists || files.buildInfoExists)) needsStoragePermission = true
+        if (!files.hasStorageAccess && (files.dataExists || files.buildInfoExists || files.exeExists)) needsStoragePermission = true
         when {
             // Show the home screen immediately, even offline.
             !ready || waitsForPlayer() -> {

@@ -25,4 +25,25 @@ class GamePathStatusTest {
         val status = GamePath.Status(product = WowProduct.FOREVER, productCode = "wowf")
         assertFalse(status.isWrongGame)
     }
+
+    @Test
+    fun hasRequiredFiles_turtleWithoutBuildInfo_isReady() {
+        val status = GamePath.Status(exeExists = true, dataExists = true, buildInfoExists = false, product = WowProduct.TURTLE)
+        assertTrue(status.hasRequiredFiles)
+        assertTrue(status.isReady)
+    }
+
+    @Test
+    fun hasRequiredFiles_turtleWithoutExe_isNotReady() {
+        val status = GamePath.Status(exeExists = false, dataExists = true, buildInfoExists = false, product = WowProduct.TURTLE)
+        assertFalse(status.hasRequiredFiles)
+        assertFalse(status.isReady)
+    }
+
+    @Test
+    fun hasRequiredFiles_foreverWithoutBuildInfo_isMissing() {
+        val status = GamePath.Status(exeExists = true, dataExists = true, buildInfoExists = false, product = WowProduct.FOREVER)
+        assertFalse(status.hasRequiredFiles)
+        assertFalse(status.isReady)
+    }
 }

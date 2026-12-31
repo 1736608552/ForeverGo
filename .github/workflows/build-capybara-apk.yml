@@ -184,11 +184,11 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版重点修复（`turtle-v0.1.0-alpha.7` — 彻底解决 `patch-9.mpq` 850 MB 无限重下循环）
-            - **根治 `Data/patch-9.mpq` 无限删除重下**：实测两个 CDN 镜像上的 `Data/patch-9.mpq` 真实大小为 **`521,400,843` 字节**（`MPQ\x1a` 文件头自声明也是 `521,400,843`），但服务端清单仍登记旧值 `515,023,454`（+6.38 MB 漂移）。之前下载完 521 MB 后因哈希不一致直接删除并重试 6 次。
-            - **现改为三重完整校验**：① SHA-256 匹配清单直接通过；② `.mpq` 文件头 `MPQ\x1a` 且自声明长度与完整 `Content-Length` 一致直接通过；③ 两个独立镜像返回完全一致的完整体 SHA-256 时放行。并在 `.turtle-hashes.json` 缓存实际磁盘大小，下次秒跳过。
-            - **优化进度文案**：显示短文件名（如 `patch-9.mpq (1/4)`），不再被截断只剩 `"4)"`。
-            - **保留 `alpha.6` 全部能力**：水豚服 1.18.1 下载与增量更新（含中文包 `Data/patch-Z.mpq`）、自动识别本地 1.18.1 客户端、全部 4 个 Lua 5.0（`11200`）原版移植插件 `addons_1120/` + `Compat1120.lua`、`ARM64EC + FEXCore 2609-0 (PERFORMANCE) + dxvk-2.4.1-x64 (d3d9.dll)`、固定签名（`306862f7...`）。
+            ### 本版重点修复（`turtle-v0.1.0-alpha.8` — 修复 850 MB 下载完仍显示「未安装」并跳回安装界面）
+            - **根治下载完仍显示「未安装 / 安装」**：`LauncherController.filesMissing` 原先硬编码检查 `.build.info`，但水豚服 1.18.1（MPQ / `WoW.exe`）没有 `.build.info`，导致下载完且 `files.isReady == true` 时主页仍判为 `filesMissing = true`，点「安装」又跳回安装页。现改为统一复用 `GamePath.Status.hasRequiredFiles`（有 `Data/` + `WoW.exe` 即视为已安装）。
+            - **修复主页「更新」按钮走错通道**：`LauncherController.performUpdate()` 原先固定调用暴雪 CASC `GameInstaller`，现对 `TURTLE` 走 `TurtlePatchSync.sync()` 增量同步并保留正确版本号 `1.18.1`。
+            - **修复目录切换与迁移时的版本登记键**：`LauncherController.useGameRoot()` 与 `GameTransferService` 现按 `GameVersion.of(product)` 正确写入 `active_turtle`；`GameFilesScreen` 文案正确显示 `水豚服 1.18.1`。
+            - **保留 `alpha.7` 全部能力**：解决 `Data/patch-9.mpq` 无限重下循环（三重完整性校验 + 缓存实际大小）、短文件名进度文案、全部 4 个 Lua 5.0（`11200`）原版移植插件 `addons_1120/` + `Compat1120.lua`、`ARM64EC + FEXCore 2609-0 (PERFORMANCE) + dxvk-2.4.1-x64 (d3d9.dll)`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256

@@ -44,6 +44,7 @@ import app.gamenative.wow.install.InstallRequest
 import app.gamenative.wow.install.InstallUiState
 import app.gamenative.wow.product.GameInstall
 import app.gamenative.wow.product.InstallScanner
+import app.gamenative.wow.product.WowProduct
 import app.gamenative.wow.ui.components.DownloadPaused
 import app.gamenative.wow.ui.components.DownloadReadout
 import app.gamenative.wow.ui.components.FwButton
@@ -215,7 +216,7 @@ private fun LaunchVersionCard(launcher: LauncherController) {
 
 @Composable
 private fun InstallOrRepairRow(launcher: LauncherController, install: InstallUiState, onInstall: () -> Unit) {
-    val name = launcher.version.displayName
+    val name = if (launcher.files.product == WowProduct.TURTLE) app.gamenative.wow.product.TurtleConfig.DISPLAY_NAME else launcher.version.displayName
     FilesRow(
         stringResource(R.string.fw_install_or_repair),
         FwIcons.Wrench,
