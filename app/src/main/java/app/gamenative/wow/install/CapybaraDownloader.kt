@@ -153,10 +153,12 @@ object CapybaraDownloader {
     fun installFullClient(
         http: OkHttpClient,
         destRoot: File,
+        primaryCdn: String = CapybaraConfig.PRIMARY_CDN,
         onProgress: (InstallProgress) -> Unit = {},
     ): String {
+        val mirrors = (listOf(primaryCdn) + CapybaraConfig.CDN_MIRRORS).distinct()
         onProgress(InstallProgress(InstallProgress.Phase.RESOLVING, 0, 0, "正在获取水豚服 1.14.2 客户端清单..."))
-        val baseInfo = fetchBaseClientInfo(http)
+        val baseInfo = fetchBaseClientInfo(http, mirrors.map { "${it.trimEnd('/')}${CapybaraConfig.BASE_INFO_PATH}" })
         val probeDir = generateSequence(destRoot) { it.parentFile }.firstOrNull { it.exists() } ?: destRoot
         val needed = baseInfo.size + baseInfo.unpackedSize
         if (probeDir.usableSpace in 1 until needed) {
@@ -167,7 +169,7 @@ object CapybaraDownloader {
 
         val staging = File(destRoot, ".capybara-download")
         val zipFile = File(staging, "CapyClient114-${baseInfo.version}.zip")
-        val downloadUrl = baseInfo.downloadUrl(CapybaraConfig.PRIMARY_CDN)
+        val downloadUrl = baseInfo.downloadUrl(primaryCdn)
         var lastReport = 0L
         downloadResumable(http, downloadUrl, zipFile, baseInfo.sha256, baseInfo.size) { done, total ->
             val now = System.currentTimeMillis()
@@ -192,9 +194,7 @@ object CapybaraDownloader {
         staging.delete()
 
         runCatching {
-            val exeInfo = fetchExePatchInfo(http)
-            onProgress(InstallProgress(InstallProgress.Phase.FINALIZING, baseInfo.size, baseInfo.size, "正在校对 WowClassic.exe..."))
-            updateExeIfNeeded(http, destRoot, exeInfo)
+            CapybaraPatchSync.sync(http, destRoot, primaryCdn = primaryCdn, forceVerify = false, onProgress = onProgress)
         }
 
         val realmlist = File(destRoot, "realmlist.wtf")

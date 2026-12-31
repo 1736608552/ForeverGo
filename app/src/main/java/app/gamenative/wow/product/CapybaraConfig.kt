@@ -36,6 +36,30 @@ object CapybaraConfig {
     const val BASE_INFO_PATH = "/wow_classic_era/base/classic-base.json"
     const val EXE_INFO_PATH = "/wow_classic_era/base/classic-exe.json"
     const val CASC_PATH = "wow_classic_era/tpr/wow"
+    const val VERSIONS_PATH = "/$CASC_PATH/versions"
+    const val MANIFEST_DIR_PATH = "/$CASC_PATH/manifests"
+
+    data class MirrorOption(val label: String, val baseUrl: String)
+
+    val MIRROR_OPTIONS = listOf(
+        MirrorOption("国内 CDN (推荐)", "https://shuitun.huaijiufu.com"),
+        MirrorOption("海外 CDN (Bunny)", "https://capycdn.b-cdn.net"),
+        MirrorOption("官方备用 CDN", "https://launcher.capycraft.io/files/cdn"),
+    )
+
+    private const val PREFS = "wow_settings"
+    private const val KEY_CDN_MIRROR = "capybara_cdn_mirror"
+
+    fun selectedCdn(context: android.content.Context): String {
+        val saved = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(KEY_CDN_MIRROR, null)
+        return MIRROR_OPTIONS.firstOrNull { it.baseUrl == saved }?.baseUrl ?: PRIMARY_CDN
+    }
+
+    fun saveSelectedCdn(context: android.content.Context, baseUrl: String) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putString(KEY_CDN_MIRROR, baseUrl).apply()
+    }
 
     const val BASE_INFO_URL = "$PRIMARY_CDN$BASE_INFO_PATH"
     const val EXE_INFO_URL = "$PRIMARY_CDN$EXE_INFO_PATH"

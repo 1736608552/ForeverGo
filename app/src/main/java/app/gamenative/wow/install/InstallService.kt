@@ -175,11 +175,24 @@ class InstallService : Service() {
                 }
                 val product = req.product
                 val version = if (product == WowProduct.CLASSIC_ERA) {
-                    CapybaraDownloader.installFullClient(
-                        http = app.gamenative.utils.Net.http,
-                        destRoot = req.root,
-                        onProgress = report,
-                    )
+                    val primaryCdn = app.gamenative.wow.product.CapybaraConfig.selectedCdn(applicationContext)
+                    val existingExe = File(req.root, "${product.flavorDir}/${product.x64Exe}")
+                    if (existingExe.isFile && File(req.root, "Data").isDirectory) {
+                        CapybaraPatchSync.sync(
+                            http = app.gamenative.utils.Net.http,
+                            gameRoot = req.root,
+                            primaryCdn = primaryCdn,
+                            forceVerify = true,
+                            onProgress = report,
+                        ).version.versionsName
+                    } else {
+                        CapybaraDownloader.installFullClient(
+                            http = app.gamenative.utils.Net.http,
+                            destRoot = req.root,
+                            primaryCdn = primaryCdn,
+                            onProgress = report,
+                        )
+                    }
                 } else {
                     if (req.full) {
                         FullDownloader(gameRunning = { PluviaApp.xEnvironment != null }).run(req, report)

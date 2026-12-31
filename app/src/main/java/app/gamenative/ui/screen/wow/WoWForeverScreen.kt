@@ -463,6 +463,29 @@ internal suspend fun prepareLaunch(
 
     val exeName = product.resolveExeName(gameRoot)
     val gameExe = File(gameRoot, "${product.flavorDir}/$exeName")
+    if (product == WowProduct.CLASSIC_ERA && gameExe.exists()) {
+        // Check online incremental patches from Capybara CDN before launch; offline failure never blocks local play.
+        try {
+            val primaryCdn = app.gamenative.wow.product.CapybaraConfig.selectedCdn(context)
+            onStatus("正在检查水豚服在线补丁...")
+            val sync = app.gamenative.wow.install.CapybaraPatchSync.sync(
+                http = app.gamenative.utils.Net.http,
+                gameRoot = gameRoot,
+                primaryCdn = primaryCdn,
+                onProgress = { p ->
+                    val label = p.currentFile ?: "正在同步水豚服补丁..."
+                    onProgress(label, p.fraction ?: -1f)
+                },
+            )
+            if (!sync.skippedUpToDate || sync.exeUpdated) {
+                Timber.i("Capybara patch synced: build=${sync.version.versionsName} files=${sync.updatedFiles} exeUpdated=${sync.exeUpdated}")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Capybara online patch check failed, launching existing local client")
+        }
+    }
     if (!gameExe.exists()) {
         check(product != WowProduct.CLASSIC_ERA) {
             "Missing ${product.flavorDir}/$exeName in $gameRoot. Download or import your Classic Era / Capybara 1.14.2 client first."

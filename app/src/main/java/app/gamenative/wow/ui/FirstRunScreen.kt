@@ -165,13 +165,13 @@ fun FirstRunScreen(
                         )
                         Step.FIND -> FindGame(
                             launcher,
-                            onUse = { step = Step.SIGN_IN },
+                            onUse = { onDone() },
                             onInstall = { step = Step.INSTALL },
                             onBack = { step = Step.STORAGE },
                         )
                         Step.INSTALL -> InstallStep(launcher, onDone = {
                             installedFresh = true
-                            step = Step.SIGN_IN
+                            onDone()
                         }, onBack = { step = if (storage == GameStorage.SHARED) Step.FIND else Step.STORAGE }, storage = storage)
                         Step.SIGN_IN -> SignIn(launcher, onEditLogin, onDone, installedFresh)
                     }
@@ -549,7 +549,12 @@ fun InstallStep(
         onPauseOrDispose {}
     }
     var product by remember { mutableStateOf<WowProduct?>(WowProduct.CLASSIC_ERA) }
-    var region by remember { mutableStateOf(GameRegions.effective(null)) }
+    val mirrors = app.gamenative.wow.product.CapybaraConfig.MIRROR_OPTIONS
+    var mirrorIndex by remember {
+        mutableStateOf(
+            mirrors.indexOfFirst { it.baseUrl == app.gamenative.wow.product.CapybaraConfig.selectedCdn(context) }.coerceAtLeast(0),
+        )
+    }
     val locale = remember { GameLanguages.chosen?.code ?: deviceLocale() }
     // Android 13+ hides the progress notification unless the app may post notifications. The download
     // starts either way; this only asks once per screen visit.
@@ -647,8 +652,8 @@ fun InstallStep(
                         {
                             val p = product ?: return@FwButton
                             val target = root ?: return@FwButton
-                            GameRegions.save(context, region)
-                            start(InstallRequest(File(target, defaultFolder), p, locale, region = region.code))
+                            app.gamenative.wow.product.CapybaraConfig.saveSelectedCdn(context, mirrors[mirrorIndex].baseUrl)
+                            start(InstallRequest(File(target, defaultFolder), p, locale))
                         },
                         enabled = product != null && root != null,
                     )
@@ -656,7 +661,7 @@ fun InstallStep(
                     FwButton(stringResource(R.string.fw_allow_file_access), launcher::openStorageSettings)
                 }
             }) {
-                Text(stringResource(R.string.fw_choose_where_to_put_the_game_it), style = Fw.Secondary)
+                Text("选择安装位置。水豚服 1.14.2 基础包约 14.3 GB，下载与解压建议预留 30 GB 可用空间。", style = Fw.Secondary)
 
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     roots.forEachIndexed { i, option ->
@@ -678,10 +683,10 @@ fun InstallStep(
                 FwGroup {
                     if (storage == null) FwChoiceRow(stringResource(R.string.fw_storage), GameStorage.entries.map { stringResource(it.label) }, picked.ordinal, { picked = GameStorage.entries[it] }, icon = FwIcons.Storage)
 
-                    FwChoiceRow(stringResource(R.string.fw_region), GameRegion.entries.map { regionLabel(it) }, region.ordinal, { region = GameRegion.entries[it] }, icon = FwIcons.Language)
+                    FwChoiceRow("下载线路", mirrors.map { it.label }, mirrorIndex, { mirrorIndex = it }, icon = FwIcons.Language)
                 }
 
-                Text(stringResource(R.string.fw_version_and_language, product?.displayName ?: stringResource(R.string.fw_checking), locale), style = Fw.Data)
+                Text("版本：水豚服 1.14.2 · 服务器：${app.gamenative.wow.product.CapybaraConfig.DEFAULT_REALMLIST}（启动时自动检查在线补丁）", style = Fw.Data)
             }
         }
     }

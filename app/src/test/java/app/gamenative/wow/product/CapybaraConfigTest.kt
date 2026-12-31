@@ -5,6 +5,7 @@ import app.gamenative.wow.addons.FlavorRules
 import app.gamenative.wow.addons.TocParser
 import app.gamenative.wow.addons.addonTarget
 import app.gamenative.wow.install.CapybaraDownloader
+import app.gamenative.wow.install.CapybaraPatchSync
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -85,5 +86,30 @@ class CapybaraConfigTest {
         assertTrue(File(dest, "_classic_era_/WowClassic.exe").isFile)
         assertTrue(File(dest, "Data/test.idx").isFile)
         assertFalse(wrapper.exists())
+    }
+
+    @Test
+    fun parsesVersionsAndSafeManifestEntries() {
+        val versions = """
+            Region!STRING:0|BuildConfig!HEX:16|CDNConfig!HEX:16|KeyRing!HEX:16|BuildId!DEC:4|VersionsName!String:0|ProductConfig!HEX:16
+            cn|5bde2f99ab0500d41f2f3885abf572b5|d02af42b958756cdca0e86faa6bb7f6b||42597|1.14.2.42597|53020d32e1a25648c8e1eafd5771935f
+        """.trimIndent()
+        val info = CapybaraPatchSync.parseVersions(versions)!!
+        assertEquals("5bde2f99ab0500d41f2f3885abf572b5", info.buildConfig)
+        assertEquals("42597", info.buildId)
+        assertEquals("1.14.2.42597", info.versionsName)
+
+        val manifest = """
+            # capy build 5bde2f99ab0500d41f2f3885abf572b5
+            config/5b/de/5bde2f99ab0500d41f2f3885abf572b5	667
+            data/00/00/000032da0eb4fa38b5baf96a8745e982	4570
+            ../evil/file	10
+            /abs/path	10
+            other/dir/file	10
+        """.trimIndent()
+        val parsed = CapybaraPatchSync.parseManifest(manifest)
+        assertEquals(2, parsed.size)
+        assertEquals("config/5b/de/5bde2f99ab0500d41f2f3885abf572b5", parsed[0].relativePath)
+        assertEquals(4570L, parsed[1].size)
     }
 }
