@@ -73,7 +73,7 @@ fun detectProduct(root: File): WowProduct? = BuildInfo.read(root)?.products()?.f
 
 /**
  * The preferred runnable product in [root], including Classic Era / Capybara 1.14.2 and
- * Turtle WoW 1.18.1 (`Wow.exe` + `Data/*.MPQ`). Forever products always win when present.
+ * Turtle WoW 1.18.1 (`Wow.exe` + MPQ files in `Data/`). Forever products always win when present.
  */
 fun detectSupportedProduct(root: File): WowProduct? {
     BuildInfo.read(root)?.let { info ->
