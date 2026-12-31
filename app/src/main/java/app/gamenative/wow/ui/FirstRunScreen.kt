@@ -271,15 +271,16 @@ private fun SetupStepper(step: Step, width: Dp) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(stringResource(R.string.fw_setup).uppercase(), style = Fw.Label)
-        Step.entries.forEachIndexed { index, item ->
+        val shownSteps = Step.entries.filter { it != Step.SIGN_IN }
+        shownSteps.forEachIndexed { index, item ->
             val mark = when {
-                index < current -> StepMark.Done
-                index == current -> StepMark.Current
+                item.ordinal < current -> StepMark.Done
+                item.ordinal == current -> StepMark.Current
                 else -> StepMark.Future
             }
             StepperEntry(index + 1, stringResource(item.label), mark)
         }
-        StepperEntry(Step.entries.size + 1, stringResource(R.string.fw_home), StepMark.Future)
+        StepperEntry(shownSteps.size + 1, stringResource(R.string.fw_home), StepMark.Future)
     }
 }
 
@@ -603,9 +604,7 @@ fun InstallStep(
                 InstallPlace(request)
             }
 
-            Text(stringResource(R.string.fw_downloading_to, request.root), style = Fw.Data)
-
-            Text(stringResource(R.string.fw_streaming_note), style = Fw.Data)
+            Text("正在从水豚服 CDN 下载并校验客户端，可离开应用；进度会保留在通知中。", style = Fw.Data)
         }
         is InstallUiState.Paused -> frame(title, {
             stepBack(leave)

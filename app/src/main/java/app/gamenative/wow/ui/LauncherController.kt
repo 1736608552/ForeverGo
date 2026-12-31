@@ -311,6 +311,37 @@ class LauncherController(
     private suspend fun fetchVersionStatus() {
         isCheckingVersion = true
         val product = files.product
+        if (product == WowProduct.CLASSIC_ERA) {
+            val root = File(gamePath)
+            val status = withContext(Dispatchers.IO) {
+                val localInfo = app.gamenative.wow.product.BuildInfo.read(root)?.active(product)
+                val localVer = localInfo?.get("Version").orEmpty().ifBlank { "1.14.2.42597" }
+                val localBuildKey = localInfo?.get("Build Key").orEmpty().lowercase()
+                val primaryCdn = app.gamenative.wow.product.CapybaraConfig.selectedCdn(context)
+                val mirrors = (listOf(primaryCdn) + app.gamenative.wow.product.CapybaraConfig.CDN_MIRRORS).distinct()
+                val remote = runCatching {
+                    app.gamenative.wow.install.CapybaraPatchSync.fetchVersion(app.gamenative.utils.Net.http, mirrors)
+                }.getOrNull()
+                if (remote == null) {
+                    null
+                } else {
+                    val hasLocalArchives = app.gamenative.wow.install.CapybaraPatchSync.hasLocalCascArchives(root)
+                    val outdated = !hasLocalArchives && localBuildKey.isNotEmpty() && localBuildKey != remote.buildConfig
+                    WowClientDownloader.VersionCheckResult(
+                        localVersion = localVer,
+                        remoteVersion = remote.versionsName.ifBlank { localVer },
+                        isOutdated = outdated,
+                        remoteBuildConfig = remote.buildConfig,
+                        remoteCdnConfig = remote.cdnConfig,
+                    )
+                }
+            }
+            versionStatus = status
+            canConvertToLaunch = false
+            isCheckingVersion = false
+            versionChecked = true
+            return
+        }
         val region = GameRegions.chosen
         val status = withContext(Dispatchers.IO) { WowClientDownloader.checkVersion(File(gamePath), product) }
         // A check for a region the player has since switched away from is stale; the switch started a new one.
@@ -323,7 +354,7 @@ class LauncherController(
     }
 
     fun checkVersionStatus() {
-        if (!File(gamePath, WowClientDownloader.BUILD_INFO).exists()) return
+        if (files.product != WowProduct.CLASSIC_ERA && !File(gamePath, WowClientDownloader.BUILD_INFO).exists()) return
         scope.launch { fetchVersionStatus() }
     }
 

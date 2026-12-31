@@ -93,6 +93,15 @@ object CapybaraPatchSync {
         return parseManifest(fetchText(http, urls, "manifest $buildConfig"))
     }
 
+    /**
+     * True when [gameRoot] already contains packed Blizzard local CASC archives (`Data/data/data.000`, etc.)
+     * rather than loose CDN hash files (`Data/data/00/00/<hash>`). We must never re-download 10.9 GB of
+     * loose CDN files on top of an already unpacked Capybara base archive unless `forceVerify` is set.
+     */
+    fun hasLocalCascArchives(gameRoot: File): Boolean =
+        File(gameRoot, "Data/data").listFiles()
+            ?.any { it.isFile && it.name.startsWith("data.") && it.length() > 1_000_000L } == true
+
     fun sync(
         http: OkHttpClient,
         gameRoot: File,
@@ -122,7 +131,8 @@ object CapybaraPatchSync {
             }
         }.onFailure { Timber.w(it, "Capybara exe patch check skipped") }
 
-        if (!forceVerify && localBuild == version.buildConfig) {
+        if (!forceVerify && (localBuild == version.buildConfig || hasLocalCascArchives(gameRoot))) {
+            marker.writeText(version.buildConfig)
             onProgress(InstallProgress(InstallProgress.Phase.DONE, 0, 0, null))
             return SyncResult(version, updatedFiles = 0, downloadedBytes = 0L, exeUpdated = exeUpdated, skippedUpToDate = true)
         }
@@ -148,7 +158,7 @@ object CapybaraPatchSync {
                         phase = InstallProgress.Phase.DOWNLOADING,
                         doneBytes = doneBytes,
                         totalBytes = totalBytes,
-                        currentFile = "补丁 ${version.versionsName} ($updatedCount/${missing.size})",
+                        currentFile = "补丁 ${version.versionsName} · $updatedCount of ${missing.size}",
                         fetchedBytes = doneBytes,
                     ),
                 )

@@ -236,7 +236,7 @@ private fun HomeHeader() {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val franchise = Fw.Label.copy(fontSize = 11.sp, color = Fw.Bone, shadow = HeroTextShadow)
                 Text(stringResource(R.string.fw_home_franchise).uppercase(), style = franchise, maxLines = 1, modifier = Modifier.capBox(franchise.fontSize, 0.5.dp))
-                Text(stringResource(R.string.fw_home_title), style = Fw.Hero.copy(shadow = HeroTextShadow), maxLines = 1, modifier = Modifier.capBox(Fw.Hero.fontSize, 0.5.dp))
+                Text(app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME, style = Fw.Hero.copy(shadow = HeroTextShadow), maxLines = 1, modifier = Modifier.capBox(Fw.Hero.fontSize, 0.5.dp))
             }
         }
 
@@ -276,15 +276,17 @@ private fun BoxScope.Shortcuts(
             modifier = Modifier.focusRequester(addonsFocus),
         )
 
-        divider()
+        if (launcher.files.product != WowProduct.CLASSIC_ERA) {
+            divider()
 
-        Shortcut(
-            title = stringResource(R.string.fw_battle_net_login),
-            icon = FwIcons.Account,
-            detail = stringResource(loginTileRes(browserLogin, launcher.hasSavedLogin)),
-            height = rowHeight,
-            onClick = onOpenAccount,
-        )
+            Shortcut(
+                title = stringResource(R.string.fw_battle_net_login),
+                icon = FwIcons.Account,
+                detail = stringResource(loginTileRes(browserLogin, launcher.hasSavedLogin)),
+                height = rowHeight,
+                onClick = onOpenAccount,
+            )
+        }
 
         divider()
 
@@ -469,7 +471,9 @@ private fun StateAndVersion(launcher: LauncherController) {
         else -> R.string.fw_game_up_to_date
     }
     // The title above already says Forever; any other version of the game is named here.
-    val name = launcher.files.product?.takeIf { it != WowProduct.FOREVER }?.displayName
+    val name = launcher.files.product?.let {
+        if (it == WowProduct.CLASSIC_ERA) app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME else it.takeIf { p -> p != WowProduct.FOREVER }?.displayName
+    }
     val detail = listOfNotNull(name, version?.localVersion).joinToString(" · ")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(state), style = LineStrong, modifier = Modifier.weight(1f, fill = false))
