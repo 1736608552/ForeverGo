@@ -29,7 +29,7 @@ class InstallRegistry(context: Context) {
         return installs.firstOrNull { it.root == foreverRoot } ?: installs.firstOrNull()
     }
 
-    fun setActive(root: String, version: GameVersion = GameVersion.TURTLE) = saveActive(version, root)
+    fun setActive(root: String, version: GameVersion = GameVersion.FOREVER) = saveActive(version, root)
 
     /**
      * Adds or replaces [install]; it becomes its version's active install if that version had none.
