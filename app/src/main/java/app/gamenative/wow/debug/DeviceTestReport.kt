@@ -9,7 +9,7 @@ import app.gamenative.wow.GraphicsDrivers
 import app.gamenative.wow.WrapperSettings
 import app.gamenative.wow.product.BuildInfo
 import app.gamenative.wow.product.RenderSizes
-import app.gamenative.wow.product.detectProduct
+import app.gamenative.wow.product.detectSupportedProduct
 import app.gamenative.wow.resolveGraphics
 import app.gamenative.wow.touch.TouchOption
 import app.gamenative.wow.touch.TouchSettings
@@ -74,7 +74,7 @@ internal class DeviceTestReport(
             val renderer = runCatching { GPUInformation.getRenderer(context) }.getOrNull().orEmpty().ifBlank { gpu.label }
             val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
             val root = DebugReport.gameFolder(context)?.parentFile
-            val product = root?.let(::detectProduct)
+            val product = root?.let(::detectSupportedProduct)
             val build = root?.let(BuildInfo::read)?.active(product)?.get("Version").orEmpty()
             val game = product?.let { "${it.displayName} $build".trim() } ?: "no game found"
             val addon = onOff(TouchSettings.bool(context, TouchOption.ADDON_UI))

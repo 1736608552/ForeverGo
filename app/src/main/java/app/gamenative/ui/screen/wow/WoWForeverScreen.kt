@@ -147,9 +147,13 @@ internal const val DEFAULT_DRIVER = "Turnip-WoW-26.3.2-kgsl"
 internal const val ADRENO_8XX_DRIVER = "Turnip-V32-kgsl-RP6sched"
 
 private const val PROTON_VERSION = "proton-11.0-3-arm64ec"
+private const val PROTON_X64_VERSION = "proton-11.0-3-x86_64"
 
 /** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. */
 internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-test"
+
+/** x86_64/i386 DXVK for x86_64 clients such as Capybara Paradise 1.14.2 (`WowClassic.exe`). */
+internal const val DXVK_X64 = "2.4.1-x64"
 
 /** The same version with tools/dxvk/vk-pipeline-cache.patch, for every driver that isn't Mesa's. */
 internal const val DXVK_CACHED = "2.4.1-wow-aarch64-vkcache1"
@@ -511,8 +515,9 @@ internal suspend fun prepareLaunch(
         log.launch("driver=${plan.driver} driverVersion=$driverVersion proton=$PROTON_VERSION dxvk=${plan.dxvk}")
     }
     val config = containerConfig(gameRoot, product, plan, screenSize, GameMicrophone.opensAtLaunch(context))
+    val usedDxvk = if (product.usesX64Exe(gameRoot)) DXVK_X64 else plan.dxvk
     val graphicsSummary = "profile=${gpu.label} chosenWrapper=$wrapper chosenDriver=${selectedDriver ?: "Automatic"} requested=${requested.driver} " +
-        "archive=${app.gamenative.wow.WrapperArchive.forSelection(plan.wrapper)?.asset} ${plan.summary} config=${plan.config} env=[${plan.env}]"
+        "archive=${app.gamenative.wow.WrapperArchive.forSelection(plan.wrapper)?.asset} ${plan.summary} dxvk=$usedDxvk config=${plan.config} env=[${config.optString("envVars")}]"
     app.gamenative.wow.debug.DebugReport.recordGraphics(context, graphicsSummary)
     val blocker = if (FrameGeneration.isArmed(context)) FrameGeneration.blocker(context, gpu, FrameGeneration.gxLog(File(gameRoot, product.flavorDir))) else null
     val frameGeneration = FrameGeneration.isArmed(context) && blocker == null
@@ -626,20 +631,29 @@ internal fun dxwrapperConfig(plan: GraphicsPlan): String {
 }
 
 internal fun containerConfig(gameRoot: File, product: WowProduct, plan: GraphicsPlan, screenSize: String, micEnabled: Boolean): JSONObject {
+    val useX64 = product.usesX64Exe(gameRoot)
+    val wine = if (useX64) "$PROTON_X64_VERSION-1" else "$PROTON_VERSION-1"
+    val dxvkVersion = if (useX64) DXVK_X64 else plan.dxvk
+    val dxvkCfg = if (useX64) "version=$DXVK_X64-1" else dxwrapperConfig(plan)
+    val envVars = if (useX64) "${plan.env} WINEDEBUG=+err,+loaddll" else plan.env
     return JSONObject().apply {
         put("id", CONTAINER_ID)
-        put("name", "WoW Forever")
+        put("name", if (product == WowProduct.CLASSIC_ERA) app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME else "WoW Forever")
         put("screenSize", screenSize)
-        put("envVars", plan.env)
+        put("envVars", envVars)
         put("graphicsDriver", plan.wrapper)
         put("graphicsDriverVersion", plan.driver)
         put("graphicsDriverConfig", plan.config)
         put("displayRenderer", "vulkan")
-        put("dxwrapper", "dxvk-${plan.dxvk}-1")
-        put("dxwrapperConfig", dxwrapperConfig(plan))
-        put("wineVersion", "$PROTON_VERSION-1")
+        put("dxwrapper", "dxvk-$dxvkVersion-1")
+        put("dxwrapperConfig", dxvkCfg)
+        put("wineVersion", wine)
         put("containerVariant", "bionic")
-        put("fexcoreVersion", "2609-0")
+        if (useX64) {
+            put("box64Version", "0.4.2")
+        } else {
+            put("fexcoreVersion", "2609-0")
+        }
         put("drives", "G:${gameRoot.path}")
         put("executablePath", "G:\\${product.flavorDir}\\${product.resolveExeName(gameRoot)}")
         put("execArgs", "-d3d11")
@@ -650,7 +664,7 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         // player fetches an authenticator code from another app (found by upstream).
         put("suspendPolicy", Container.SUSPEND_POLICY_NEVER)
         put("startupSelection", Container.STARTUP_SELECTION_AGGRESSIVE.toInt())
-        put("wow64Mode", true)
+        put("wow64Mode", !useX64)
         put("wincomponents", "direct3d=0,directsound=0,directinput8=0,directinput=0,directmusic=0,directshow=0,directplay=0,vcrun2010=0,wmdecoder=0,opengl=0")
     }
 }
@@ -886,10 +900,28 @@ private fun installBundledComponents(context: Context, gpu: GpuProfile, onStatus
         }
         removeOldProton(sharedProtonDir)
     }
-
     ProtonMouseFix.apply(protonDir)
 
+    // Bundle x86_64 Proton for x86_64 clients (e.g. Capybara Paradise 1.14.2 `WowClassic.exe`).
+    val hasX64ProtonAsset = runCatching { context.assets.list("bundled_components")?.contains("$PROTON_X64_VERSION.wcp") == true }.getOrDefault(false)
+    if (hasX64ProtonAsset) {
+        val protonX64Dir = File(sharedProtonDir, PROTON_X64_VERSION)
+        if (!File(protonX64Dir, "profile.json").exists() || !File(protonX64Dir, "bin/wine").exists()) {
+            onStatus("正在解压 x86_64 Proton 运行时...")
+            if (extractBundledWcp(context, "$PROTON_X64_VERSION.wcp", protonX64Dir)) {
+                File(protonX64Dir, "bin").listFiles()?.forEach {
+                    it.setExecutable(true, false)
+                    it.setReadable(true, false)
+                }
+            } else {
+                Timber.e("Failed to extract $PROTON_X64_VERSION.wcp")
+            }
+        }
+    }
+
     if (!installDxvk(context, DXVK_STANDARD, onStatus)) Timber.e("Failed to extract DXVK")
+    val hasX64DxvkAsset = runCatching { context.assets.list("bundled_components")?.contains("dxvk-$DXVK_X64.wcp") == true }.getOrDefault(false)
+    if (hasX64DxvkAsset && !installDxvk(context, DXVK_X64, onStatus)) Timber.e("Failed to extract x86_64 DXVK")
 
     ImageFsInstaller.ensureBionicLib(context, ImageFs.find(context).rootDir)
     ContentsManager(context).syncContents()
@@ -897,7 +929,9 @@ private fun installBundledComponents(context: Context, gpu: GpuProfile, onStatus
 
 /** Reclaims ~150 MB from previous bundled Proton builds after upgrading. Their Wine bases hold drive links that lead out of the folder. */
 internal fun removeOldProton(sharedProtonDir: File) {
-    sharedProtonDir.listFiles()?.forEach { if (it.isDirectory && it.name != PROTON_VERSION && it.name.startsWith("proton-")) FileUtils.delete(it) }
+    sharedProtonDir.listFiles()?.forEach {
+        if (it.isDirectory && it.name != PROTON_VERSION && it.name != PROTON_X64_VERSION && it.name.startsWith("proton-")) FileUtils.delete(it)
+    }
 }
 
 /** Extracts the bundled DXVK [version] unless it's there already. False if that failed. */

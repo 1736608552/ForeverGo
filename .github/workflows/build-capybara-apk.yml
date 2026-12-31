@@ -62,6 +62,39 @@ jobs:
           DEV: "1"
         run: tools/fetch_components.sh
 
+      - name: Fetch x86_64 runtime for Capybara 1.14.2
+        run: |
+          DEST=app/src/main/assets/bundled_components
+          # Proton 11.0-3 x86_64 (matching arm64ec release) for x86_64 WowClassic.exe under Box64 0.4.2
+          curl -fL --retry 3 -o "$DEST/proton-11.0-3-x86_64.wcp" \
+            "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261221/proton-11.0-3-x86_64.wcp"
+          # Repack official x86_64/i386 DXVK 2.4.1 with a ContentsManager profile.json
+          TMPD="$RUNNER_TEMP/dxvk_x64_repack"
+          rm -rf "$TMPD" && mkdir -p "$TMPD"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/dxvk-2.4.1.tzst" \
+            "https://downloads.gamenative.app/dxwrapper/dxvk-2.4.1.tzst"
+          tar --zstd -xf "$RUNNER_TEMP/dxvk-2.4.1.tzst" -C "$TMPD"
+          cat > "$TMPD/profile.json" <<'EOF'
+          {
+            "type": "DXVK",
+            "versionName": "2.4.1-x64",
+            "versionCode": 1,
+            "description": "DXVK 2.4.1 x86_64/i386 for Capybara Paradise 1.14.2 (WowClassic.exe)",
+            "files": [
+              { "source": "system32/dxgi.dll", "target": "${system32}/dxgi.dll" },
+              { "source": "system32/d3d11.dll", "target": "${system32}/d3d11.dll" },
+              { "source": "system32/d3d10core.dll", "target": "${system32}/d3d10core.dll" },
+              { "source": "system32/d3d9.dll", "target": "${system32}/d3d9.dll" },
+              { "source": "syswow64/dxgi.dll", "target": "${syswow64}/dxgi.dll" },
+              { "source": "syswow64/d3d11.dll", "target": "${syswow64}/d3d11.dll" },
+              { "source": "syswow64/d3d10core.dll", "target": "${syswow64}/d3d10core.dll" },
+              { "source": "syswow64/d3d9.dll", "target": "${syswow64}/d3d9.dll" }
+            ]
+          }
+          EOF
+          (cd "$TMPD" && tar --zstd -cf "$GITHUB_WORKSPACE/$DEST/dxvk-2.4.1-x64.wcp" .)
+          ls -lh "$DEST/proton-11.0-3-x86_64.wcp" "$DEST/dxvk-2.4.1-x64.wcp"
+
       - name: Build ARM64 helper binaries
         if: hashFiles('tools/wow-session-bridge/build.sh') != ''
         env:
@@ -109,11 +142,11 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 本版重点修复（alpha.5）
-            - **彻底切断暴雪 `1.15.9.71313` 误更新检查**：`LauncherController` 不再拿水豚服 `1.14.2.42597` 去查暴雪官方 Classic Era CDN，改为对接水豚服自己的 `versions` 表（`shuitun.huaijiufu.com`）。
-            - **修复补丁同步误判已有底包为缺失 10.9 GB 的 Bug**：检测到 `Data/data/data.000` 等本地 CASC 归档时不再把 39,489 个 CDN 散文件从头重下，仅按 `classic-exe.json` 校对更新 `WowClassic.exe`。
-            - **界面全面清理暴雪残留**：首页标题改为 **水豚服 1.14.2**、隐藏首页「战网登录」卡片、移除引导左侧「5 登录」步骤、修正下载中说明文案。
-            - **保留 alpha.4 全部修复**：无总时长限制 `Net.downloadHttp`、免 416 校验、自动续传、可见 `capybara-download/` 目录与实时解压进度。
+            ### 本版重点修复（alpha.6 — 修复 2 秒闪退回首页）
+            - **定位并修复致命架构冲突**：经诊断报告确认 `WowClassic.exe` (`x86_64`) 此前在 2 秒内 `guest_exit (status=0)` 且 `dxvk_state=0 B`；核实原内置 `dxvk-2.4.1-wow-aarch64-test.wcp` 的 `d3d11.dll` 是纯 `ARM64 (0xaa64)`（其 `profile.json` 明确标注不可用于 x64），且未打包 `FEXCore 2609-0`。
+            - **内置完整 `x86_64` 运行时**：针对水豚服 `WowClassic.exe` 自动切换为 **`proton-11.0-3-x86_64` + `box64-0.4.2` + `dxvk-2.4.1-x64`（`system32/d3d11.dll` 为 `0x8664` AMD64）**，不影响原有 `FOREVER` ARM64 路径。
+            - **开启 `WINEDEBUG=+err,+loaddll`**：写入 `wine_flight.log`，若后续仍有 DLL 或启动器提示可立即定位。
+            - **保留 alpha.5 全部修复**：切断暴雪 `1.15.9.71313` 误更新、修复误下 10.9 GB 散文件、清理首页 `Forever` 与战网登录卡片、移除引导左侧「5 登录」。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。
             - **支持直接挂载本地 1.14.2 目录**：有无 `.build.info` 均可识别 `_classic_era_/WowClassic.exe` + `Data/`，默认走 `x64Exe`。
             - **内置 4 个触控/手柄 Lua 插件适配 `11402`**：`ForeverGo`、`ForeverGo_Touch`、`ForeverGo_Controller`、`ForeverGo_Fishing` 均声明 `## Interface: 16001, 11402`，新增 `Compat1142.lua` 兼容层（覆盖 `C_Item` / `C_Spell` / `C_Container` / `C_GossipInfo` / `C_UnitAuras` / `Enum` 等缺失 API，对 `16001` 零副作用）。
