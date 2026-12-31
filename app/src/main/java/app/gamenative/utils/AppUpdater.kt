@@ -28,12 +28,23 @@ object AppUpdater {
     var lastCheckFailed = false
         private set
 
+    // Verified GitHub Release accelerators tried in order before direct GitHub.
+    private val DOWNLOAD_MIRRORS = listOf(
+        "https://gh-proxy.com/",
+        "https://ghproxy.net/",
+        "",
+    )
+
+    internal fun candidateUrls(url: String): List<String> =
+        if (url.startsWith("https://github.com/")) DOWNLOAD_MIRRORS.map { it + url } else listOf(url)
+
     data class Release(
         val version: String,
         val name: String,
         val notes: String,
         val downloadUrl: String,
         val sizeBytes: Long,
+        val sha256Url: String? = null,
     )
 
     /** A dev build is a separate package, so a release APK can't update it. */
@@ -45,7 +56,7 @@ object AppUpdater {
         // Core numbers, whether it is a final release, and the pre-release numbers. "+401" style metadata is dropped:
         // it only exists so beta 1-3, which read the digits at the end of a tag, see 4.1 and later as newer.
         fun parse(v: String): Triple<List<Int>, Boolean, List<Long>> {
-            val body = v.trimStart('v', 'V').replace(Regex("""\+\d+"""), "")
+            val body = v.removePrefix("capy-").trimStart('v', 'V').replace(Regex("""\+\d+"""), "")
             val cut = body.indexOfAny(charArrayOf('-', '_', '+'))
             val core = (if (cut < 0) body else body.take(cut)).split('.').mapNotNull { it.toIntOrNull() }
             if (cut < 0) return Triple(core, true, emptyList())
@@ -74,21 +85,37 @@ object AppUpdater {
         if (!isNewer(tag, currentVersion)) return null
 
         val assets = json.optJSONArray("assets") ?: return null
+        var apkName = ""
+        var apkUrl = ""
+        var apkSize = 0L
+        var shaUrl: String? = null
         for (i in 0 until assets.length()) {
             val asset = assets.optJSONObject(i) ?: continue
             val name = asset.optString("name")
             val url = asset.optString("browser_download_url")
-            if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
-                return Release(
-                    version = tag.trimStart('v', 'V').substringBefore('+'),
-                    name = json.optString("name", tag),
-                    notes = json.optString("body"),
-                    downloadUrl = url,
-                    sizeBytes = asset.optLong("size", 0L),
-                )
+            if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank() && apkUrl.isEmpty()) {
+                apkName = name
+                apkUrl = url
+                apkSize = asset.optLong("size", 0L)
             }
         }
-        null
+        if (apkUrl.isEmpty()) return null
+        val wantedSha = "$apkName.sha256"
+        for (i in 0 until assets.length()) {
+            val asset = assets.optJSONObject(i) ?: continue
+            if (asset.optString("name").equals(wantedSha, ignoreCase = true)) {
+                shaUrl = asset.optString("browser_download_url").takeIf { it.isNotBlank() }
+                break
+            }
+        }
+        return Release(
+            version = tag.removePrefix("capy-").trimStart('v', 'V').substringBefore('+'),
+            name = json.optString("name", tag),
+            notes = json.optString("body"),
+            downloadUrl = apkUrl,
+            sizeBytes = apkSize,
+            sha256Url = shaUrl,
+        )
     }.getOrNull()
 
     suspend fun check(currentVersion: String = BuildConfig.VERSION_NAME): Release? = withContext(Dispatchers.IO) {
@@ -119,24 +146,39 @@ object AppUpdater {
     private val noRedirectHttp by lazy { Net.http.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
     private fun fetchFromReleasesPage(currentVersion: String): Result<Release?> = runCatching {
-        val request = Request.Builder().url(LATEST_PAGE_URL).header("User-Agent", USER_AGENT).build()
-        val location = noRedirectHttp.newCall(request).execute().use { response ->
-            if (!response.isRedirect) error("HTTP ${response.code}")
-            response.header("Location")
+        var lastError: Throwable? = null
+        var location: String? = null
+        for (url in listOf(LATEST_PAGE_URL) + DOWNLOAD_MIRRORS.filter { it.isNotEmpty() }.map { it + LATEST_PAGE_URL }) {
+            val attempt = runCatching {
+                val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+                noRedirectHttp.newCall(request).execute().use { response ->
+                    if (!response.isRedirect) error("HTTP ${response.code}")
+                    response.header("Location")
+                }
+            }
+            if (attempt.isSuccess && tagFromLatestRedirect(attempt.getOrNull()) != null) {
+                location = attempt.getOrNull()
+                break
+            }
+            lastError = attempt.exceptionOrNull()
         }
-        val tag = tagFromLatestRedirect(location) ?: error("No tag in redirect: $location")
+        val tag = tagFromLatestRedirect(location) ?: throw (lastError ?: IllegalStateException("No tag in redirect: $location"))
         if (!isNewer(tag, currentVersion)) return@runCatching null
+        val apkName = fallbackApkName(tag)
+        val downloadUrl = "https://github.com/$REPO/releases/download/$tag/$apkName"
         Release(
-            version = tag.trimStart('v', 'V').substringBefore('+'),
+            version = tag.removePrefix("capy-").trimStart('v', 'V').substringBefore('+'),
             name = tag,
             notes = fetchReleaseNotes(tag),
-            downloadUrl = "https://github.com/$REPO/releases/download/$tag/${fallbackApkName(tag)}",
+            downloadUrl = downloadUrl,
             sizeBytes = 0L,
+            sha256Url = "$downloadUrl.sha256",
         )
     }
 
-    // release.yml publishes ForeverGo-<tag>.apk, so the releases-page fallback cannot use a fixed name.
-    fun fallbackApkName(tag: String) = "ForeverGo-$tag.apk"
+    // release.yml publishes ForeverGo-<tag>.apk; Capybara builds publish ForeverGo-Capybara-<tag>-debug.apk.
+    fun fallbackApkName(tag: String) =
+        if (tag.startsWith("capy-")) "ForeverGo-Capybara-$tag-debug.apk" else "ForeverGo-$tag.apk"
 
     fun tagFromLatestRedirect(location: String?): String? =
         location?.substringAfter("/releases/tag/", "")?.substringBefore('?')?.trimEnd('/')?.takeIf { it.isNotBlank() && '/' !in it }
@@ -149,6 +191,36 @@ object AppUpdater {
         Net.http.newCall(request).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
     }.getOrDefault("")
 
+    private fun fetchExpectedSha256(sha256Url: String?): String? {
+        if (sha256Url.isNullOrBlank()) return null
+        val directAndMirrors = listOf(sha256Url) + candidateUrls(sha256Url).filter { it != sha256Url }
+        for (url in directAndMirrors) {
+            val digest = runCatching {
+                val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+                Net.http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    response.body?.string()?.trim()?.split(Regex("""\s+"""))?.firstOrNull()
+                        ?.lowercase()?.takeIf { Regex("""^[0-9a-f]{64}$""").matches(it) }
+                }
+            }.getOrNull()
+            if (digest != null) return digest
+        }
+        return null
+    }
+
+    private fun fileSha256(file: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
     suspend fun download(
         context: Context,
         release: Release,
@@ -156,12 +228,30 @@ object AppUpdater {
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val dest = File(dir, "ForeverGo-${release.version}.apk")
+        val expectedSha = fetchExpectedSha256(release.sha256Url)
         if (dest.exists() && dest.length() == release.sizeBytes && release.sizeBytes > 0) {
-            onProgress(1f)
-            return@withContext dest
+            if (expectedSha == null || fileSha256(dest) == expectedSha) {
+                onProgress(1f)
+                return@withContext dest
+            }
+            dest.delete()
         }
-        Net.fetchFile(release.downloadUrl, dest, onProgress)
-        dest
+        var lastError: Throwable? = null
+        for (url in candidateUrls(release.downloadUrl)) {
+            val attempt = runCatching {
+                onProgress(0f)
+                Net.fetchFile(url, dest, onProgress)
+                if (expectedSha != null) {
+                    val actual = fileSha256(dest)
+                    check(actual == expectedSha) { "SHA-256 mismatch from $url: expected $expectedSha, got $actual" }
+                }
+            }
+            if (attempt.isSuccess) return@withContext dest
+            lastError = attempt.exceptionOrNull()
+            Timber.w(lastError, "AppUpdater download failed via %s, trying next mirror", url)
+            dest.delete()
+        }
+        throw (lastError ?: IllegalStateException("All update mirrors failed"))
     }
 
     fun canInstall(context: Context): Boolean = runCatching {

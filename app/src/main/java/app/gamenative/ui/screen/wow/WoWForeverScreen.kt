@@ -469,6 +469,8 @@ internal suspend fun prepareLaunch(
     val gameExe = File(gameRoot, "${product.flavorDir}/$exeName")
     if (product == WowProduct.CLASSIC_ERA && gameExe.exists()) {
         // Check online incremental patches from Capybara CDN before launch; offline failure never blocks local play.
+        var syncedBuildConfig: String? = null
+        var syncedCdnConfig: String? = null
         try {
             val primaryCdn = app.gamenative.wow.product.CapybaraConfig.selectedCdn(context)
             onStatus("正在检查水豚服在线补丁...")
@@ -481,6 +483,8 @@ internal suspend fun prepareLaunch(
                     onProgress(label, p.fraction ?: -1f)
                 },
             )
+            syncedBuildConfig = sync.version.buildConfig
+            syncedCdnConfig = sync.version.cdnConfig
             if (!sync.skippedUpToDate || sync.exeUpdated) {
                 Timber.i("Capybara patch synced: build=${sync.version.versionsName} files=${sync.updatedFiles} exeUpdated=${sync.exeUpdated}")
             }
@@ -489,6 +493,9 @@ internal suspend fun prepareLaunch(
         } catch (e: Exception) {
             Timber.w(e, "Capybara online patch check failed, launching existing local client")
         }
+        // Rewrite stale 127.0.0.1:8781 / old CDN Key in .build.info to shuitun.huaijiufu.com so WowClassic.exe can fetch CDN config instead of hitting ERROR #134.
+        runCatching { ensureCapybaraBuildInfo(gameRoot, syncedBuildConfig, syncedCdnConfig) }
+            .onFailure { Timber.w(it, "Failed to refresh Capybara .build.info") }
     }
     if (!gameExe.exists()) {
         check(product != WowProduct.CLASSIC_ERA) {
@@ -899,6 +906,29 @@ internal fun installPortal(root: File, product: WowProduct): String {
     if (product == WowProduct.CLASSIC_ERA) return "127.0.0.1"
     val branch = app.gamenative.wow.product.BuildInfo.read(root)?.active(product)?.get("Branch")
     return GameRegions.chosen?.portal ?: GameRegion.fromCode(branch)?.portal ?: branch?.takeIf { it.length == 2 }?.uppercase() ?: product.portal
+}
+
+/**
+ * Points `.build.info` away from the desktop launcher's dead `127.0.0.1:8781` content server and stale CDN Key
+ * onto Capybara's live HTTP CDN (`shuitun.huaijiufu.com`), fixing WoW 1.14.2 `ERROR #134` at startup.
+ */
+internal fun ensureCapybaraBuildInfo(gameRoot: File, buildConfig: String?, cdnConfig: String?) {
+    val file = File(gameRoot, app.gamenative.wow.product.BuildInfo.FILE_NAME)
+    if (!file.isFile) return
+    val info = app.gamenative.wow.product.BuildInfo.read(gameRoot) ?: return
+    val target = info.active(WowProduct.CLASSIC_ERA) ?: info.active(null) ?: return
+    val columns = info.header.map { it.substringBefore("!") }
+    val updates = buildMap {
+        if (!buildConfig.isNullOrBlank()) put("Build Key", buildConfig.lowercase())
+        put("CDN Key", (cdnConfig?.takeIf { it.isNotBlank() } ?: "d02af42b958756cdca0e86faa6bb7f6b").lowercase())
+        put("CDN Path", app.gamenative.wow.product.CapybaraConfig.CASC_PATH)
+        put("CDN Hosts", "shuitun.huaijiufu.com")
+        put("CDN Servers", "http://shuitun.huaijiufu.com/?maxhosts=4")
+    }.filterKeys { it in columns }
+    if (updates.isEmpty() || updates.all { (k, v) -> target[k] == v }) return
+    val updated = info.copy(rows = info.rows.map { if (it === target) it + updates else it })
+    file.writeTextSafely(updated.serialize())
+    Timber.i("Updated Capybara .build.info CDN -> shuitun.huaijiufu.com (cdnKey=${updates["CDN Key"]})")
 }
 
 private const val GX_MAXIMIZE_LINE = "SET gxMaximize \"1\""
