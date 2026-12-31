@@ -62,12 +62,13 @@ jobs:
           DEV: "1"
         run: tools/fetch_components.sh
 
-      - name: Fetch x86_64 runtime for Capybara 1.14.2
+      - name: Fetch x86_64 DXVK and FEXCore 2612 for Capybara 1.14.2
         run: |
           DEST=app/src/main/assets/bundled_components
-          # Proton 11.0-3 x86_64 (matching arm64ec release) for x86_64 WowClassic.exe under Box64 0.4.2
-          curl -fL --retry 3 -o "$DEST/proton-11.0-3-x86_64.wcp" \
-            "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261221/proton-11.0-3-x86_64.wcp"
+          # Official FEX-2612 arm64ec WCP (libarm64ecfex.dll + libwow64fex.dll) with FEX-2610 Oryon RDRAND/RDSEED fallback
+          # and FEX-2612 WoW64 anti-tamper / synchronous fault / decode edge-case fixes.
+          curl -fL --retry 3 -o "$DEST/FEXCore-2612.wcp" \
+            "https://github.com/Arihany/WinlatorWCPHub/releases/download/FEXCore/FEXCore-2612.wcp"
           # Repack official x86_64/i386 DXVK 2.4.1 with a ContentsManager profile.json
           TMPD="$RUNNER_TEMP/dxvk_x64_repack"
           rm -rf "$TMPD" && mkdir -p "$TMPD"
@@ -93,7 +94,7 @@ jobs:
           }
           EOF
           (cd "$TMPD" && tar --zstd -cf "$GITHUB_WORKSPACE/$DEST/dxvk-2.4.1-x64.wcp" .)
-          ls -lh "$DEST/proton-11.0-3-x86_64.wcp" "$DEST/dxvk-2.4.1-x64.wcp"
+          ls -lh "$DEST/FEXCore-2612.wcp" "$DEST/dxvk-2.4.1-x64.wcp"
 
       - name: Build ARM64 helper binaries
         if: hashFiles('tools/wow-session-bridge/build.sh') != ''
@@ -172,10 +173,13 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 本版重点改动（alpha.13 — 水豚服切至 ARM64EC Proton + FEXCore 2609-0 + dxvk-2.4.1-x64）
-            - **切换至与 `Turtle WoW` 同款的 `ARM64EC + FEXCore` 架构**：`alpha.12` 在 `x86_64 + Box64` 下虽已穿过 `ERROR #134` 并连上 `shuitun.huaijiufu.com`，但 `WowClassic.exe` 连续 2 分钟 CPU 拉满 `3.0 GHz` 仍未创建 D3D11/DXVK 窗口（`fps=0.0`）。本版改用内置 **`proton-11.0-3-arm64ec` + `FEXCore 2609-0`（`INTERMEDIATE` 预设，`FEX_TSOENABLED=1`）+ `dxvk-2.4.1-x64`**，系统 DLL 原生 ARM64 运行，切换后自动重建 Wine 前缀（无需手动清数据）。
+            ### 本版重点升级（alpha.14 — 升级 FEXCore-2612 + 安装包瘦身 ~80 MB）
+            - **内置升级 `FEXCore-2612`（`2612-0`）**：引入 `Arihany/WinlatorWCPHub` 编译的官方 **`FEX-2612`**（`libarm64ecfex.dll` + `libwow64fex.dll`，commit `76adaa0`），包含：
+              - `FEX-2610`：高通 Oryon / 骁龙 8 Elite `RDRAND` / `RDSEED` 软件回退修复。
+              - `FEX-2612`：WoW64 反篡改 **fault-free synchronous faults**、停止追踪 reserve-only 分配、指令解码边界修复与无限栈增长修复。
+            - **APK 瘦身 ~80 MB**：移除不再使用的 `proton-11.0-3-x86_64.wcp`，统一走 `proton-11.0-3-arm64ec + FEXCore 2612-0 + dxvk-2.4.1-x64`。
             - **保留全部已验证修复**：`.build.info` 自动指向 `shuitun.huaijiufu.com` 与实时 `CDNConfig`（`d02af42b...`）、`SET portal "127.0.0.1"`、`DOTNET_PROCESSOR_COUNT=1` 与 CoreCLR 内存限制、跳过 `wine-mono`/`wine-gecko` 弹窗、`AppUpdater` 加速 CDN（`gh-proxy.com` / `ghproxy.net`）及 `.sha256` 校验。
-            - **固定签名沿用不变**：与 `alpha.10`/`alpha.11`/`alpha.12` 同一证书（`306862f7...`），**可直接覆盖安装或用 App 内置更新升级**。
+            - **固定签名沿用不变**：与 `alpha.10`～`alpha.13` 同一证书（`306862f7...`），**可直接覆盖安装或用 App 内置更新升级**。
 
             > 说明：本版本原样调用官方包自带程序，**未伪造、拦截或绕过**任何服务端 attestation（`/bnetserver/attest/`）或防篡改校验。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。

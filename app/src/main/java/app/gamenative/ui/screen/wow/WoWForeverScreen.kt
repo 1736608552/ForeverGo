@@ -148,6 +148,7 @@ internal const val ADRENO_8XX_DRIVER = "Turnip-V32-kgsl-RP6sched"
 
 private const val PROTON_VERSION = "proton-11.0-3-arm64ec"
 private const val PROTON_X64_VERSION = "proton-11.0-3-x86_64"
+private const val FEXCORE_CAPY = "2612"
 
 /** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. */
 internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-test"
@@ -668,7 +669,7 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         put("dxwrapperConfig", dxvkCfg)
         put("wineVersion", wine)
         put("containerVariant", "bionic")
-        put("fexcoreVersion", "2609-0")
+        put("fexcoreVersion", if (useX64) "$FEXCORE_CAPY-0" else "2609-0")
         if (useX64) {
             put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.INTERMEDIATE)
         }
@@ -975,9 +976,19 @@ private fun installBundledComponents(context: Context, gpu: GpuProfile, onStatus
     if (!installDxvk(context, DXVK_STANDARD, onStatus)) Timber.e("Failed to extract DXVK")
     val hasX64DxvkAsset = runCatching { context.assets.list("bundled_components")?.contains("dxvk-$DXVK_X64.wcp") == true }.getOrDefault(false)
     if (hasX64DxvkAsset && !installDxvk(context, DXVK_X64, onStatus)) Timber.e("Failed to extract x86_64 DXVK")
+    val hasFex2612Asset = runCatching { context.assets.list("bundled_components")?.contains("FEXCore-$FEXCORE_CAPY.wcp") == true }.getOrDefault(false)
+    if (hasFex2612Asset && !installFexcore(context, FEXCORE_CAPY, onStatus)) Timber.e("Failed to extract FEXCore $FEXCORE_CAPY")
 
     ImageFsInstaller.ensureBionicLib(context, ImageFs.find(context).rootDir)
     ContentsManager(context).syncContents()
+}
+
+/** Extracts the bundled FEXCore [version] WCP unless it's already registered. False if that failed. */
+private fun installFexcore(context: Context, version: String, onStatus: (String) -> Unit): Boolean {
+    val fexDir = File(ContentsManager.getContentTypeDir(context, ContentProfile.ContentType.CONTENT_TYPE_FEXCORE), version)
+    if (File(fexDir, "profile.json").exists()) return true
+    onStatus("正在解压 FEXCore $version...")
+    return extractBundledWcp(context, "FEXCore-$version.wcp", fexDir)
 }
 
 /** Reclaims ~150 MB from previous bundled Proton builds after upgrading. Their Wine bases hold drive links that lead out of the folder. */
