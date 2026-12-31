@@ -507,17 +507,20 @@ internal suspend fun prepareLaunch(
     onStatus(context.getString(R.string.fw_configuring_container, gpu.label))
     val containerManager = ContainerManager(context)
     Timber.i("Graphics driver: ${plan.driver} (requested ${requested.driver})")
+    val useX64 = product.usesX64Exe(gameRoot)
+    val usedDxvk = if (useX64) DXVK_X64 else plan.dxvk
+    val usedProton = if (useX64) PROTON_X64_VERSION else PROTON_VERSION
     if (BuildConfig.DEV) {
         val log = app.gamenative.wow.debug.DevLog
         log.launch(log.device(runCatching { GPUInformation.getRenderer(context) }.getOrNull() ?: "?"))
         log.launch("profile=$gpu resolution=$screenSize")
         val driverVersion = log.driverVersion(context, plan.driver)
-        log.launch("driver=${plan.driver} driverVersion=$driverVersion proton=$PROTON_VERSION dxvk=${plan.dxvk}")
+        log.launch("driver=${plan.driver} driverVersion=$driverVersion proton=$usedProton dxvk=$usedDxvk")
     }
     val config = containerConfig(gameRoot, product, plan, screenSize, GameMicrophone.opensAtLaunch(context))
-    val usedDxvk = if (product.usesX64Exe(gameRoot)) DXVK_X64 else plan.dxvk
+    val effectiveSummary = plan.summary.replace("dxvk=${plan.dxvk}", "dxvk=$usedDxvk")
     val graphicsSummary = "profile=${gpu.label} chosenWrapper=$wrapper chosenDriver=${selectedDriver ?: "Automatic"} requested=${requested.driver} " +
-        "archive=${app.gamenative.wow.WrapperArchive.forSelection(plan.wrapper)?.asset} ${plan.summary} dxvk=$usedDxvk config=${plan.config} env=[${config.optString("envVars")}]"
+        "archive=${app.gamenative.wow.WrapperArchive.forSelection(plan.wrapper)?.asset} $effectiveSummary config=${plan.config} env=[${config.optString("envVars")}]"
     app.gamenative.wow.debug.DebugReport.recordGraphics(context, graphicsSummary)
     val blocker = if (FrameGeneration.isArmed(context)) FrameGeneration.blocker(context, gpu, FrameGeneration.gxLog(File(gameRoot, product.flavorDir))) else null
     val frameGeneration = FrameGeneration.isArmed(context) && blocker == null
@@ -535,7 +538,7 @@ internal suspend fun prepareLaunch(
             wrapper = plan.wrapper,
             chosen = selectedDriver ?: "Automatic",
             planned = plan.driver,
-            dxvk = plan.dxvk,
+            dxvk = usedDxvk,
             resolution = screenSize,
             options = plan.overrides.entries.joinToString("+") { "${it.key.key}:${it.value}" }.ifEmpty { "none" },
             frameGeneration = frameGeneration,
@@ -551,7 +554,7 @@ internal suspend fun prepareLaunch(
             "used" to graphicsSummary,
             "driver version" to app.gamenative.wow.debug.DevLog.driverVersion(context, plan.driver),
             "resolution" to "${RenderSizes.selected.label}, $screenSize",
-            "Proton" to PROTON_VERSION,
+            "Proton" to usedProton,
             "game place" to place.orEmpty(),
         ),
     )
@@ -635,7 +638,13 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
     val wine = if (useX64) "$PROTON_X64_VERSION-1" else "$PROTON_VERSION-1"
     val dxvkVersion = if (useX64) DXVK_X64 else plan.dxvk
     val dxvkCfg = if (useX64) "version=$DXVK_X64-1" else dxwrapperConfig(plan)
-    val envVars = if (useX64) "${plan.env} WINEDEBUG=+err,+loaddll" else plan.env
+    val envVars = if (useX64) {
+        // Bound CoreCLR virtual memory reservation on ARM64/Box64 (default 256 GB region range fails with 0x8007000E),
+        // disable W^X JIT page flipping under Box64, and skip Wine Mono/Gecko prompts (Arctium is self-contained .NET Core).
+        "${plan.env} DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll"
+    } else {
+        plan.env
+    }
     return JSONObject().apply {
         put("id", CONTAINER_ID)
         put("name", if (product == WowProduct.CLASSIC_ERA) app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME else "WoW Forever")

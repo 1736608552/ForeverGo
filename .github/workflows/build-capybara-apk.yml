@@ -160,11 +160,11 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 本版重点修复（alpha.8 — 跳过战网登录拦截 + 固定签名 + 版本号递增）
-            - **彻底修复 `战网登录页面仅适用于 WoW Forever。` 启动拦截**：`XServerScreen` 仅在 `_forever_` 产品下启用 `BattleNetBrowserLogin`，水豚服 `Arctium WoW Launcher.exe --version=ClassicEra` 直接原样启动进入游戏登录界面。
-            - **固定签名（解决 `-7 与已安装应用签名不同`）**：工作流还原固定的 `CAPYBARA_DEBUG_KEYSTORE_BASE64` Secret，自本版起后续版本可无缝覆盖安装更新。
-            - **版本号随 tag 更新**：`versionName` 随发布 tag 变化，`versionCode` 自动递增。
-            - **保留 alpha.6/7 全部运行时与修复**：内置 `proton-11.0-3-x86_64` + `dxvk-2.4.1-x64` + `box64-0.4.2` + `WINEDEBUG=+err,+loaddll`、显示真实 setup 报错、切断暴雪 `1.15.9.71313` 误更新、跳过误下 10.9 GB。
+            ### 本版重点修复（alpha.9 — 修复 Arctium .NET CoreCLR 0x8007000E 崩溃 + 跳过 wine-mono 弹窗）
+            - **修复 `Arctium WoW Launcher.exe` 启动即崩（`GC heap initialization failed with error 0x8007000E`）**：在 Android/Box64 下 CoreCLR 默认预留 `0x4000000000`（256 GB）连续虚拟内存导致 `allocate_virtual_memory out of memory`。现为 x64 容器注入 `DOTNET_gcServer=0`、`DOTNET_GCRegionRange=40000000`（1 GB）、`DOTNET_GCHeapHardLimit=20000000`（512 MB）、`DOTNET_EnableWriteXorExecute=0`（规避 Box64 下 W^X JIT 页权限异常）。
+            - **跳过首次启动 `wine-mono` / `wine-gecko` 安装弹窗**：新增 `WINEDLLOVERRIDES=mscoree,mshtml=`（`Arctium WoW Launcher.exe` 自带 CoreCLR `mscordaccore.dll`，`WowClassic.exe` 为原生 C++，均不依赖 Mono/Gecko）。
+            - **修正诊断日志显示**：消除 `dxvk=` 重复记录，并让 `LaunchHistory` / `GameLog` 准确显示实际使用的 `dxvk-2.4.1-x64` 与 `proton-11.0-3-x86_64`。
+            - **保留 alpha.8 及之前全部能力**：跳过 `BattleNetBrowserLogin` 拦截、固定签名（可直接覆盖升级 `alpha.8`）、版本号递增、内置 `proton-11.0-3-x86_64` + `dxvk-2.4.1-x64` + `box64-0.4.2` + `WINEDEBUG=+err,+loaddll`、显示真实 setup 报错、切断暴雪 `1.15.9.71313` 误更新、跳过误下 10.9 GB。
 
             > 说明：本版本原样调用官方包自带程序，**未伪造、拦截或绕过**任何服务端 attestation（`/bnetserver/attest/`）或防篡改校验。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。
