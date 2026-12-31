@@ -189,11 +189,11 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 本版重点排查（alpha.16 — 升级 FEX-2612+110 Nightly + COMPATIBILITY + +process,+seh 诊断日志）
-            - **升级 `FEXCore` 至 `FEX-2612+110-Nightly-77f89219b`（`2612-n110-2650`）**：比 `alpha.14/15` 的 `FEX-2612` 正式版新 110 个上游 commit（`2026-12-31` 构建），同时将预设切回 **`FEXCorePreset.COMPATIBILITY`**（全 TSO + `MULTIBLOCK=1`）并保留 `FEX_SMCCHECKS=full`、`FEX_MONOHACKS=0`、`FEX_HIDEHYPERVISORBIT=1`。
-            - **增强诊断日志**：`WINEDEBUG=+err,+loaddll,+process,+seh`，若 `Arctium` 仍卡在光标闪烁阶段，这一次的诊断包能直接抓到异常/子进程状态。
-            - **保留全部已验证能力与瘦身**：~229 MiB 安装包、`.build.info` 自动指向 `shuitun.huaijiufu.com`、`SET portal "127.0.0.1"`、`DOTNET_*` 参数、跳过 `wine-mono`/`wine-gecko` 弹窗、`AppUpdater` 加速 CDN。
-            - **固定签名沿用不变**：与 `alpha.10`～`alpha.15` 同一证书（`306862f7...`），**可直接覆盖安装或用 App 内置加速更新升级**。
+            ### 本版重大突破（alpha.17 — 免 Arctium 直接启动官方包自带 `WowClassic_ForCustomServers.exe`）
+            - **彻底跳过 `Arctium WoW Launcher.exe` 和 `.NET 7 CoreCLR`**：核对水豚服官方包 `CapyClient114` 目录发现 `_classic_era_/WowClassic_ForCustomServers-modified.zip`（42.8 MB）内自带 **`WowClassic_ForCustomServers.exe`**（49.47 MB）。本版启动前自动解压它并直接执行 **`G:\_classic_era_\WowClassic_ForCustomServers.exe -d3d11 -config Config.wtf`**，完全绕开 `.NET 7` `0x8007000E`、`PrepareAntiCrash`、`stack overflow` 与空白光标黑框！
+            - **直接交给 `FEX-2612+110-Nightly` 运行游戏本体**：保留 `proton-11.0-3-arm64ec` + `FEX-2612+110-Nightly-77f89219b`（`COMPATIBILITY` + `FEX_SMCCHECKS=full` + `FEX_MONOHACKS=0` + `FEX_HIDEHYPERVISORBIT=1`）+ `dxvk-2.4.1-x64` + `WINEDEBUG=+err,+loaddll,+process,+seh`。
+            - **保留全部已验证修复**：`.build.info` 自动指向 `shuitun.huaijiufu.com` 与实时 `CDNConfig`（`d02af42b...`）、跳过 `wine-mono`/`wine-gecko` 弹窗、`AppUpdater` 加速 CDN、~229 MiB 瘦身安装包。
+            - **固定签名沿用不变**：与 `alpha.10`～`alpha.16` 同一证书（`306862f7...`），**可直接覆盖安装或用 App 内置加速更新升级**。
 
             > 说明：本版本原样调用官方包自带程序，**未伪造、拦截或绕过**任何服务端 attestation（`/bnetserver/attest/`）或防篡改校验。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。

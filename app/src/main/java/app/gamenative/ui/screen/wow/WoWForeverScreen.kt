@@ -498,6 +498,9 @@ internal suspend fun prepareLaunch(
         // Rewrite stale 127.0.0.1:8781 / old CDN Key in .build.info to shuitun.huaijiufu.com so WowClassic.exe can fetch CDN config instead of hitting ERROR #134.
         runCatching { ensureCapybaraBuildInfo(gameRoot, syncedBuildConfig, syncedCdnConfig) }
             .onFailure { Timber.w(it, "Failed to refresh Capybara .build.info") }
+        // Extract the bundled standalone custom-server binary so we can launch directly without Arctium (.NET 7 CoreCLR).
+        runCatching { ensureCapybaraCustomExe(gameRoot, onStatus) }
+            .onFailure { Timber.w(it, "Failed to extract WowClassic_ForCustomServers.exe") }
     }
     if (!gameExe.exists()) {
         check(product != WowProduct.CLASSIC_ERA) {
@@ -650,11 +653,9 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
     val dxvkVersion = if (useX64) DXVK_X64 else plan.dxvk
     val dxvkCfg = if (useX64) "version=$DXVK_X64-1" else dxwrapperConfig(plan)
     val envVars = if (useX64) {
-        // Bound CoreCLR virtual memory reservation (default 256 GB region range fails with 0x8007000E),
-        // keep single-threaded .NET Parallel.For to prevent Arctium PrepareAntiCrash AccessViolationException,
-        // disable W^X JIT page flipping, enable full SMC checks / disable MonoHacks for CoreCLR & WoW anti-tamper under FEX-2612,
-        // and skip Wine Mono/Gecko prompts (Arctium is self-contained .NET Core).
-        "${plan.env} FEX_SMCCHECKS=full FEX_MONOHACKS=0 FEX_HIDEHYPERVISORBIT=1 DOTNET_PROCESSOR_COUNT=1 DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll,+process,+seh"
+        // Launch WowClassic_ForCustomServers.exe directly under FEX-2612+110 nightly (no .NET Arctium launcher needed).
+        // Keep full SMC checks, disable MonoHacks for anti-tamper compatibility, skip Wine Mono/Gecko prompts, and log +process,+seh.
+        "${plan.env} FEX_SMCCHECKS=full FEX_MONOHACKS=0 FEX_HIDEHYPERVISORBIT=1 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll,+process,+seh"
     } else {
         plan.env
     }
@@ -676,13 +677,21 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
             put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.COMPATIBILITY)
         }
         put("drives", "G:${gameRoot.path}")
+        val customExe = File(gameRoot, "${product.flavorDir}/WowClassic_ForCustomServers.exe")
         val arctiumExe = File(gameRoot, "Arctium WoW Launcher.exe")
-        if (product == WowProduct.CLASSIC_ERA && arctiumExe.isFile) {
-            put("executablePath", "G:\\Arctium WoW Launcher.exe")
-            put("execArgs", "--version=ClassicEra")
-        } else {
-            put("executablePath", "G:\\${product.flavorDir}\\${product.resolveExeName(gameRoot)}")
-            put("execArgs", "-d3d11")
+        when {
+            product == WowProduct.CLASSIC_ERA && customExe.isFile -> {
+                put("executablePath", "G:\\${product.flavorDir}\\WowClassic_ForCustomServers.exe")
+                put("execArgs", "-d3d11 -config Config.wtf")
+            }
+            product == WowProduct.CLASSIC_ERA && arctiumExe.isFile -> {
+                put("executablePath", "G:\\Arctium WoW Launcher.exe")
+                put("execArgs", "--version=ClassicEra")
+            }
+            else -> {
+                put("executablePath", "G:\\${product.flavorDir}\\${product.resolveExeName(gameRoot)}")
+                put("execArgs", "-d3d11")
+            }
         }
         put("showFPS", true)
         // Always written, so a container that had it on is turned off.
@@ -933,6 +942,32 @@ internal fun ensureCapybaraBuildInfo(gameRoot: File, buildConfig: String?, cdnCo
     val updated = info.copy(rows = info.rows.map { if (it === target) it + updates else it })
     file.writeTextSafely(updated.serialize())
     Timber.i("Updated Capybara .build.info CDN -> shuitun.huaijiufu.com (cdnKey=${updates["CDN Key"]})")
+}
+
+/**
+ * Extracts `_classic_era_/WowClassic_ForCustomServers.exe` from the bundled
+ * `_classic_era_/WowClassic_ForCustomServers-modified.zip` if not yet unpacked,
+ * allowing direct launch without `Arctium WoW Launcher.exe` (.NET 7 CoreCLR).
+ */
+internal fun ensureCapybaraCustomExe(gameRoot: File, onStatus: (String) -> Unit) {
+    val flavorDir = File(gameRoot, app.gamenative.wow.product.CapybaraConfig.FLAVOR_DIR)
+    val customExe = File(flavorDir, "WowClassic_ForCustomServers.exe")
+    if (customExe.isFile && customExe.length() > 10_000_000L) return
+    val archive = File(flavorDir, "WowClassic_ForCustomServers-modified.zip")
+    if (!archive.isFile) return
+    onStatus("正在解压 WowClassic_ForCustomServers.exe...")
+    java.util.zip.ZipFile(archive).use { zip ->
+        val entry = zip.getEntry("WowClassic_ForCustomServers.exe")
+            ?: zip.entries().asSequence().firstOrNull { it.name.endsWith(".exe", ignoreCase = true) }
+            ?: return
+        val tmp = File(flavorDir, "WowClassic_ForCustomServers.exe.part")
+        zip.getInputStream(entry).use { input ->
+            tmp.outputStream().use { output -> input.copyTo(output, 256 * 1024) }
+        }
+        if (customExe.exists()) customExe.delete()
+        check(tmp.renameTo(customExe)) { "Failed to rename extracted ${customExe.name}" }
+        Timber.i("Extracted ${customExe.absolutePath} (${customExe.length()} bytes)")
+    }
 }
 
 private const val GX_MAXIMIZE_LINE = "SET gxMaximize \"1\""
