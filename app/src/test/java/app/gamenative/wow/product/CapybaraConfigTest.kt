@@ -112,4 +112,24 @@ class CapybaraConfigTest {
         assertEquals("config/5b/de/5bde2f99ab0500d41f2f3885abf572b5", parsed[0].relativePath)
         assertEquals(4570L, parsed[1].size)
     }
+
+    @Test
+    fun downloadResumableVerifiesCompletePartWithoutRangeRequest() {
+        val dir = Files.createTempDirectory("capy-part").toFile()
+        val target = File(dir, "sample.bin")
+        val part = File(dir, "sample.bin.part").apply { writeBytes("hello-capybara".toByteArray()) }
+        val expectedSha = CapybaraDownloader.sha256Of(part)
+
+        val result = CapybaraDownloader.downloadResumable(
+            http = okhttp3.OkHttpClient(),
+            url = "https://invalid.example/should-not-be-called",
+            target = target,
+            expectedSha256 = expectedSha,
+            expectedSize = part.length(),
+        )
+        assertEquals(target, result)
+        assertTrue(target.isFile)
+        assertFalse(part.exists())
+        assertEquals("hello-capybara", target.readText())
+    }
 }

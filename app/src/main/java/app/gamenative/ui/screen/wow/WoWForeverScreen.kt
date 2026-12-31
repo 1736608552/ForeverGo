@@ -469,7 +469,7 @@ internal suspend fun prepareLaunch(
             val primaryCdn = app.gamenative.wow.product.CapybaraConfig.selectedCdn(context)
             onStatus("正在检查水豚服在线补丁...")
             val sync = app.gamenative.wow.install.CapybaraPatchSync.sync(
-                http = app.gamenative.utils.Net.http,
+                http = app.gamenative.utils.Net.downloadHttp,
                 gameRoot = gameRoot,
                 primaryCdn = primaryCdn,
                 onProgress = { p ->

@@ -51,8 +51,15 @@ object CapybaraDownloader {
     fun fetchExePatchInfo(http: OkHttpClient, mirrors: List<String> = CapybaraConfig.EXE_INFO_MIRRORS): CapybaraConfig.ExePatchInfo =
         parseExePatchInfo(fetchText(http, mirrors, "classic-exe.json"))
 
+    private const val MAX_DOWNLOAD_ATTEMPTS = 8
+    private const val STAGING_DIR = "capybara-download"
+    private const val LEGACY_STAGING_DIR = ".capybara-download"
+
     /**
-     * Downloads the archive from [url] to [target] with HTTP Range resume support and SHA-256 verification.
+     * Downloads the archive from [url] to [target] with HTTP Range resume support, automatic retries,
+     * proper handling of already-complete `.part` files (avoiding HTTP 416), and SHA-256 verification.
+     *
+     * Never deletes an incomplete `.part` file on network interruption so the next attempt can resume.
      */
     fun downloadResumable(
         http: OkHttpClient,
@@ -61,59 +68,103 @@ object CapybaraDownloader {
         expectedSha256: String,
         expectedSize: Long = -1L,
         onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> },
+        onPhase: ((String) -> Unit)? = null,
     ): File {
         val part = File(target.parentFile, "${target.name}.part")
         target.parentFile?.mkdirs()
-        if (target.isFile && sha256Of(target).equals(expectedSha256, ignoreCase = true)) {
-            onProgress(target.length(), target.length())
-            return target
+        if (target.isFile && (expectedSize <= 0L || target.length() == expectedSize)) {
+            onPhase?.invoke("正在校验已下载文件...")
+            if (sha256Of(target, onProgress = { done, total -> onProgress(done, total) }).equals(expectedSha256, ignoreCase = true)) {
+                onProgress(target.length(), target.length())
+                return target
+            }
+            target.delete()
         }
 
-        val existing = if (part.isFile) part.length() else 0L
-        val reqBuilder = Request.Builder().url(url)
-        if (existing > 0L) reqBuilder.header("Range", "bytes=$existing-")
-        http.newCall(reqBuilder.build()).execute().use { resp ->
-            if (!resp.isSuccessful && resp.code != 206) {
-                throw IOException("HTTP ${resp.code} downloading $url")
-            }
-            val body = resp.body ?: throw IOException("Empty response body for $url")
-            val resumed = resp.code == 206 && existing > 0L
-            val startOffset = if (resumed) existing else 0L
-            val total = when {
-                expectedSize > 0L -> expectedSize
-                body.contentLength() > 0L -> startOffset + body.contentLength()
-                else -> -1L
-            }
-            FileOutputStream(part, resumed).use { out ->
-                body.byteStream().use { input ->
-                    val buf = ByteArray(64 * 1024)
-                    var written = startOffset
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n <= 0) break
-                        out.write(buf, 0, n)
-                        written += n
-                        onProgress(written, total)
+        // If a previous attempt downloaded more bytes than expected (corrupt resume), reset cleanly.
+        if (expectedSize > 0L && part.isFile && part.length() > expectedSize) {
+            part.delete()
+        }
+
+        var lastError: Exception? = null
+        for (attempt in 1..MAX_DOWNLOAD_ATTEMPTS) {
+            val existing = if (part.isFile) part.length() else 0L
+            // Skip network transfer if the full file is already on disk as `.part` (avoids HTTP 416).
+            if (expectedSize > 0L && existing == expectedSize) break
+            try {
+                val reqBuilder = Request.Builder().url(url)
+                if (existing > 0L) reqBuilder.header("Range", "bytes=$existing-")
+                http.newCall(reqBuilder.build()).execute().use { resp ->
+                    if (resp.code == 416 && expectedSize > 0L && existing == expectedSize) {
+                        return@use
                     }
+                    if (!resp.isSuccessful && resp.code != 206) {
+                        throw IOException("HTTP ${resp.code} downloading $url")
+                    }
+                    val body = resp.body ?: throw IOException("Empty response body for $url")
+                    val resumed = resp.code == 206 && existing > 0L
+                    val startOffset = if (resumed) existing else 0L
+                    val total = when {
+                        expectedSize > 0L -> expectedSize
+                        body.contentLength() > 0L -> startOffset + body.contentLength()
+                        else -> -1L
+                    }
+                    FileOutputStream(part, resumed).use { out ->
+                        body.byteStream().use { input ->
+                            val buf = ByteArray(128 * 1024)
+                            var written = startOffset
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                if (n == 0) continue
+                                out.write(buf, 0, n)
+                                written += n
+                                onProgress(written, total)
+                            }
+                        }
+                    }
+                }
+                if (expectedSize <= 0L || part.length() >= expectedSize) break
+                lastError = IOException("下载中断（已保存 ${part.length()}/${expectedSize} 字节）")
+            } catch (e: Exception) {
+                lastError = e
+                if (attempt < MAX_DOWNLOAD_ATTEMPTS) {
+                    onPhase?.invoke("网络波动，正在自动续传（第 ${attempt + 1}/$MAX_DOWNLOAD_ATTEMPTS 次）...")
+                    Thread.sleep(minOf(attempt * 1500L, 6000L))
                 }
             }
         }
 
-        val digest = sha256Of(part)
+        if (!part.isFile || (expectedSize > 0L && part.length() != expectedSize)) {
+            val saved = if (part.isFile) part.length() else 0L
+            throw IOException(
+                "下载未完成（已保留 ${"%.2f".format(saved / 1e9)} GB，下次点击重试可继续）：${lastError?.message ?: "连接中断"}",
+                lastError,
+            )
+        }
+
+        onPhase?.invoke("下载完成，正在校验 SHA-256...")
+        val digest = sha256Of(part) { done, total -> onProgress(done, total) }
         if (!digest.equals(expectedSha256, ignoreCase = true)) {
             part.delete()
-            throw IOException("SHA-256 mismatch for ${target.name}: expected $expectedSha256, got $digest")
+            throw IOException("文件校验失败（SHA-256 不匹配，期望 $expectedSha256，实际 $digest），请重试下载")
         }
         if (target.exists()) target.delete()
         if (!part.renameTo(target)) throw IOException("Failed to move ${part.path} to ${target.path}")
         return target
     }
 
-    /** Extracts a zip archive into [destDir] while blocking zip-slip path traversal. */
-    fun extractZipSafely(zipFile: File, destDir: File) {
+    /** Extracts a zip archive into [destDir] while blocking zip-slip path traversal and reporting file progress. */
+    fun extractZipSafely(
+        zipFile: File,
+        destDir: File,
+        totalFiles: Int = 0,
+        onFile: ((extracted: Int, total: Int, name: String) -> Unit)? = null,
+    ) {
         destDir.mkdirs()
         val destCanonical = destDir.canonicalFile
-        ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+        var count = 0
+        ZipInputStream(zipFile.inputStream().buffered(128 * 1024)).use { zis ->
             while (true) {
                 val entry = zis.nextEntry ?: break
                 val outFile = File(destCanonical, entry.name).canonicalFile
@@ -124,7 +175,11 @@ object CapybaraDownloader {
                     outFile.mkdirs()
                 } else {
                     outFile.parentFile?.mkdirs()
-                    FileOutputStream(outFile).use { out -> zis.copyTo(out) }
+                    FileOutputStream(outFile).use { out -> zis.copyTo(out, 128 * 1024) }
+                    count++
+                    if (count == 1 || count % 25 == 0 || (totalFiles > 0 && count >= totalFiles)) {
+                        onFile?.invoke(count, totalFiles, entry.name)
+                    }
                 }
                 zis.closeEntry()
             }
@@ -167,28 +222,49 @@ object CapybaraDownloader {
             throw IOException("磁盘空间不足：下载并解压水豚服 1.14.2 需要约 ${needGb} GB，当前仅剩 ${freeGb} GB")
         }
 
-        val staging = File(destRoot, ".capybara-download")
+        // Reuse legacy hidden `.capybara-download` folder if a previous alpha.3 download is already sitting there.
+        val legacyStaging = File(destRoot, LEGACY_STAGING_DIR)
+        val staging = if (legacyStaging.listFiles()?.isNotEmpty() == true) legacyStaging else File(destRoot, STAGING_DIR)
         val zipFile = File(staging, "CapyClient114-${baseInfo.version}.zip")
         val downloadUrl = baseInfo.downloadUrl(primaryCdn)
         var lastReport = 0L
-        downloadResumable(http, downloadUrl, zipFile, baseInfo.sha256, baseInfo.size) { done, total ->
-            val now = System.currentTimeMillis()
-            if (now - lastReport >= 250L || (total > 0L && done >= total)) {
-                lastReport = now
-                onProgress(
-                    InstallProgress(
-                        phase = InstallProgress.Phase.DOWNLOADING,
-                        doneBytes = done,
-                        totalBytes = total,
-                        currentFile = "水豚服 1.14.2 客户端 (${baseInfo.version})",
-                        fetchedBytes = done,
-                    ),
-                )
-            }
-        }
+        downloadResumable(
+            http = http,
+            url = downloadUrl,
+            target = zipFile,
+            expectedSha256 = baseInfo.sha256,
+            expectedSize = baseInfo.size,
+            onProgress = { done, total ->
+                val now = System.currentTimeMillis()
+                if (now - lastReport >= 250L || (total > 0L && done >= total)) {
+                    lastReport = now
+                    onProgress(
+                        InstallProgress(
+                            phase = InstallProgress.Phase.DOWNLOADING,
+                            doneBytes = done,
+                            totalBytes = total,
+                            currentFile = "水豚服 1.14.2 客户端 (${baseInfo.version})",
+                            fetchedBytes = done,
+                        ),
+                    )
+                }
+            },
+            onPhase = { label ->
+                onProgress(InstallProgress(InstallProgress.Phase.FINALIZING, baseInfo.size, baseInfo.size, label))
+            },
+        )
 
         onProgress(InstallProgress(InstallProgress.Phase.FINALIZING, baseInfo.size, baseInfo.size, "正在解压客户端文件..."))
-        extractZipSafely(zipFile, destRoot)
+        extractZipSafely(zipFile, destRoot, totalFiles = baseInfo.files) { extracted, total, _ ->
+            onProgress(
+                InstallProgress(
+                    phase = InstallProgress.Phase.FINALIZING,
+                    doneBytes = extracted.toLong(),
+                    totalBytes = total.toLong().coerceAtLeast(extracted.toLong()),
+                    currentFile = if (total > 0) "正在解压 $extracted / $total" else "正在解压 $extracted 个文件",
+                ),
+            )
+        }
         flattenSingleRootIfNeeded(destRoot)
         zipFile.delete()
         staging.delete()
@@ -209,7 +285,7 @@ object CapybaraDownloader {
     /** If the zip unpacked into a single wrapper directory containing `_classic_era_`, move its children up into [destRoot]. */
     internal fun flattenSingleRootIfNeeded(destRoot: File) {
         if (File(destRoot, CapybaraConfig.FLAVOR_DIR).isDirectory) return
-        val entries = destRoot.listFiles()?.filter { it.name != ".capybara-download" }.orEmpty()
+        val entries = destRoot.listFiles()?.filter { it.name != STAGING_DIR && it.name != LEGACY_STAGING_DIR }.orEmpty()
         if (entries.size == 1 && entries[0].isDirectory && File(entries[0], CapybaraConfig.FLAVOR_DIR).isDirectory) {
             val wrapper = entries[0]
             wrapper.listFiles().orEmpty().forEach { child ->
@@ -220,14 +296,25 @@ object CapybaraDownloader {
         }
     }
 
-    fun sha256Of(file: File): String {
+    fun sha256Of(file: File, onProgress: ((done: Long, total: Long) -> Unit)? = null): String {
         val md = MessageDigest.getInstance("SHA-256")
-        file.inputStream().buffered().use { input ->
-            val buf = ByteArray(64 * 1024)
+        val total = file.length()
+        var done = 0L
+        var lastReport = 0L
+        file.inputStream().buffered(128 * 1024).use { input ->
+            val buf = ByteArray(128 * 1024)
             while (true) {
                 val n = input.read(buf)
                 if (n <= 0) break
                 md.update(buf, 0, n)
+                done += n
+                if (onProgress != null) {
+                    val now = System.currentTimeMillis()
+                    if (now - lastReport >= 350L || done >= total) {
+                        lastReport = now
+                        onProgress(done, total)
+                    }
+                }
             }
         }
         return md.digest().joinToString("") { "%02x".format(it) }

@@ -23,7 +23,7 @@ object Net {
             .build()
     }
 
-    private val downloadHttp: OkHttpClient by lazy {
+    val downloadHttp: OkHttpClient by lazy {
         http.newBuilder()
             .readTimeout(5, TimeUnit.MINUTES)
             .callTimeout(0, TimeUnit.MILLISECONDS)

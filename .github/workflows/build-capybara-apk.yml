@@ -109,8 +109,11 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 更新内容
-            - **首屏专为水豚服 1.14.2 定制**：不再去暴雪服务器拉取 430 MB《WoW: Forever》起步客户端，移除暴雪「美洲/欧洲/韩国/台湾」地区选择，改为 **水豚服下载线路选择（国内 CDN `shuitun.huaijiufu.com` / 海外 CDN / 官方备用）**；修正空间提示为「基础包约 14.3 GB，下载解压建议预留 30 GB」；安装或挂载目录后自动跳过暴雪 Battle.net 登录步。
+            ### 本版重点修复（解决 14.3 GB 下载完失败 / 文件夹看起来为空）
+            - **修复 5 分钟硬超时掐断下载的致命 Bug**：改用无总时长限制的 `Net.downloadHttp`（`callTimeout = 0`、`readTimeout = 5 min`、`HTTP/1.1`），不再在下载 14.3 GB 客户端途中被 `Net.http` 5 分钟超时强杀。
+            - **修复已下完 `.part` 续传触发 HTTP 416 的问题**：`.part` 大小等于目标大小时直接进入 SHA-256 校验，不再发送越界 Range 请求；网络波动自动重试续传最多 8 次，绝不在断流时误删已下进度。
+            - **临时目录改为可见文件夹**：新下载使用 `capybara-download/`（同时兼容续传旧版隐藏目录 `.capybara-download/` 里已保存的文件）。
+            - **补充校验与解压实时进度**：校验 SHA-256 与解压 1648 个文件时实时刷新进度文字，避免看起来像卡死。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。
             - **支持直接挂载本地 1.14.2 目录**：有无 `.build.info` 均可识别 `_classic_era_/WowClassic.exe` + `Data/`，默认走 `x64Exe`。
             - **内置 4 个触控/手柄 Lua 插件适配 `11402`**：`ForeverGo`、`ForeverGo_Touch`、`ForeverGo_Controller`、`ForeverGo_Fishing` 均声明 `## Interface: 16001, 11402`，新增 `Compat1142.lua` 兼容层（覆盖 `C_Item` / `C_Spell` / `C_Container` / `C_GossipInfo` / `C_UnitAuras` / `Enum` 等缺失 API，对 `16001` 零副作用）。

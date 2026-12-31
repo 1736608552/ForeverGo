@@ -179,7 +179,7 @@ class InstallService : Service() {
                     val existingExe = File(req.root, "${product.flavorDir}/${product.x64Exe}")
                     if (existingExe.isFile && File(req.root, "Data").isDirectory) {
                         CapybaraPatchSync.sync(
-                            http = app.gamenative.utils.Net.http,
+                            http = app.gamenative.utils.Net.downloadHttp,
                             gameRoot = req.root,
                             primaryCdn = primaryCdn,
                             forceVerify = true,
@@ -187,7 +187,7 @@ class InstallService : Service() {
                         ).version.versionsName
                     } else {
                         CapybaraDownloader.installFullClient(
-                            http = app.gamenative.utils.Net.http,
+                            http = app.gamenative.utils.Net.downloadHttp,
                             destRoot = req.root,
                             primaryCdn = primaryCdn,
                             onProgress = report,
