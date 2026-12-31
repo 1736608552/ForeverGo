@@ -58,7 +58,7 @@ class CapybaraConfigTest {
         assertEquals("wow.exe", WowProduct.TURTLE.resolveExeName(root))
         assertTrue(WowProduct.TURTLE.usesX64Exe(root))
         assertTrue(WowProduct.TURTLE.isLegacyVanilla)
-        assertFalse(WowProduct.TURTLE.supportsTouch)
+        assertTrue(WowProduct.TURTLE.supportsTouch)
         assertEquals(root, WowProduct.TURTLE.resolveDir(root))
         assertEquals(11200..11299, AddonTarget.TURTLE_1120.main.interfaces)
         assertEquals(AddonTarget.TURTLE_1120, GameVersion.TURTLE.addonTarget())

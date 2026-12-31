@@ -30,7 +30,7 @@ enum class WowProduct(
     }
 
     /** Whether ForeverGo installs its bundled touch/controller addons for this product. */
-    val supportsTouch: Boolean get() = this == FOREVER || this == CLASSIC_ERA
+    val supportsTouch: Boolean get() = this == FOREVER || this == CLASSIC_ERA || this == TURTLE
 
     /** Whether this product is a legacy 1.12.1-era MPQ / DirectX 9 install (e.g. Turtle WoW 1.18.1). */
     val isLegacyVanilla: Boolean get() = this == TURTLE

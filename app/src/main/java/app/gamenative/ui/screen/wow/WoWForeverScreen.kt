@@ -455,17 +455,15 @@ internal suspend fun prepareLaunch(
     val gamePadEnable = if (touch || wasTouch) "1" else null
     try {
         val flavorDir = product.resolveDir(gameRoot)
-        if (product.isLegacyVanilla) {
-            app.gamenative.wow.touch.VanillaAddonInstaller.sync(context, gameRoot)
-        } else {
+        if (!product.isLegacyVanilla) {
             ensureGameConfig(gameRoot, product, GameScreen.startSize(context, screenSize), gamePadEnable)
             if (GameGraphicsPresets.applyPendingIfAny(context, gameRoot, product) == GameGraphicsPresets.Result.FAILED) {
                 app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.fw_preset_failed))
                 app.gamenative.wow.ui.NextPlay.pending = true
             }
             app.gamenative.wow.LayoutBackup.backup(context, flavorDir)
-            TouchAddonInstaller.sync(context, gameRoot, product, touch)
         }
+        TouchAddonInstaller.sync(context, gameRoot, product, touch)
         app.gamenative.wow.debug.DebugReport.gameFolder = flavorDir
     } catch (e: Exception) {
         if (e.isPermissionDenied()) throw StorageAccessDeniedException(e)

@@ -28,8 +28,10 @@ object TouchAddonInstaller {
 
     /** Forever always gets the addon, also in controller mode, so it can drop its bindings and give the HUD layout back. */
     fun sync(context: Context, gameRoot: File, product: WowProduct, touch: Boolean) {
-        val addOns = File(gameRoot, "${product.flavorDir}/Interface/AddOns")
+        val flavorDir = product.resolveDir(gameRoot)
+        val addOns = File(flavorDir, "Interface/AddOns")
         val target = File(addOns, TouchSpec.ADDON_FOLDER)
+        val assetRoot = if (product.isLegacyVanilla) "wow/addons_1120" else "wow/addons"
         try {
             // The addon was renamed; both folders would load.
             FileUtils.delete(File(addOns, TouchSpec.OLD_ADDON_FOLDER))
@@ -37,22 +39,27 @@ object TouchAddonInstaller {
                 TouchSpec.ADDON_FOLDERS.forEach { FileUtils.delete(File(addOns, it)) }
                 return
             }
-            if (BuildConfig.DEV) DevLog.session("addon sync: ${product.name} touch=$touch into ${addOns.path}")
-            installFolders(context, addOns)
+            // Remove standalone starter addon if present from alpha.3 so only the 4 ported addons load.
+            if (product.isLegacyVanilla) FileUtils.delete(File(addOns, VanillaAddonInstaller.ADDON_FOLDER))
+            if (BuildConfig.DEV) DevLog.session("addon sync: ${product.name} touch=$touch from $assetRoot into ${addOns.path}")
+            installFolders(context, addOns, assetRoot)
             if (BuildConfig.DEV) DevLog.session("addon sync: folders ${TouchSpec.ADDON_FOLDERS} copied")
             // Key moves and hub settings saved in game first, so Settings.lua carries them and newer in-game changes win.
-            val wtf = File(gameRoot, "${product.flavorDir}/WTF")
+            val wtf = File(flavorDir, "WTF")
             renameSavedVariables(File(wtf, "Account"))
             TouchKeySync.syncFromDisk(context, wtf)
             bringBack(context)
             TouchSettingsSync.syncFromDisk(context, wtf)
             // Before Settings.lua, which carries the player's originals this snapshot took.
-            val pads = InputDevice.getDeviceIds().count { ExternalController.isGameController(InputDevice.getDevice(it)) }
-            val mode = sessionMode(TouchSettings.uiMode(context), TouchSettings.bool(context, TouchOption.PAD_HANDOFF), pads)
-            if (touch) TouchCVars.override(context, wtf, TouchCVars.wanted(mode) { TouchSettings.bool(context, it) }) else TouchCVars.restore(context, wtf)
+            // Skip modern GamePad* CVars on 1.12.1 / 1.18.1 so Config.wtf stays clean.
+            if (!product.isLegacyVanilla) {
+                val pads = InputDevice.getDeviceIds().count { ExternalController.isGameController(InputDevice.getDevice(it)) }
+                val mode = sessionMode(TouchSettings.uiMode(context), TouchSettings.bool(context, TouchOption.PAD_HANDOFF), pads)
+                if (touch) TouchCVars.override(context, wtf, TouchCVars.wanted(mode) { TouchSettings.bool(context, it) }) else TouchCVars.restore(context, wtf)
+            }
             // Last, so the addon never reads a half-synced folder with fresh settings.
             File(target, SETTINGS).writeText(TouchSettingsLua.render(context, touch, screenOf(context)))
-            if (BuildConfig.DEV) DevLog.session("addon sync: ${TouchSpec.ADDON_FOLDER}/$SETTINGS written, cvars ${if (touch) "overridden" else "restored"} for $mode")
+            if (BuildConfig.DEV) DevLog.session("addon sync: ${TouchSpec.ADDON_FOLDER}/$SETTINGS written")
             written = File(target, SETTINGS) to touch
             TouchHeartbeat.start(File(target, SETTINGS))
             if (touch) TouchKeySync.watch(context, wtf) else TouchKeySync.stop()
@@ -85,9 +92,9 @@ object TouchAddonInstaller {
      * Overwritten each launch so an app update ships its addon changes. Settings.lua is written by [sync], into the core only.
      * A folder missing from the assets is skipped, not the rest: the core must still get Settings.lua and the heartbeat.
      */
-    internal fun installFolders(context: Context, addOns: File) {
+    internal fun installFolders(context: Context, addOns: File, assetRoot: String = "wow/addons") {
         for (folder in TouchSpec.ADDON_FOLDERS) {
-            val asset = "wow/addons/$folder"
+            val asset = "$assetRoot/$folder"
             val names = context.assets.list(asset)
             if (names.isNullOrEmpty()) {
                 Timber.w("Touch addon assets missing: $asset")
