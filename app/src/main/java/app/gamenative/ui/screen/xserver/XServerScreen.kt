@@ -2757,8 +2757,9 @@ private fun setupXEnvironment(
         val execArgs = if (container.execArgs.isNotEmpty()) " " + container.execArgs else ""
         // Always built: it also sets up the environment the game runs in.
         val directCommand = getWineStartCommand(context, appId, container, envVars, guestProgramLauncherComponent) + execArgs
-        // Browser login starts the game through its helper, with the same arguments (-d3d11 and any others) after its own.
-        val browserLogin = if (BattleNetBrowserLogin.enabled(context)) {
+        // Browser login is only for WoW Forever; Capybara 1.14.2 (Arctium / WowClassic.exe) logs in inside the game.
+        val isForeverLaunch = container.executablePath.contains("_forever_", ignoreCase = true)
+        val browserLogin = if (isForeverLaunch && BattleNetBrowserLogin.enabled(context)) {
             BattleNetBrowserLogin.start(context, container)
         } else {
             null

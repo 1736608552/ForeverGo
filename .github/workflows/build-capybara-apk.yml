@@ -160,10 +160,11 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 本版重点修复（alpha.7 — 改用官方包自带 Arctium 启动器）
-            - **改用 `CapyClient114` 官方包自带的 `Arctium WoW Launcher.exe --version=ClassicEra`**：解决裸启动 `_classic_era_/WowClassic.exe` 弹出 `An updated version of World of Warcraft is available. Please launch the Battle.net app to download the update.` 的问题。
-            - **启动异常显示真实原因**：`XServerScreen` 不再用固定文案「请检查设备是否有剩余存储空间」掩盖真实异常，改为直接显示 `e.message`。
-            - **保留 alpha.6 全部运行时与修复**：内置 `proton-11.0-3-x86_64` + `dxvk-2.4.1-x64` + `box64-0.4.2` + `WINEDEBUG=+err,+loaddll`、切断暴雪 `1.15.9.71313` 误更新、修复误下 10.9 GB 散文件。
+            ### 本版重点修复（alpha.8 — 跳过战网登录拦截 + 固定签名 + 版本号递增）
+            - **彻底修复 `战网登录页面仅适用于 WoW Forever。` 启动拦截**：`XServerScreen` 仅在 `_forever_` 产品下启用 `BattleNetBrowserLogin`，水豚服 `Arctium WoW Launcher.exe --version=ClassicEra` 直接原样启动进入游戏登录界面。
+            - **固定签名（解决 `-7 与已安装应用签名不同`）**：工作流还原固定的 `CAPYBARA_DEBUG_KEYSTORE_BASE64` Secret，自本版起后续版本可无缝覆盖安装更新。
+            - **版本号随 tag 更新**：`versionName` 随发布 tag 变化，`versionCode` 自动递增。
+            - **保留 alpha.6/7 全部运行时与修复**：内置 `proton-11.0-3-x86_64` + `dxvk-2.4.1-x64` + `box64-0.4.2` + `WINEDEBUG=+err,+loaddll`、显示真实 setup 报错、切断暴雪 `1.15.9.71313` 误更新、跳过误下 10.9 GB。
 
             > 说明：本版本原样调用官方包自带程序，**未伪造、拦截或绕过**任何服务端 attestation（`/bnetserver/attest/`）或防篡改校验。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。
