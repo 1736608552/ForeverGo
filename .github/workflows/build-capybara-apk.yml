@@ -172,11 +172,10 @@ jobs:
           body: |
             面向 **水豚服（Capybara Paradise）1.14.2** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`，可与正式版 ForeverGo 并存安装）。
 
-            ### 本版重点修复（alpha.12 — 修复 WowClassic.exe ERROR #134 + App 内置更新加速 CDN）
-            - **重大突破：修复 `WowClassic.exe` 启动即报 `ERROR #134`（`failed to fetch CDN configuration file`）**：`alpha.11` 实测 `Arctium` 已彻底穿过 `0x8007000E` 与 `PrepareAntiCrash` 并成功拉起 `WowClassic.exe`，但因 `.build.info` 仍指向桌面启动器的本地 `127.0.0.1:8781` 和旧 `CDN Key`（`7d5c5520...`），连接被拒 322 次后崩溃。现新增 `ensureCapybaraBuildInfo()`，启动前复用在线补丁同步结果自动将 `.build.info` 更新为水豚服实时 `BuildConfig` / `CDNConfig`（`d02af42b...`）与 `http://shuitun.huaijiufu.com/?maxhosts=4`（已验证返回 HTTP 200）。
-            - **App 内置软件更新支持加速 CDN**：`AppUpdater.kt` 优先走实测可用的 `gh-proxy.com` → `ghproxy.net` → GitHub 直连回退，自动核验 `.sha256` 校验和，并修复 `capy-v` 标签版本比较与 `fallbackApkName`。
-            - **固定签名沿用不变**：与 `alpha.10`/`alpha.11` 同一证书（`306862f7...`），**直接覆盖安装 `alpha.11` 即可，无需卸载**。
-            - **保留 alpha.11 及之前全部修复**：`SET portal "127.0.0.1"`、`BOX64_DYNAREC_STRONGMEM=1`、`DOTNET_PROCESSOR_COUNT=1`、`DOTNET_*` 内存上限、跳过 `wine-mono`/`wine-gecko` 弹窗、跳过 `BattleNetBrowserLogin` 拦截、内置 `proton-11.0-3-x86_64` + `dxvk-2.4.1-x64` + `box64-0.4.2`。
+            ### 本版重点改动（alpha.13 — 水豚服切至 ARM64EC Proton + FEXCore 2609-0 + dxvk-2.4.1-x64）
+            - **切换至与 `Turtle WoW` 同款的 `ARM64EC + FEXCore` 架构**：`alpha.12` 在 `x86_64 + Box64` 下虽已穿过 `ERROR #134` 并连上 `shuitun.huaijiufu.com`，但 `WowClassic.exe` 连续 2 分钟 CPU 拉满 `3.0 GHz` 仍未创建 D3D11/DXVK 窗口（`fps=0.0`）。本版改用内置 **`proton-11.0-3-arm64ec` + `FEXCore 2609-0`（`INTERMEDIATE` 预设，`FEX_TSOENABLED=1`）+ `dxvk-2.4.1-x64`**，系统 DLL 原生 ARM64 运行，切换后自动重建 Wine 前缀（无需手动清数据）。
+            - **保留全部已验证修复**：`.build.info` 自动指向 `shuitun.huaijiufu.com` 与实时 `CDNConfig`（`d02af42b...`）、`SET portal "127.0.0.1"`、`DOTNET_PROCESSOR_COUNT=1` 与 CoreCLR 内存限制、跳过 `wine-mono`/`wine-gecko` 弹窗、`AppUpdater` 加速 CDN（`gh-proxy.com` / `ghproxy.net`）及 `.sha256` 校验。
+            - **固定签名沿用不变**：与 `alpha.10`/`alpha.11`/`alpha.12` 同一证书（`306862f7...`），**可直接覆盖安装或用 App 内置更新升级**。
 
             > 说明：本版本原样调用官方包自带程序，**未伪造、拦截或绕过**任何服务端 attestation（`/bnetserver/attest/`）或防篡改校验。
             - **支持水豚服在线补丁更新**：新增 `CapybaraPatchSync.kt`，对接 `/{CASC_PATH}/versions` 与 `manifests/<BuildConfig>.txt`（Build `1.14.2.42597`），启动前自动增量检查并下载缺失/变更的 `config/` 与 `data/` 文件（防路径穿越、原子 `.part` 替换），同时按 `classic-exe.json` 校对更新 `WowClassic.exe`；离线或检查失败不阻塞本地已有客户端启动。

@@ -516,7 +516,7 @@ internal suspend fun prepareLaunch(
     Timber.i("Graphics driver: ${plan.driver} (requested ${requested.driver})")
     val useX64 = product.usesX64Exe(gameRoot)
     val usedDxvk = if (useX64) DXVK_X64 else plan.dxvk
-    val usedProton = if (useX64) PROTON_X64_VERSION else PROTON_VERSION
+    val usedProton = PROTON_VERSION
     if (BuildConfig.DEV) {
         val log = app.gamenative.wow.debug.DevLog
         log.launch(log.device(runCatching { GPUInformation.getRenderer(context) }.getOrNull() ?: "?"))
@@ -642,14 +642,16 @@ internal fun dxwrapperConfig(plan: GraphicsPlan): String {
 
 internal fun containerConfig(gameRoot: File, product: WowProduct, plan: GraphicsPlan, screenSize: String, micEnabled: Boolean): JSONObject {
     val useX64 = product.usesX64Exe(gameRoot)
-    val wine = if (useX64) "$PROTON_X64_VERSION-1" else "$PROTON_VERSION-1"
+    // Run x86_64 Capybara 1.14.2 under ARM64EC Proton + FEXCore (matching the smooth Turtle WoW setup on Snapdragon 8 Elite)
+    // with x86_64/i386 DXVK 2.4.1-x64 instead of pure ARM64 DXVK.
+    val wine = "$PROTON_VERSION-1"
     val dxvkVersion = if (useX64) DXVK_X64 else plan.dxvk
     val dxvkCfg = if (useX64) "version=$DXVK_X64-1" else dxwrapperConfig(plan)
     val envVars = if (useX64) {
-        // Bound CoreCLR virtual memory reservation on ARM64/Box64 (default 256 GB region range fails with 0x8007000E),
-        // enforce strong memory ordering & single-threaded .NET Parallel.For to prevent Arctium PrepareAntiCrash AccessViolationException,
-        // disable W^X JIT page flipping under Box64, and skip Wine Mono/Gecko prompts (Arctium is self-contained .NET Core).
-        "${plan.env} BOX64_DYNAREC_STRONGMEM=1 DOTNET_PROCESSOR_COUNT=1 DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll"
+        // Bound CoreCLR virtual memory reservation (default 256 GB region range fails with 0x8007000E),
+        // keep single-threaded .NET Parallel.For to prevent Arctium PrepareAntiCrash AccessViolationException,
+        // disable W^X JIT page flipping, and skip Wine Mono/Gecko prompts (Arctium is self-contained .NET Core).
+        "${plan.env} DOTNET_PROCESSOR_COUNT=1 DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll"
     } else {
         plan.env
     }
@@ -666,10 +668,9 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         put("dxwrapperConfig", dxvkCfg)
         put("wineVersion", wine)
         put("containerVariant", "bionic")
+        put("fexcoreVersion", "2609-0")
         if (useX64) {
-            put("box64Version", "0.4.2")
-        } else {
-            put("fexcoreVersion", "2609-0")
+            put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.INTERMEDIATE)
         }
         put("drives", "G:${gameRoot.path}")
         val arctiumExe = File(gameRoot, "Arctium WoW Launcher.exe")
@@ -687,7 +688,7 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         // player fetches an authenticator code from another app (found by upstream).
         put("suspendPolicy", Container.SUSPEND_POLICY_NEVER)
         put("startupSelection", Container.STARTUP_SELECTION_AGGRESSIVE.toInt())
-        put("wow64Mode", !useX64)
+        put("wow64Mode", true)
         put("wincomponents", "direct3d=0,directsound=0,directinput8=0,directinput=0,directmusic=0,directshow=0,directplay=0,vcrun2010=0,wmdecoder=0,opengl=0")
     }
 }
