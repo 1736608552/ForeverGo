@@ -20,6 +20,7 @@ do
 	local globals = {
 		type = type,
 		select = select,
+		pairs = pairs,
 		IsAddOnLoaded = function(n) return n == "Foo" end,
 		GetItemCount = function(id) return id == 123 and 5 or 0 end,
 		GetItemIcon = function(id) return 900 + id end,
@@ -77,6 +78,7 @@ do
 	local env = {
 		type = type,
 		select = select,
+		pairs = pairs,
 		C_Item = { GetItemCount = nativeGetItemCount },
 	}
 	env._G = env
