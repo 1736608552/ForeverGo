@@ -651,8 +651,9 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
     val envVars = if (useX64) {
         // Bound CoreCLR virtual memory reservation (default 256 GB region range fails with 0x8007000E),
         // keep single-threaded .NET Parallel.For to prevent Arctium PrepareAntiCrash AccessViolationException,
-        // disable W^X JIT page flipping, and skip Wine Mono/Gecko prompts (Arctium is self-contained .NET Core).
-        "${plan.env} DOTNET_PROCESSOR_COUNT=1 DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll"
+        // disable W^X JIT page flipping, enable full SMC checks / disable MonoHacks for CoreCLR & WoW anti-tamper under FEX-2612,
+        // and skip Wine Mono/Gecko prompts (Arctium is self-contained .NET Core).
+        "${plan.env} FEX_SMCCHECKS=full FEX_MONOHACKS=0 FEX_HIDEHYPERVISORBIT=1 DOTNET_PROCESSOR_COUNT=1 DOTNET_gcServer=0 DOTNET_GCRegionRange=40000000 DOTNET_GCHeapHardLimit=20000000 DOTNET_EnableWriteXorExecute=0 WINEDLLOVERRIDES=mscoree,mshtml= WINEDEBUG=+err,+loaddll"
     } else {
         plan.env
     }
@@ -671,7 +672,7 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         put("containerVariant", "bionic")
         put("fexcoreVersion", if (useX64) "$FEXCORE_CAPY-0" else "2609-0")
         if (useX64) {
-            put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.INTERMEDIATE)
+            put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.STABILITY)
         }
         put("drives", "G:${gameRoot.path}")
         val arctiumExe = File(gameRoot, "Arctium WoW Launcher.exe")
