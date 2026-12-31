@@ -2187,7 +2187,7 @@ fun XServerScreen(
                             // exit() may never run for it, and SessionCleanupJob leaves a live launch alone.
                             GameLaunch.end()
                             onGameLaunchError?.invoke("Failed to setup wine: ${e.message}")
-                            SnackbarManager.show(context.getString(R.string.fw_game_setup_failed))
+                            SnackbarManager.show("启动环境初始化失败：${e.message ?: e.javaClass.simpleName}")
                         }
                     }
                 }

@@ -655,8 +655,14 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
             put("fexcoreVersion", "2609-0")
         }
         put("drives", "G:${gameRoot.path}")
-        put("executablePath", "G:\\${product.flavorDir}\\${product.resolveExeName(gameRoot)}")
-        put("execArgs", "-d3d11")
+        val arctiumExe = File(gameRoot, "Arctium WoW Launcher.exe")
+        if (product == WowProduct.CLASSIC_ERA && arctiumExe.isFile) {
+            put("executablePath", "G:\\Arctium WoW Launcher.exe")
+            put("execArgs", "--version=ClassicEra")
+        } else {
+            put("executablePath", "G:\\${product.flavorDir}\\${product.resolveExeName(gameRoot)}")
+            put("execArgs", "-d3d11")
+        }
         put("showFPS", true)
         // Always written, so a container that had it on is turned off.
         put("micEnabled", micEnabled)
