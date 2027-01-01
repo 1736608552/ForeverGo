@@ -57,7 +57,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.wowforeverytouch"
+        applicationId = "com.seayoo.ggd"
 
         minSdk = 26
 
@@ -82,7 +82,9 @@ android {
         buildConfigField("String", "NEW_PACKAGE", "\"${javaString(newPackage)}\"")
         manifestPlaceholders["appLabel"] = if (dev) "ForeverGo Dev" else "@string/app_name"
         if (dev) {
-            applicationIdSuffix = ".dev"
+            if (!providers.gradleProperty("capyVersionName").isPresent) {
+                applicationIdSuffix = ".dev"
+            }
             versionCode = providers.gradleProperty("capyVersionCode").orNull?.toIntOrNull() ?: 266
             versionName = providers.gradleProperty("capyVersionName").orNull ?: "0.0.1-beta.6"
             versionNameSuffix = if (providers.gradleProperty("capyVersionName").isPresent) "-capy" else "-test.1-dev"
