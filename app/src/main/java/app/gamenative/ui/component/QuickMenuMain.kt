@@ -213,7 +213,9 @@ private fun Tiles(nav: QuickMenuNav, statsOn: Boolean, fishing: Boolean, low: Bo
         onDispose(stop)
     }
 
+    val hasSavedLogin = remember(attached) { !attached && app.gamenative.ui.screen.wow.BattleNetSignIn.load(context) != null }
     val tiles = listOfNotNull(
+        if (hasSavedLogin) QuickTile("一键登录", FwIcons.Account, { if (onItemSelected(QuickMenuAction.AUTO_LOGIN)) nav.close() }) else null,
         QuickTile(stringResource(R.string.keyboard), FwIcons.Keyboard, { if (onItemSelected(QuickMenuAction.KEYBOARD)) nav.close() }),
         QuickTile(stringResource(R.string.fw_paste), FwIcons.Paste, { if (onItemSelected(QuickMenuAction.PASTE)) nav.close() }),
         QuickTile(stringResource(R.string.fw_qm_fix_stick), FwIcons.FixStick, { TouchSession.reload(); nav.close() }, enabled = attached),
@@ -227,7 +229,7 @@ private fun Tiles(nav: QuickMenuNav, statsOn: Boolean, fishing: Boolean, low: Bo
     )
 
     // Two rows of four, or three of three: full either way.
-    val columns = if (fishing) 3 else 4
+    val columns = if (fishing || hasSavedLogin) 3 else 4
     BoxWithConstraints(Modifier.padding(horizontal = PanelSide)) {
         val labelSize = tileLabelSize(tiles.map { it.label }, (maxWidth - 8.dp * (columns - 1)) / columns)
         Column(verticalArrangement = Arrangement.spacedBy(if (low) 4.dp else 8.dp)) {

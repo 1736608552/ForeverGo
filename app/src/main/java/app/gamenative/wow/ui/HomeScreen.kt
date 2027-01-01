@@ -276,13 +276,18 @@ private fun BoxScope.Shortcuts(
             modifier = Modifier.focusRequester(addonsFocus),
         )
 
-        if (launcher.files.product != WowProduct.CLASSIC_ERA && launcher.files.product != WowProduct.TURTLE) {
+        if (launcher.files.product != WowProduct.CLASSIC_ERA) {
             divider()
 
+            val isTurtle = launcher.files.product == WowProduct.TURTLE
             Shortcut(
-                title = stringResource(R.string.fw_battle_net_login),
+                title = if (isTurtle) "水豚服账号" else stringResource(R.string.fw_battle_net_login),
                 icon = FwIcons.Account,
-                detail = stringResource(loginTileRes(browserLogin, launcher.hasSavedLogin)),
+                detail = if (isTurtle) {
+                    if (launcher.hasSavedLogin) "已加密保存（进游戏一键登录）" else "保存账号密码，免弹输入法"
+                } else {
+                    stringResource(loginTileRes(browserLogin, launcher.hasSavedLogin))
+                },
                 height = rowHeight,
                 onClick = onOpenAccount,
             )

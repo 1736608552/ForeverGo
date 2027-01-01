@@ -96,6 +96,7 @@ object QuickMenuAction {
     const val RELOAD = 14
     const val REPORT_ISSUE = 15
     const val MARK_PROBLEM = 16
+    const val AUTO_LOGIN = 17
 }
 
 /** Performance HUD + FPS limiter state/callbacks as one QuickMenu parameter instead of eight —

@@ -87,6 +87,8 @@ object BattleNetSignIn {
      * since even an empty one selects the password path instead of the launcher session.
      */
     fun stageLogin(context: Context, gameRoot: File, product: WowProduct) {
+        // Legacy 1.12.1 / 1.18.1 ignores login.txt; never write plaintext credentials to disk for it.
+        if (product.isLegacyVanilla) return removeLoginFile(gameRoot)
         if (BattleNetBrowserLogin.enabled(context)) return removeLoginFile(gameRoot)
         load(context)?.let { writeLoginFile(gameRoot, product, it) }
     }

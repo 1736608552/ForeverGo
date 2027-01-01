@@ -97,9 +97,12 @@ fun AccountScreen(launcher: LauncherController, onBack: () -> Unit, onEditLogin:
         BattleNetBrowserLogin.setEnabled(context, on)
         browser = on
     }
-    FwPage(stringResource(R.string.fw_account), onBack = null) {
+    val isTurtle = launcher.files.product == WowProduct.TURTLE
+    FwPage(if (isTurtle) "水豚服账号" else stringResource(R.string.fw_account), onBack = null) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth < 560.dp) {
+            if (isTurtle) {
+                LoginSection(launcher, onEditLogin)
+            } else if (maxWidth < 560.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     LoginSection(launcher, onEditLogin)
                     SignInSection(launcher, browser, pick)
@@ -139,7 +142,7 @@ private fun SectionCard(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LoginSection(launcher: LauncherController, onEditLogin: () -> Unit) = Section(stringResource(R.string.fw_battle_net_login)) {
+private fun LoginSection(launcher: LauncherController, onEditLogin: () -> Unit) = Section(if (launcher.files.product == WowProduct.TURTLE) "水豚服 1.18.1 账号登录" else stringResource(R.string.fw_battle_net_login)) {
     SectionCard {
         if (launcher.hasSavedLogin) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -148,7 +151,18 @@ private fun LoginSection(launcher: LauncherController, onEditLogin: () -> Unit) 
             }
         }
 
-        Text(stringResource(if (launcher.hasSavedLogin) R.string.fw_your_email_and_password_are_saved_on else R.string.fw_no_login_saved_save_one_to_skip), style = Fw.Data)
+        Text(
+            if (launcher.files.product == WowProduct.TURTLE) {
+                if (launcher.hasSavedLogin) {
+                    "账号密码已通过 Android Keystore 加密保存在本机（不会写入明文文件）。进游戏登录界面后打开快捷菜单（四指点按或返回键），点「一键登录」即可自动填入账号密码并登录。"
+                } else {
+                    "提前保存水豚服账号和密码，进游戏登录界面后点快捷菜单里的「一键登录」，无需弹出系统输入法。"
+                }
+            } else {
+                stringResource(if (launcher.hasSavedLogin) R.string.fw_your_email_and_password_are_saved_on else R.string.fw_no_login_saved_save_one_to_skip)
+            },
+            style = Fw.Data,
+        )
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (launcher.hasSavedLogin) {

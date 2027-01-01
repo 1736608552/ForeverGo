@@ -1169,6 +1169,17 @@ fun XServerScreen(
                 true
             }
 
+            QuickMenuAction.AUTO_LOGIN -> {
+                val saved = app.gamenative.ui.screen.wow.BattleNetSignIn.load(context)
+                if (saved == null) {
+                    app.gamenative.ui.util.SnackbarManager.show("请先在主页「水豚服账号」保存账号密码")
+                } else {
+                    app.gamenative.ui.util.SnackbarManager.show("即将自动填入账号密码并登录（请确保光标在账号框）")
+                    view.postDelayed({ imeInputReceiver?.typeLogin(saved.email, saved.password) }, 450L)
+                }
+                true
+            }
+
             // Pastes the Android clipboard into the game's focused text box, such as an addon's import box (#84).
             QuickMenuAction.PASTE -> {
                 val message = when {

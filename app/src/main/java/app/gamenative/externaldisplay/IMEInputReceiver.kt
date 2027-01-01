@@ -9,6 +9,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import app.gamenative.BuildConfig
 import app.gamenative.wow.debug.DevLog
 import app.gamenative.wow.input.ComposingText
@@ -258,6 +260,43 @@ class IMEInputReceiver(
         }
     }
 
+    /** Types saved account + Tab + password + Enter on the 1.12.1/1.18.1 login screen without logging secrets. */
+    fun typeLogin(account: String, password: String) {
+        typing.execute {
+            runCatching {
+                val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+                // Clear account box first in case WoW remembered an old account name.
+                sendKey(KeyEvent.KEYCODE_A, ctrl)
+                Thread.sleep(25)
+                sendKey(KeyEvent.KEYCODE_DEL)
+                Thread.sleep(40)
+                account.codePoints().toArray().forEach { cp ->
+                    sendCharacterToGame(cp)
+                    Thread.sleep(25)
+                }
+                Thread.sleep(80)
+                sendKey(KeyEvent.KEYCODE_TAB)
+                Thread.sleep(80)
+                sendKey(KeyEvent.KEYCODE_A, ctrl)
+                Thread.sleep(25)
+                sendKey(KeyEvent.KEYCODE_DEL)
+                Thread.sleep(40)
+                password.codePoints().toArray().forEach { cp ->
+                    sendCharacterToGame(cp)
+                    Thread.sleep(25)
+                }
+                Thread.sleep(80)
+                sendKey(KeyEvent.KEYCODE_ENTER)
+            }.onFailure { Timber.w(it, "IMEInputReceiver: failed during auto-login typing") }
+        }
+    }
+
+    private fun sendKey(keyCode: Int, metaState: Int = 0) {
+        xServer.keyboard.onKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, metaState))
+        Thread.sleep(15)
+        xServer.keyboard.onKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, keyCode, 0, metaState))
+    }
+
     private fun sendCharacterToGame(codePoint: Int) {
         val keyDispatch = if (codePoint < 0x80) charToKeyDispatch(codePoint.toChar()) else null
         if (keyDispatch == null) {
@@ -361,6 +400,16 @@ class IMEInputReceiver(
             requestFocus()
             val imm = displayContext.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
             imm?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+            if (Build.VERSION.SDK_INT >= 30) rootView?.windowInsetsController?.show(WindowInsets.Type.ime())
+            // Some OEM ROMs (e.g. HyperOS / Android 17) ignore SHOW_IMPLICIT on non-EditText views.
+            postDelayed({
+                val visible = ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                if (!visible && imeSessionActive && windowToken != null) {
+                    @Suppress("DEPRECATION")
+                    imm?.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
+                    if (Build.VERSION.SDK_INT >= 30) rootView?.windowInsetsController?.show(WindowInsets.Type.ime())
+                }
+            }, 180L)
             Timber.d("IMEInputReceiver: Requested to show keyboard")
         }
     }
