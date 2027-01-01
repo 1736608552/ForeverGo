@@ -167,9 +167,10 @@ function Slot.Skin(owner, icon)
 		hang(s, s.selected, box, -SELECTED_OUT)
 	else
 		s.mask:SetTexture(MASK_FILE, CLAMP, CLAMP)
-		s.shadow:Hide()
-		if not s.border:SetAtlas(OLD_RING) then s.border:SetTexture([[Interface\Minimap\MiniMap-TrackingBorder]]) end
-		if not s.selected:SetAtlas("talents-node-circle-red") then s.selected:SetTexture([[Interface\Buttons\CheckButtonHilight]]); s.selected:SetBlendMode("ADD") end
+		s.shadow:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_shadow]])
+		s.border:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_ring]])
+		s.selected:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_ring_selected]])
+		hang(s, s.shadow, box, -SHADOW_OUT)
 		s.hover:Hide()
 		hang(s, s.mask, box, 0)
 		hang(s, s.border, box, -OLD_RING_OUT)
@@ -197,7 +198,11 @@ end
 
 -- The frame: normal or pressed. Without the square art a square button has none.
 local function frameArt(s)
-	if not Slot.Native() or s.square and not squareNative then return end
+	if not Slot.Native() then
+		s.border:SetTexture(s.down and [[Interface\AddOns\ForeverGo\Art\slot_ring_pressed]] or [[Interface\AddOns\ForeverGo\Art\slot_ring]])
+		return
+	end
+	if s.square and not squareNative then return end
 
 	local art = s.square and SQUARE_ART or SLOT_ART
 	s.border:SetAtlas(s.down and art.pushed or art.normal)
@@ -408,7 +413,7 @@ function Slot.SkinAction(button)
 	local hotkey, count = button.HotKey or (overlay and overlay.HotKey), button.Count or (overlay and overlay.Count)
 	local icon = button.icon or button:CreateTexture(nil, "ARTWORK"); if _fg_wrap_region then _fg_wrap_region(icon) end; button.icon = icon
 	if button.IconMask then icon:RemoveMaskTexture(button.IconMask) end
-	icon:SetTexCoord(0, 1, 0, 1)
+	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	local s = Slot.Skin(button, icon)
 	s.action = true
 	if hotkey and _fg_wrap_region then _fg_wrap_region(hotkey) end

@@ -474,6 +474,18 @@ internal suspend fun prepareLaunch(
             app.gamenative.wow.LayoutBackup.backup(context, flavorDir)
         } else {
             BattleNetSignIn.load(context)?.let { BattleNetSignIn.ensureTurtleAccountName(gameRoot, it.email) }
+            // Keep Config.wtf gxResolution aligned with the X11 render buffer so 1.12.1 Line.lua / BeaconReader match 1:1.
+            val startRes = GameScreen.startSize(context, screenSize)
+            if (startRes.matches(Regex("\\d+x\\d+"))) {
+                val cfg = File(flavorDir, "WTF/Config.wtf")
+                if (cfg.isFile) {
+                    val lines = cfg.readLines().toMutableList()
+                    val idx = lines.indexOfFirst { it.trimStart().startsWith("SET gxResolution ", ignoreCase = true) }
+                    val entry = "SET gxResolution \"$startRes\""
+                    if (idx >= 0) lines[idx] = entry else lines.add(entry)
+                    cfg.writeText(lines.joinToString("\n", postfix = "\n"))
+                }
+            }
         }
         TouchAddonInstaller.sync(context, gameRoot, product, touch)
         app.gamenative.wow.debug.DebugReport.gameFolder = flavorDir

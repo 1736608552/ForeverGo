@@ -287,6 +287,14 @@ if not SetOverrideBindingItem then SetOverrideBindingItem = function() end end
 if not SetOverrideBindingMacro then SetOverrideBindingMacro = function() end end
 if not GetPhysicalScreenSize then
 	GetPhysicalScreenSize = function()
+		if GetCVar then
+			local ok, res = pcall(GetCVar, "gxResolution")
+			if ok and type(res) == "string" then
+				local _, _, rw, rh = string.find(res, "(%d+)x(%d+)")
+				rw, rh = tonumber(rw), tonumber(rh)
+				if rw and rh and rw > 0 and rh > 0 then return rw, rh end
+			end
+		end
 		local w = GetScreenWidth and GetScreenWidth() or 1280
 		local h = GetScreenHeight and GetScreenHeight() or 720
 		return w, h
@@ -840,6 +848,26 @@ local function _fg_false() return false end
 local function _fg_nil() return nil end
 local function _fg_zero() return 0 end
 
+local _FG_ATLAS_FALLBACK = {
+	["gamepad-actionbar-circleslot-border-normal"] = [[Interface\AddOns\ForeverGo\Art\slot_ring]],
+	["gamepad-actionbar-circleslot-border-pressed"] = [[Interface\AddOns\ForeverGo\Art\slot_ring_pressed]],
+	["gamepad-actionbar-circleslot-border-hover"] = [[Interface\AddOns\ForeverGo\Art\slot_ring_pressed]],
+	["gamepad-actionbar-circleslot-border-selected"] = [[Interface\AddOns\ForeverGo\Art\slot_ring_selected]],
+	["gamepad-actionbar-circleslot-iconframe-border"] = [[Interface\AddOns\ForeverGo\Art\slot_ring_selected]],
+	["gamepad-actionbar-circleslot-dropshadow"] = [[Interface\AddOns\ForeverGo\Art\slot_shadow]],
+	["talents-node-circle-yellow"] = [[Interface\AddOns\ForeverGo\Art\slot_ring]],
+	["talents-node-circle-red"] = [[Interface\AddOns\ForeverGo\Art\slot_ring_selected]],
+}
+
+local function _fg_set_atlas(self, name)
+	local tex = name and _FG_ATLAS_FALLBACK[name]
+	if tex and self.SetTexture then
+		self:SetTexture(tex)
+		return true
+	end
+	return false
+end
+
 local function _fg_apply_region_shims(obj)
 	if not obj.SetShown then obj.SetShown = _fg_set_shown end
 	if not obj.SetColorTexture and obj.SetTexture then
@@ -856,7 +884,7 @@ local function _fg_apply_region_shims(obj)
 	if not obj.IsProtected then obj.IsProtected = _fg_false end
 	if not obj.AddMaskTexture then obj.AddMaskTexture = _fg_noop end
 	if not obj.RemoveMaskTexture then obj.RemoveMaskTexture = _fg_noop end
-	if not obj.SetAtlas then obj.SetAtlas = _fg_false end
+	if not obj.SetAtlas then obj.SetAtlas = _fg_set_atlas end
 	if not obj.GetAtlas then obj.GetAtlas = _fg_nil end
 	if not obj.SetSnapToPixelGrid then obj.SetSnapToPixelGrid = _fg_noop end
 	if not obj.SetTexelSnappingBias then obj.SetTexelSnappingBias = _fg_noop end
@@ -931,6 +959,20 @@ local function _fg_apply_frame_shims(frame)
 	if not frame.SetMaxDebuffs then frame.SetMaxDebuffs = _fg_noop end
 	if not frame.SetHorizontalScroll then frame.SetHorizontalScroll = _fg_noop end
 	if not frame.GetHorizontalScroll then frame.GetHorizontalScroll = _fg_zero end
+	-- WoW 1.12.1 uses Model + CooldownFrameTemplate + CooldownFrame_SetTimer(cd, start, duration, enable).
+	if not frame.SetCooldown then
+		frame.SetCooldown = function(self, start, duration, enable)
+			if CooldownFrame_SetTimer then
+				pcall(CooldownFrame_SetTimer, self, start or 0, duration or 0, (enable == false or enable == 0) and 0 or 1)
+			end
+		end
+	end
+	if not frame.Clear then
+		frame.Clear = function(self)
+			if CooldownFrame_SetTimer then pcall(CooldownFrame_SetTimer, self, 0, 0, 0) end
+			if self.Hide then self:Hide() end
+		end
+	end
 	if not frame.HasScript then
 		frame.HasScript = function(self, kind)
 			if kind == "PreClick" or kind == "PostClick" then return true end
@@ -1051,6 +1093,17 @@ function _fg_wrap_frame(frame, isSecureBtn)
 			return _fg_wrap_region(origCreateFS(self, name, layer, inherits))
 		end
 	end
+	local tgetters = { "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetCheckedTexture", "GetDisabledTexture" }
+	local gi
+	for gi = 1, table.getn(tgetters) do
+		local gn = tgetters[gi]
+		local origGet = frame[gn]
+		if type(origGet) == "function" then
+			frame[gn] = function(self)
+				return _fg_wrap_region(origGet(self))
+			end
+		end
+	end
 	return frame
 end
 
@@ -1062,6 +1115,10 @@ if _orig_CreateFrame then
 		local ok, res = pcall(_orig_CreateFrame, frameType, name, parent, cleanTpl, id)
 		if ok and res then
 			f = res
+		elseif frameType == "Cooldown" then
+			-- WoW 1.12.1 implements cooldown spirals as Model + CooldownFrameTemplate.
+			ok, res = pcall(_orig_CreateFrame, "Model", name, parent, "CooldownFrameTemplate")
+			f = (ok and res) or _orig_CreateFrame("Frame", name, parent)
 		else
 			-- Fallback without template if a modern Blizzard template doesn't exist in 1.12.1.
 			ok, res = pcall(_orig_CreateFrame, frameType, name, parent)
@@ -1073,8 +1130,15 @@ if _orig_CreateFrame then
 	end
 end
 
--- Patch base widget metatables so pre-existing Blizzard frames (UIParent, Minimap, ChatFrame1, GameTooltip, etc.)
--- also expose modern Frame/Region/Texture/FontString/Button/Cooldown methods.
+-- Explicitly wrap pre-existing Blizzard frames because WoW 1.12.1 protects widget metatables (read-only).
+local _FG_BLIZZ_FRAMES = { "GameTooltip", "UIParent", "WorldFrame", "Minimap", "MinimapCluster", "ChatFrame1", "PlayerFrame", "TargetFrame" }
+local _bi
+for _bi = 1, table.getn(_FG_BLIZZ_FRAMES) do
+	local bf = getglobal(_FG_BLIZZ_FRAMES[_bi])
+	if bf then pcall(_fg_wrap_frame, bf, false) end
+end
+
+-- Best-effort metatable patch (guarded by pcall; silently skipped when 1.12.1 locks widget metatables).
 pcall(function()
 	if not _orig_CreateFrame then return end
 	local function patchMeta(obj, isFrame)

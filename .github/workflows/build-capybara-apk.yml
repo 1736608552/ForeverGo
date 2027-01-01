@@ -54,7 +54,7 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           touch app/src/main/assets/wow-session-bridge.exe
           touch app/src/main/assets/wow-screen-size.exe
-          ./gradlew testModernDebugUnitTest --no-daemon
+          ./gradlew testModernDebugUnitTest --no-daemon --no-configuration-cache
 
       - name: Install Android NDK
         run: |
@@ -188,12 +188,15 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版关键修复（`turtle-v0.1.0-alpha.22` — 修复 `Wheel.lua:181` XML 子控件未包装 `AddMaskTexture` 的问题）
-            - **已验证 `alpha.21` 通过了 `Wheel.lua:411`**：`button.icon` 已成功取到 1.12.1 动作按钮的 `$parentIcon` 贴图，一路推进到 `Wheel.lua:181: s.icon:AddMaskTexture(s.mask)`。
-            - **根治 `ForeverGo_Touch\Wheel.lua:181: attempt to call method 'AddMaskTexture' (a nil value)`**：
-              - 原因：`button.icon` 来自 Blizzard XML 模板创建的 `$parentIcon`（不是 `frame:CreateTexture`），而 WoW 1.12.1 不会让 `patchMeta` 改写原生 Texture metatable，因此 `_fg_wire_button_keys` 必须把所有 XML 子控件显式包一层 `_fg_wrap_region` / `_fg_wrap_frame`。
-              - 修复：将 `_fg_wrap_region` / `_fg_wrap_frame` 改为全局函数；`_fg_wire_button_keys` 对 `icon`/`Count`/`HotKey`/`Name`/`Border`/`Flash`/`NormalTexture`/`PushedTexture`/`HighlightTexture`/`CheckedTexture` 全部执行 `_fg_wrap_region`，对 `cooldown` 执行 `_fg_wrap_frame`；`_fg_dummy_mask` 补 `GetObjectType` 返回 `"MaskTexture"`；并在 `Wheel.lua` 的 `Slot.Skin` / `Slot.SkinAction` 入口兜底包装。
-            - **保留 `alpha.21` 全部能力**：模板剥离、`PreClick`/`PostClick` 虚拟化、2.0+ 全局 API 补齐、圆形边框回退、自动登录、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
+            ### 本版关键修复（`turtle-v0.1.0-alpha.23` — 按 1.12.1 真实 API 文档补齐冷却转盘、预置框体与原版 UI 质感）
+            - **已确认 `alpha.22` 通过 `luac5.4 -p`**：仅因 Gradle configuration-cache 序列化偶发失败，本版加上 `--no-configuration-cache`。
+            - **对齐 WoW 1.12.1 真实 API 文档（不再依赖无效的 `patchMeta`）**：
+              1. 显式包装 `GameTooltip`/`UIParent`/`WorldFrame`/`Minimap`/`MinimapCluster`/`ChatFrame1`/`PlayerFrame`/`TargetFrame` 与 `GetNormalTexture`/`GetPushedTexture`/`GetHighlightTexture`/`GetCheckedTexture`/`GetDisabledTexture`（因为 1.12.1 会锁定原生控件 metatable）。
+              2. `CreateFrame("Cooldown", ...)` 兼容回退到 `Model` + `CooldownFrameTemplate`，并把 `SetCooldown` / `Clear` 映射到 1.12.1 真实接口 `CooldownFrame_SetTimer(self, start, duration, enable)`。
+              3. **原版 UI 质感**：内置 4 张 128×128 抗锯齿深铜色圆形贴图（`slot_ring.tga` / `slot_ring_pressed.tga` / `slot_ring_selected.tga` / `slot_shadow.tga`）并通过 `SetAtlas` 映射到 ForeverGo 圆形技能轮盘与按钮（替代 1.12.1 小地图黄边）。
+              4. **恢复 Android 虚拟摇杆与按键**：修复 `GetPhysicalScreenSize()` 读取 `gxResolution` 并在 `WoWForeverScreen.kt` 同步水豚服的 `gxResolution`（此前停留在 `1024x768` 与实际 `1472x644` 渲染缓冲不一致，导致 `Line.lua` 像素宽度偏差、`BeaconReader` 解码失败从而隐藏了虚拟摇杆/跳跃/语音/互动键）。
+              5. 包含 `alpha.22` 对 `Wheel.lua:181`（XML 子控件显式 `_fg_wrap_region` 包装）的完整修复。
+            - **保留 `alpha.21` 全部能力**：模板剥离、`PreClick`/`PostClick` 虚拟化、2.0+ 全局 API 补齐、自动登录、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256

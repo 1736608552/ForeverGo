@@ -457,8 +457,18 @@ def transpile_lua(code, addon_name):
             1,
         )
         text = text.replace(
-            '\t\ts.border:SetAtlas(OLD_RING)\n\t\ts.selected:SetAtlas("talents-node-circle-red")',
-            '\t\tif not s.border:SetAtlas(OLD_RING) then s.border:SetTexture([[Interface\\Minimap\\MiniMap-TrackingBorder]]) end\n\t\tif not s.selected:SetAtlas("talents-node-circle-red") then s.selected:SetTexture([[Interface\\Buttons\\CheckButtonHilight]]); s.selected:SetBlendMode("ADD") end',
+            '\t\ts.shadow:Hide()\n\t\ts.border:SetAtlas(OLD_RING)\n\t\ts.selected:SetAtlas("talents-node-circle-red")',
+            '\t\ts.shadow:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\slot_shadow]])\n\t\ts.border:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\slot_ring]])\n\t\ts.selected:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\slot_ring_selected]])\n\t\thang(s, s.shadow, box, -SHADOW_OUT)',
+            1,
+        )
+        text = text.replace(
+            'if not Slot.Native() or s.square and not squareNative then return end',
+            'if not Slot.Native() then\n\t\ts.border:SetTexture(s.down and [[Interface\\AddOns\\ForeverGo\\Art\\slot_ring_pressed]] or [[Interface\\AddOns\\ForeverGo\\Art\\slot_ring]])\n\t\treturn\n\tend\n\tif s.square and not squareNative then return end',
+            1,
+        )
+        text = text.replace(
+            'icon:SetTexCoord(0, 1, 0, 1)',
+            'icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)',
             1,
         )
     return text
@@ -476,9 +486,7 @@ def main():
             sp = os.path.join(sdir, fn)
             dp = os.path.join(ddir, fn)
             if os.path.isdir(sp):
-                if os.path.exists(dp):
-                    shutil.rmtree(dp)
-                shutil.copytree(sp, dp)
+                shutil.copytree(sp, dp, dirs_exist_ok=True)
                 continue
             if not os.path.isfile(sp):
                 continue
