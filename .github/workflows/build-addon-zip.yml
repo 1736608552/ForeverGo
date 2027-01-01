@@ -31,13 +31,15 @@ jobs:
         run: |
           find app/src/main/assets/wow/addons_1120 -name '*.lua' -print0 | xargs -0 -n1 luac5.0 -p
           mkdir -p dist
+          # Ship the .dev hot-update guard inside the zip itself: without it TouchAddonInstaller
+          # overwrites ForeverGo* with the APK's bundled assets on every launch (and deletes extra files).
+          touch app/src/main/assets/wow/addons_1120/ForeverGo/.dev
           (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing)
           ls -lh dist/
 
-      # addon-v22: drop pfQuest / pfQuest-turtle / ShaguPlates / SUCC-bag / SortBags.
-      # Those master-snapshot third-party addons stalled the 1.12.1 AddOn-loading phase
-      # (FrameXML.log stopped at ShaguPlates/libs/libpredict.lua, ItemButtonTemplate errors,
-      # pfQuest's multi-thousand small files on FUSE). Keep only the verified-stable UI trio.
+      # addon-v22: slim FULL-UI to ForeverGo + DragonflightUI-Reforged + ModernSpellBook +
+      # ModernMapMarkers to cut FUSE file count on shared storage. Note: later reports showed
+      # deleting the whole Interface/ directory restores login; culprit is being bisected.
       - name: Build FULL UI bundle (ForeverGo + DragonflightUI-Reforged + ModernSpellBook + ModernMapMarkers)
         run: |
           mkdir -p bundle
@@ -59,6 +61,7 @@ jobs:
           fetch_addon "DragonflightUI-Reforged" "https://codeload.github.com/Stormhand-dev/DragonflightUI-Reforged/zip/refs/heads/main"
           fetch_addon "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
           fetch_addon "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
+          touch bundle/ForeverGo/.dev
           (cd bundle && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-FULL-UI-$TAG.zip" .)
           ls -lh dist/
 
@@ -72,7 +75,7 @@ jobs:
             dist/ForeverGo-addon-${{ env.TAG }}.zip
             dist/ForeverGo-FULL-UI-${{ env.TAG }}.zip
           body: |
-            包含两个压缩包，解压到 `/sdcard/Capybara 1.18.1/Interface/AddOns/` 后输入 `/reload` 生效（需存在 `ForeverGo/.dev` 文件防覆盖）：
+            包含两个压缩包，解压到 `/sdcard/Capybara 1.18.1/Interface/AddOns/` 后**先完全杀掉 App 再重新启动游戏**（压缩包已内置 `ForeverGo/.dev` 防空包覆盖；若 `Interface` 下有旧第三方插件残留，先清理旧目录）：
             - **`ForeverGo-FULL-UI-${{ env.TAG }}.zip`（一键完整现代 UI 整合包）**：ForeverGo 4 件套 + `DragonflightUI-Reforged`（巨龙时代风格头像/目标/小地图/施法条/经验条/边框）+ `ModernSpellBook`（正式服中文搜索技能书/天赋）+ `ModernMapMarkers`（世界地图副本/船只/飞艇标记）。**首次使用请直接下这个！** 装完在 DragonflightUI-Reforged 设置里关掉 `bars`、`micro`、`chat` 即可。
             - **`ForeverGo-addon-${{ env.TAG }}.zip`（约 400 KB 轻量热更包）**：仅 ForeverGo 4 件套，用于后续快速热更。
             - **addon-v22 修复**：移除导致 1.12.1 卡载入进度条的 `pfQuest` / `pfQuest-turtle` / `ShaguPlates` / `SUCC-bag` / `SortBags`（并删除无效的 `SetCVar("scriptMemory","0")`）；同时保留 addon-v20/v21 的技能圈 LootAll/Interact、Beacon bit 19、状态驱动、网格模式与钓鱼修复。若已在用 FULL-UI，解压前请先清空旧 `Interface/AddOns/` 下这几个目录。
