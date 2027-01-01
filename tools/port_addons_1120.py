@@ -698,7 +698,7 @@ end)'''
     if addon_name == "ForeverGo_Touch" and 'local MAIN_BARS = { "MainActionBar",' in text and "_fg_polish_1120" not in text:
         polish = '''
 -- _fg_polish_1120: Bring stock 1.12.1 Player/Target/Pet bars & Minimap closer to official home 1.jpg.
-do
+(function()
 	local function addBarText(bar, size)
 		if not bar or bar._fgTxt then return end
 		local pct = bar:CreateFontString(nil, "OVERLAY")
@@ -785,7 +785,7 @@ do
 			end
 		end
 	end)
-end
+end)()
 '''
         text = text + polish
     # 11. In Beacon.lua, guard `ns.Wheel.Shown` so Beacon keeps painting even if Wheel load is interrupted.

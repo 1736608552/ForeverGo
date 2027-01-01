@@ -1821,7 +1821,7 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and
 end
 
 -- _fg_polish_1120: Bring stock 1.12.1 Player/Target/Pet bars & Minimap closer to official home 1.jpg.
-do
+(function()
 	local function addBarText(bar, size)
 		if not bar or bar._fgTxt then return end
 		local pct = bar:CreateFontString(nil, "OVERLAY")
@@ -1908,4 +1908,4 @@ do
 			end
 		end
 	end)
-end
+end)()

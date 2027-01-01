@@ -206,7 +206,7 @@ jobs:
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.38` — 双包 + **`.dev` 插件热更新（以后改 UI 10 秒出 zip + `/reload` 3 秒生效！）** + 对齐官方 `home 1.jpg` 头像百分比/数值、小地图时钟/FPS/坐标、宠物环图标、轮盘动作条直显）
+            ### 本版变更（`turtle-v0.1.0-alpha.39` — 双包 + **`.dev` 插件热更新（以后改 UI 10 秒出 zip + `/reload` 3 秒生效！）** + 对齐官方 `home 1.jpg` 头像百分比/数值、小地图时钟/FPS/坐标、宠物环图标、轮盘动作条直显）
             - **提速神器（`.dev` 热更开关）**：在 `/sdcard/Capybara 1.18.1/Interface/AddOns/ForeverGo/` 下新建空文件 `.dev`，以后 App 启动不再覆盖你的 `AddOns`，我只需 push `addon-*` 标签（**10 秒**打出 380 KB 插件 zip），你解压覆盖 + 游戏内 `/reload` **3 秒生效**，彻底告别 15 分钟重编 APK！
             - **包含 `alpha.37` 全部修复**：补齐 `C_ActionBar` 8 个方法、`Wheel.lua` 无条件刷新动作条图标/冷却/`alpha=1`、`S.FromSlot` 兼容 `kind == "action"`、`Spellbook` 深灰蓝底 + 原生关闭按钮。
             - **对齐官方 `home 1.jpg` 视觉精修**：
