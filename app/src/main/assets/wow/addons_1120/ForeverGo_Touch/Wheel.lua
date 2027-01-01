@@ -900,6 +900,7 @@ ns.Slotless.Release(main)
 main:SetAttribute("type", "macro")
 main:SetAttribute("macrotext", CTX_MACRO.none)
 main.icon = Slot.Skin(main).icon
+if _fg_set_round_icon then _fg_set_round_icon(main.icon, [[Interface\Icons\Ability_SteelMelee]]) end
 Wheel.main = main
 header:SetFrameRef("main", main)
 
@@ -1037,7 +1038,7 @@ for _, kind in ipairs({ "enemy", "friend", "clear" }) do
 	elseif TARGET_ART[kind] and Slot.Atlas(TARGET_ART[kind]) then
 		button.icon:SetAtlas(TARGET_ART[kind])
 	else
-		button.icon:SetTexture(TARGET_FALLBACK[kind] or CLEAR_ICON)
+		if _fg_set_round_icon then _fg_set_round_icon(button.icon, TARGET_FALLBACK[kind] or CLEAR_ICON) else button.icon:SetTexture(TARGET_FALLBACK[kind] or CLEAR_ICON) end
 	end
 	targets[kind] = button
 	local x, y = Wheel.TargetOffset(kind)
@@ -1530,6 +1531,10 @@ local function syncDrivers()
 	-- Per button and dot, so Edit Mode's and the cursor's force-show keep the counts.
 	for i, button in ipairs(buttons) do RegisterStateDriver(button, "visibility", slotShown(i, geo) and "show" or "hide") end
 	for p, dot in ipairs(dots) do RegisterStateDriver(dot, "visibility", (geo.pages > 1 and p <= geo.pages) and "show" or "hide") end
+	for _, kind in ipairs({ "enemy", "friend", "clear" }) do
+		local tb, tp = targets[kind], ns.Place("target:" .. kind)
+		if tb then tb:SetShown(wheelOn() and (not tp or tp.visible ~= false)) end
+	end
 	header:SetAttribute("flick", (GetCVarBool("lockActionBars") and not editing) and 1 or 0)
 	header:SetAttribute("lock", (ns.Get("lockButtons") and not editing) and 1 or 0)
 	header:SetAttribute("holdMove", (ns.Get("wheelHoldMove") and not editing) and 1 or 0)

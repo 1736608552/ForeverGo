@@ -455,10 +455,31 @@ local function updatePet()
 	SetPortraitTexture(petFace.icon, "pet", petFace.square)
 	for i, button in pairs(pet) do
 		pcall(button.UpdateButtonState, button)
-		local name, _, texture, isToken = GetPetActionInfo(i)
+		local bname = button.GetName and button:GetName()
+		if bname then
+			local nt2 = _G[bname .. "NormalTexture2"]
+			if nt2 then nt2:SetTexture(nil); nt2:Hide() end
+			local acable = _G[bname .. "AutoCastable"]
+			if acable then acable:Hide() end
+		end
+		if button.SetNormalTexture then button:SetNormalTexture("") end
+		if button.SetPushedTexture then button:SetPushedTexture("") end
+		local name, _, texture, isToken, isActive, autoCastAllowed, autoCastEnabled = GetPetActionInfo(i)
 		if isToken and texture and _G[texture] then texture = _G[texture] end
 		if texture and button.icon then
 			if _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+		end
+		if not Slot.Secret(isActive) then Slot.Selected(button, isActive == 1 or isActive == true) end
+		if bname then
+			local ac = _G[bname .. "AutoCast"]
+			if ac then
+				if autoCastEnabled == 1 or autoCastEnabled == true then
+					ac:ClearAllPoints(); ac:SetPoint("CENTER", button, "CENTER", 0, 0)
+					ac:Show()
+				else
+					ac:Hide()
+				end
+			end
 		end
 		if not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
 		Slot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
@@ -1242,7 +1263,7 @@ local function keyFace(holder, art)
 	face:EnableMouse(false)
 	face:SetPoint("CENTER")
 	local icon = Slot.Skin(face).icon
-	if art.atlas and (hasAtlas(art.atlas) or not art.texture) then icon:SetAtlas(art.atlas) else icon:SetTexture(art.texture) crop(icon) end
+	if art.atlas and hasAtlas(art.atlas) then icon:SetAtlas(art.atlas) elseif _fg_set_round_icon then _fg_set_round_icon(icon, art.texture) else icon:SetTexture(art.texture); crop(icon) end
 
 	return face
 end

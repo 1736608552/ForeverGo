@@ -593,6 +593,21 @@ end)'''
         )
         if old_tvis in text:
             text = text.replace(old_tvis, new_tvis, 1)
+        text = text.replace(
+            'button.icon:SetTexture(TARGET_FALLBACK[kind] or CLEAR_ICON)',
+            'if _fg_set_round_icon then _fg_set_round_icon(button.icon, TARGET_FALLBACK[kind] or CLEAR_ICON) else button.icon:SetTexture(TARGET_FALLBACK[kind] or CLEAR_ICON) end',
+            1,
+        )
+        text = text.replace(
+            'main.icon = Slot.Skin(main).icon\nWheel.main = main',
+            'main.icon = Slot.Skin(main).icon\nif _fg_set_round_icon then _fg_set_round_icon(main.icon, [[Interface\\Icons\\Ability_SteelMelee]]) end\nWheel.main = main',
+            1,
+        )
+        text = text.replace(
+            '\tfor p, dot in ipairs(dots) do RegisterStateDriver(dot, "visibility", (geo.pages > 1 and p <= geo.pages) and "show" or "hide") end',
+            '\tfor p, dot in ipairs(dots) do RegisterStateDriver(dot, "visibility", (geo.pages > 1 and p <= geo.pages) and "show" or "hide") end\n\tfor _, kind in ipairs({ "enemy", "friend", "clear" }) do\n\t\tlocal tb, tp = targets[kind], ns.Place("target:" .. kind)\n\t\tif tb then tb:SetShown(wheelOn() and (not tp or tp.visible ~= false)) end\n\tend',
+            1,
+        )
     # 10b. In Buttons.lua on 1.12.1, wire real OnClick handlers because SecureHandler snippets are no-ops.
     if addon_name == "ForeverGo_Touch" and 'local gameMenu = CreateFrame("Button", "ForeverGoGameMenu", UIParent, "SecureHandlerClickTemplate")' in text:
         text = text.replace(
@@ -682,10 +697,31 @@ end)'''
 \tend'''
         new_pet_upd = '''\tfor i, button in pairs(pet) do
 \t\tpcall(button.UpdateButtonState, button)
-\t\tlocal name, _, texture, isToken = GetPetActionInfo(i)
+\t\tlocal bname = button.GetName and button:GetName()
+\t\tif bname then
+\t\t\tlocal nt2 = _G[bname .. "NormalTexture2"]
+\t\t\tif nt2 then nt2:SetTexture(nil); nt2:Hide() end
+\t\t\tlocal acable = _G[bname .. "AutoCastable"]
+\t\t\tif acable then acable:Hide() end
+\t\tend
+\t\tif button.SetNormalTexture then button:SetNormalTexture("") end
+\t\tif button.SetPushedTexture then button:SetPushedTexture("") end
+\t\tlocal name, _, texture, isToken, isActive, autoCastAllowed, autoCastEnabled = GetPetActionInfo(i)
 \t\tif isToken and texture and _G[texture] then texture = _G[texture] end
 \t\tif texture and button.icon then
 \t\t\tif _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+\t\tend
+\t\tif not Slot.Secret(isActive) then Slot.Selected(button, isActive == 1 or isActive == true) end
+\t\tif bname then
+\t\t\tlocal ac = _G[bname .. "AutoCast"]
+\t\t\tif ac then
+\t\t\t\tif autoCastEnabled == 1 or autoCastEnabled == true then
+\t\t\t\t\tac:ClearAllPoints(); ac:SetPoint("CENTER", button, "CENTER", 0, 0)
+\t\t\t\t\tac:Show()
+\t\t\t\telse
+\t\t\t\t\tac:Hide()
+\t\t\t\tend
+\t\t\tend
 \t\tend
 \t\tif not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
 \t\tSlot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
@@ -707,6 +743,12 @@ end)'''
         text = text.replace(
             '\ticon:SetTexture(spec.icon)\n\t-- A white glyph, gold on the black disc.\n\tif spec.glyph then return icon:SetVertexColor(1, 0.82, 0) end\n\tcrop(icon)',
             '\tif spec.glyph then icon:SetTexture(spec.icon); return icon:SetVertexColor(1, 0.82, 0) end\n\tif _fg_set_round_icon then _fg_set_round_icon(icon, spec.icon) else icon:SetTexture(spec.icon); crop(icon) end',
+            1,
+        )
+        # Clip Jump / Chat Bubble key faces into perfect circles inside their bronze ring (fixes square orange wing button!).
+        text = text.replace(
+            'if art.atlas and (hasAtlas(art.atlas) or not art.texture) then icon:SetAtlas(art.atlas) else icon:SetTexture(art.texture) crop(icon) end',
+            'if art.atlas and hasAtlas(art.atlas) then icon:SetAtlas(art.atlas) elseif _fg_set_round_icon then _fg_set_round_icon(icon, art.texture) else icon:SetTexture(art.texture); crop(icon) end',
             1,
         )
     # 10c. In Hud.lua on 1.12.1, overlay home-1.jpg-style HP/MP % + values on PlayerFrame/TargetFrame/PetFrame,
@@ -957,6 +999,11 @@ end'''
         text = text.replace(
             'local function wholeHeight(y)\n\tlocal room, best = avail(), nil\n\tfor i = 1, _fg_len(bounds) do\n\t\tlocal bottom = bounds[i]\n\t\tif bottom <= y + room + 0.01 and bottom > y + 0.01 then best = bottom end\n\tend\n\n\treturn best and best - y or room\nend',
             'local function wholeHeight(y)\n\treturn avail()\nend',
+            1,
+        )
+        text = text.replace(
+            'QUEST_WATCH_QUEST_READY or "Ready for turn-in"',
+            'QUEST_WATCH_QUEST_READY or "可交任务"',
             1,
         )
     # 13. Lua 5.0 enforces a 32-upvalue limit per function (luac5.4 allows 60).

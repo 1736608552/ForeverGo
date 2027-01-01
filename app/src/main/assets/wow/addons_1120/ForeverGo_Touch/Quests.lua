@@ -181,7 +181,7 @@ function api.Lines(quest)
 	local level = tonumber(quest.level)
 	local out = { title = (level and level > 0 and ("[" .. level .. "] ") or "") .. (quest.title or ""), rows = {} }
 	if quest.complete then
-		out.rows[1] = { text = QUEST_WATCH_QUEST_READY or "Ready for turn-in", ready = true }
+		out.rows[1] = { text = QUEST_WATCH_QUEST_READY or "可交任务", ready = true }
 		return out
 	end
 
