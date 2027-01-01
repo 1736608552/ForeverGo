@@ -1168,13 +1168,17 @@ local function placeAura(frame, rect, W)
 	if not frame.auraFrames then
 		if IsAddOnLoaded and (IsAddOnLoaded("DragonflightUI-Reforged") or IsAddOnLoaded("DragonflightReloaded")) then return end
 		if frame.SetClampedToScreen then frame:SetClampedToScreen(false) end
-		if frame.SetScale then frame:SetScale(0.85) end
+		if frame.SetScale then frame:SetScale(0.68) end
 		local isDebuff = (frame == _G.DebuffFrame)
-		local offX, offY = -ns.Dp(255) / 0.85, (isDebuff and -ns.Dp(48) or -ns.Dp(6)) / 0.85
+		local offX, offY = -ns.Dp(255) / 0.68, (isDebuff and -ns.Dp(40) or -ns.Dp(6)) / 0.68
 		local _pt, _rel, _rp, _px, _py = frame:GetPoint(1)
 		if _pt ~= "TOPRIGHT" or _rel ~= UIParent or _rp ~= "TOPRIGHT" or not _px or not _py or math.abs(_px - offX) > 2 or math.abs(_py - offY) > 2 then
 			frame:ClearAllPoints()
 			frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", offX, offY)
+		end
+		for _bi = 0, 23 do
+			local _bb = _G["BuffButton" .. _bi]
+			if _bb and _bb.SetScale then _bb:SetScale(1.0) end
 		end
 		return
 	end
