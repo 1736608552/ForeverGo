@@ -10,9 +10,9 @@ if not (ns and ns.app) then return end
 
 -- Drawn in the units of Blizzard's 260-wide tracker shown 160 dp wide, so the stock fonts keep the clipped tracker's size.
 local TRACKER_W, TRACKER_DP = 260, 160
-local BAR_DP, MIN_THUMB_DP = 4, 14
+local BAR_DP, MIN_THUMB_DP = 2.5, 14
 -- TOGGLE_DP: ObjectiveTrackerModuleMinimizeButtonTemplate's 16 tracker units.
-local W_DP, HEADER_DP, ROW_DP, GAP_DP, ITEM_DP, ICON_DP, TOGGLE_DP = 150, 20, 28, 6, 26, 10, 10
+local W_DP, HEADER_DP, ROW_DP, GAP_DP, ITEM_DP, ICON_DP, TOGGLE_DP = 150, 18, 18, 3, 26, 10, 10
 -- The header atlas has transparent side margins; the art overshoots the box on both sides so the dark bar spans the title's first
 -- letter and the toggle (ponytail: fixed guess, read the atlas margins if Blizzard changes the art).
 local HIT_DP, TOGGLE_PAD_DP, ART_OVERSHOOT_DP = 32, 4, 14
@@ -497,7 +497,7 @@ end
 local strip = CreateFrame("Frame", nil, box)
 local track, thumb = strip:CreateTexture(nil, "ARTWORK"), strip:CreateTexture(nil, "OVERLAY")
 api.bar = { strip = strip, track = track, thumb = thumb }
-for _, t in ipairs({ { track, "track", 0.5, 0.35 }, { thumb, "thumb", 0.9, 0.75 } }) do
+for _, t in ipairs({ { track, "track", 0.5, 0.25 }, { thumb, "thumb", 0.9, 0.45 } }) do
 	if hasAtlas(BAR_ATLASES[t[2]]) then t[1]:SetAtlas(BAR_ATLASES[t[2]]) else t[1]:SetColorTexture(t[3], t[3], t[3], t[4] * (t[2] == "track" and 0.4 or 1)) end
 end
 strip:SetWidth(dp(BAR_DP))
@@ -527,13 +527,7 @@ end
 
 -- The tallest view from y that ends on a row's bottom edge. A row taller than the room is cut, there is nothing else to show.
 local function wholeHeight(y)
-	local room, best = avail(), nil
-	for i = 1, _fg_len(bounds) do
-		local bottom = bounds[i]
-		if bottom <= y + room + 0.01 and bottom > y + 0.01 then best = bottom end
-	end
-
-	return best and best - y or room
+	return avail()
 end
 
 function api.ScrollTo(y)

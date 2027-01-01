@@ -10,7 +10,7 @@ local TRACKER_W, TRACKER_W_DP = 260, 160
 local PLAYER_W_DP = 170
 -- The pet frame's width: small enough to sit between the player frame and the quest column. It is a managed frame in
 -- PlayerFrame's bottom container (moves are put back), so only its scale changes, as Blizzard's own "Frame Size" does.
-local PET_W_DP = 60
+local PET_W_DP = 80
 -- The camera cutout sits on the left edge at mid height (about 181-203 dp). Boxes ending above CUTOUT_TOP_DP skip its inset.
 local CORNER_L_DP, CUTOUT_TOP_DP = 10, 175
 local UNIT_W, UNIT_H = 232, 100
@@ -1244,6 +1244,7 @@ applyChrome = function()
 			captureChrome(petFrame)
 			-- Moved in the active layout, it is on UIParent and a scale alone shrinks its offsets toward that anchor: placed
 			-- in the rect under the player instead. In its default spot only the scale changes.
+			if petFrame.GetParent and petFrame:GetParent() ~= UIParent and petFrame.SetParent then petFrame:SetParent(UIParent) end
 			if not ns.MoveBlizz(petFrame, "TOPLEFT", pet.l, -pet.t, pet.w / petFrame:GetWidth()) then ns.Raw(petFrame, "SetScale", pet.scale) end
 		end
 		-- A fixed scale: the live height is 0 or a sliver solo and grows per member (and is stale on GROUP_ROSTER_UPDATE).

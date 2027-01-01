@@ -581,6 +581,18 @@ end'''
             'ns.Listen("UNIT_PET", request)\nfor _, event in ipairs(ns.app.fishing and { "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end',
             1,
         )
+        # In WoW 1.12.1 PetFrame is parented to PlayerFrame, so MoveBlizz divides by frame:GetScale() instead of effective scale
+        # and pushes PetFrame down onto Quests. Reparent to UIParent before moving so it sits cleanly between PlayerFrame and Quests.
+        text = text.replace(
+            'if not ns.MoveBlizz(petFrame, "TOPLEFT", pet.l, -pet.t, pet.w / petFrame:GetWidth()) then ns.Raw(petFrame, "SetScale", pet.scale) end',
+            'if petFrame.GetParent and petFrame:GetParent() ~= UIParent and petFrame.SetParent then petFrame:SetParent(UIParent) end\n\t\t\tif not ns.MoveBlizz(petFrame, "TOPLEFT", pet.l, -pet.t, pet.w / petFrame:GetWidth()) then ns.Raw(petFrame, "SetScale", pet.scale) end',
+            1,
+        )
+        text = text.replace(
+            'local PET_W_DP = 60',
+            'local PET_W_DP = 80',
+            1,
+        )
     # 12b. Guard IsMouseOver() in Bags.lua on raw Blizzard container frames.
     if addon_name == "ForeverGo_Touch" and 'for _, frame in ipairs(frames) do if frame:IsMouseOver() then gear.bags, gear.char = nil, nil end end' in text:
         text = text.replace(
@@ -593,11 +605,34 @@ end'''
             'local hit = button and button.IsMouseOver and button:IsMouseOver()',
             1,
         )
-    # 12c. In Quests.lua, WoW 1.12.1 GetQuestLogTitle returns 6 values (no quest id at index 8).
+    # 12c. In Quests.lua:
+    #      - WoW 1.12.1 GetQuestLogTitle returns 6 values (no quest id at index 8).
+    #      - Tighten ROW_DP / GAP_DP / BAR_DP and soften scrollbar alpha for 1.12.1 small font.
+    #      - Return full avail() from wholeHeight() so rows 3..N aren't hidden leaving blank space.
     if addon_name == "ForeverGo_Touch" and 'local title, level, _, header, _, complete, _, id = call(GetQuestLogTitle, index)' in text:
         text = text.replace(
             'local title, level, _, header, _, complete, _, id = call(GetQuestLogTitle, index)',
             'local title, level, _, header, _, complete, _, id = call(GetQuestLogTitle, index)\n\tid = id or index',
+            1,
+        )
+        text = text.replace(
+            'local BAR_DP, MIN_THUMB_DP = 4, 14',
+            'local BAR_DP, MIN_THUMB_DP = 2.5, 14',
+            1,
+        )
+        text = text.replace(
+            'local W_DP, HEADER_DP, ROW_DP, GAP_DP, ITEM_DP, ICON_DP, TOGGLE_DP = 150, 20, 28, 6, 26, 10, 10',
+            'local W_DP, HEADER_DP, ROW_DP, GAP_DP, ITEM_DP, ICON_DP, TOGGLE_DP = 150, 18, 18, 3, 26, 10, 10',
+            1,
+        )
+        text = text.replace(
+            '{ { track, "track", 0.5, 0.35 }, { thumb, "thumb", 0.9, 0.75 } }',
+            '{ { track, "track", 0.5, 0.25 }, { thumb, "thumb", 0.9, 0.45 } }',
+            1,
+        )
+        text = text.replace(
+            'local function wholeHeight(y)\n\tlocal room, best = avail(), nil\n\tfor i = 1, _fg_len(bounds) do\n\t\tlocal bottom = bounds[i]\n\t\tif bottom <= y + room + 0.01 and bottom > y + 0.01 then best = bottom end\n\tend\n\n\treturn best and best - y or room\nend',
+            'local function wholeHeight(y)\n\treturn avail()\nend',
             1,
         )
     # 13. Lua 5.0 enforces a 32-upvalue limit per function (luac5.4 allows 60).
