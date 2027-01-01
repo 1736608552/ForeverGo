@@ -206,11 +206,11 @@ jobs:
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.33` — 双包 + 修复 `Hud.lua:229 GetRect`、打通 1.12.1 原生底栏隐藏、补齐任务框 `id` 与背包/光环 `IsMouseOver` 保护）
-            - **已验证 `alpha.32`**：`Spellbook.lua` / `EditBar.lua` / `EditMode.lua` / `GridEdit.lua` / `GridChoose.lua` / `Windows.lua` / `Bags.lua` / `BagSlots.lua` 全部无报错通过，实机帧率 **202 FPS / 27°C**！
-            - **修复 `Hud.lua:229: attempt to call method 'GetRect' (a nil value)`**：`MinimapCluster:GetChildren()` 返回的原生子框架未经过 `_fg_wrap_frame`，调用前现自动补包装并做方法存在性保护。
-            - **修复 1.12.1 原生底栏 `MainMenuBar` 未实际隐藏的问题**：`Hud.lua` 原 `park()` 依赖 1.12.1 不存在的 `SecureHandler` 与 `RegisterStateDriver`（均为 no-op），现直接将 `MainMenuBar` 等原生条重挂到隐藏容器上，与原版手机界面（`home 1.jpg`）对齐；退出或关闭开关时可无损还原。
-            - **提前修复 `Quests.lua:105` / `Bags.lua:413,483` / `Hud.lua:1070,1579`**：1.12.1 的 `GetQuestLogTitle` 仅返回 6 个值（`id` 补回退为 `index`），避免任务框匹配异常；补齐 `IsMouseOver` / `GetRect` 保护；扩展 `Compat1120.lua` 预包装原生框架列表（`PetFrame`、`BuffFrame`、`DebuffFrame`、`LootFrame`、`CastingBarFrame`、`MainMenuBar` 等）。
+            ### 本版变更（`turtle-v0.1.0-alpha.34` — 双包 + 补齐 `GetStringHeight` / `SetFontObject` / `SetGradient` 垫片，并让任务框自动避让宠物头像）
+            - **已验证 `alpha.33` 重大突破**：实机帧率 **306.8 FPS / 23°C**！原生底部动作条 `MainMenuBar` 已**完全隐藏**，精简聊天栏、语音/气泡、技能轮盘、宠物环、小地图与左上角 `Quests · 9` 标题已全部呈现，几乎与原版 `home 1.jpg` 一致！
+            - **修复 `Quests.lua:423: attempt to call method 'GetStringHeight' (a nil value)`**：在 `Compat1120.lua` 补齐 `GetStringHeight`（优先读 `GetHeight()`，若为 0/nil 则按字号与宽度估算折行高度），同时补齐 `GetLineHeight` / `GetNumLines` / `GetWrappedWidth` / `GetUnboundedStringWidth` / `SetFormattedText`。
+            - **提前兼容 `Hub.lua` 与 `Hud.lua` 后续调用**：包装 `SetFontObject`（支持字符串字体名）与 `SetGradient`（兼容 `CreateColor` 表参数转为 `SetGradientAlpha`）。
+            - **优化左上角布局**：有宠物时 `Quests` 任务框自动从 `PetFrame` 下方开始（并监听 `UNIT_PET` 自动刷新），避免两者重叠。
             - **双包同时发布**：默认包名 `app.wowforeverytouch.dev`（可覆盖升级）与定制包名 `com.seayoo.ggd`（独立安装），固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-*.apk

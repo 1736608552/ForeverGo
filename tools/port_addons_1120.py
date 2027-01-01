@@ -570,6 +570,17 @@ end'''
             'if _fg_wrap_frame then _fg_wrap_frame(f, false) end\n\t\t\tlocal l, b, w, h = f.GetRect and f:GetRect() or nil',
             1,
         )
+        # Keep Quests box clear below PetFrame when a pet is active in 1.12.1.
+        text = text.replace(
+            'local columnTop = grouped and tabs.b + g.gap or player.b + g.gap',
+            'local columnTop = grouped and tabs.b + g.gap or (UnitExists("pet") and pet.h > 0 and pet.b or player.b) + g.gap',
+            1,
+        )
+        text = text.replace(
+            'for _, event in ipairs(ns.app.fishing and { "UNIT_PET", "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end',
+            'ns.Listen("UNIT_PET", request)\nfor _, event in ipairs(ns.app.fishing and { "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end',
+            1,
+        )
     # 12b. Guard IsMouseOver() in Bags.lua on raw Blizzard container frames.
     if addon_name == "ForeverGo_Touch" and 'for _, frame in ipairs(frames) do if frame:IsMouseOver() then gear.bags, gear.char = nil, nil end end' in text:
         text = text.replace(

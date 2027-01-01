@@ -354,7 +354,7 @@ function ns.HudRects()
 	local focus = box(math.max(target.l, g.L + ns.Dp(_HC.TRACKER_W_DP) + g.gap), tabs.b + g.gap, pw, ph)
 	-- Solo there are no tabs: the tracker starts right under the player.
 	local grouped = not split() and IsInGroup and IsInGroup()
-	local columnTop = grouped and tabs.b + g.gap or player.b + g.gap
+	local columnTop = grouped and tabs.b + g.gap or (UnitExists("pet") and pet.h > 0 and pet.b or player.b) + g.gap
 	local tracker = box(trackerL, columnTop, ns.Dp(_HC.TRACKER_W_DP), stickTop - g.gap - columnTop)
 	local party = box(g.L, columnTop, tracker.w, tracker.h)
 	party.scale = ns.HudGroupScale() / 100
@@ -476,7 +476,8 @@ ns.Listen("FWT_ENABLED", request)
 ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or key == "wheel" or string.find(key, "^hud") then request() end end)
 ns.Listen("FWT_SCREEN", request)
 -- Upright the frames make room for a pet and a focus only while there is one.
-for _, event in ipairs(ns.app.fishing and { "UNIT_PET", "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end
+ns.Listen("UNIT_PET", request)
+for _, event in ipairs(ns.app.fishing and { "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end
 ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and string.lower(name) == "inputdeviceinterfacestyle" then request() end end)
 
 -- BagsBar and MicroMenuContainer stay parked on a hidden frame while the HUD is on; the Menu sheet and the Bags button replace

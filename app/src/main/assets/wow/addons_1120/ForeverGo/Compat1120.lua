@@ -898,6 +898,34 @@ local function _fg_get_size(self)
 	return (self.GetWidth and self:GetWidth() or 0), (self.GetHeight and self:GetHeight() or 0)
 end
 
+local function _fg_get_line_height(self)
+	local fh = 12
+	if self.GetFont then
+		local ok, _, size = pcall(self.GetFont, self)
+		if ok and type(size) == "number" and size > 0 then fh = size end
+	end
+	return fh * 1.25
+end
+
+local function _fg_get_string_height(self)
+	if self.GetHeight then
+		local ok, h = pcall(self.GetHeight, self)
+		if ok and type(h) == "number" and h > 0 then return h end
+	end
+	local text = self.GetText and self:GetText()
+	if not text or text == "" then return 0 end
+	local lineH = _fg_get_line_height(self)
+	local lines = 1
+	local _, nl = string.gsub(tostring(text), "\n", "\n")
+	lines = lines + (nl or 0)
+	local sw = self.GetStringWidth and self:GetStringWidth() or 0
+	local bw = self.GetWidth and self:GetWidth() or 0
+	if bw > 0 and sw > bw then
+		lines = math.max(lines, math.ceil(sw / bw))
+	end
+	return lines * lineH
+end
+
 local function _fg_noop() end
 local function _fg_false() return false end
 local function _fg_nil() return nil end
@@ -966,6 +994,37 @@ local function _fg_apply_region_shims(obj)
 		end
 	end
 	if not obj.GetAtlas then obj.GetAtlas = _fg_nil end
+	if not obj.GetStringHeight then obj.GetStringHeight = _fg_get_string_height end
+	if not obj.GetLineHeight then obj.GetLineHeight = _fg_get_line_height end
+	if not obj.GetNumLines then obj.GetNumLines = function() return 1 end end
+	if not obj.GetWrappedWidth and obj.GetStringWidth then obj.GetWrappedWidth = obj.GetStringWidth end
+	if not obj.GetUnboundedStringWidth and obj.GetStringWidth then obj.GetUnboundedStringWidth = obj.GetStringWidth end
+	if not obj.SetFormattedText and obj.SetText then
+		obj.SetFormattedText = function(self, fmt, ...)
+			local ok, s = pcall(string.format, tostring(fmt or ""), unpack(arg or {}))
+			if ok then self:SetText(s) end
+		end
+	end
+	if obj.SetFontObject then
+		local origSetFO = obj.SetFontObject
+		obj.SetFontObject = function(self, fo)
+			if type(fo) == "string" then fo = getglobal(fo) end
+			if fo then pcall(origSetFO, self, fo) end
+		end
+	end
+	if obj.SetGradient then
+		local origSetGrad = obj.SetGradient
+		local origSetGradA = obj.SetGradientAlpha
+		obj.SetGradient = function(self, orient, c1, c2, b1, r2, g2, b2)
+			if type(c1) == "table" and type(c2) == "table" then
+				if origSetGradA then
+					return pcall(origSetGradA, self, orient, c1.r or 1, c1.g or 1, c1.b or 1, c1.a or 1, c2.r or 1, c2.g or 1, c2.b or 1, c2.a or 1)
+				end
+				return pcall(origSetGrad, self, orient, c1.r or 1, c1.g or 1, c1.b or 1, c2.r or 1, c2.g or 1, c2.b or 1)
+			end
+			return pcall(origSetGrad, self, orient, c1, c2, b1, r2, g2, b2)
+		end
+	end
 	if not obj.SetSnapToPixelGrid then obj.SetSnapToPixelGrid = _fg_noop end
 	if not obj.SetTexelSnappingBias then obj.SetTexelSnappingBias = _fg_noop end
 	if not obj.SetHorizTile then obj.SetHorizTile = _fg_noop end
