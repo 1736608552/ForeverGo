@@ -264,29 +264,22 @@ class IMEInputReceiver(
     fun typeLogin(account: String, password: String) {
         typing.execute {
             runCatching {
-                val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-                // Clear account box first in case WoW remembered an old account name.
-                sendKey(KeyEvent.KEYCODE_A, ctrl)
-                Thread.sleep(25)
-                sendKey(KeyEvent.KEYCODE_DEL)
-                Thread.sleep(40)
+                clearFocusedField()
                 account.codePoints().toArray().forEach { cp ->
-                    sendCharacterToGame(cp)
-                    Thread.sleep(25)
+                    sendCharacterToGame(cp, holdMs = 20L)
+                    Thread.sleep(30)
                 }
-                Thread.sleep(80)
-                sendKey(KeyEvent.KEYCODE_TAB)
-                Thread.sleep(80)
-                sendKey(KeyEvent.KEYCODE_A, ctrl)
-                Thread.sleep(25)
-                sendKey(KeyEvent.KEYCODE_DEL)
-                Thread.sleep(40)
+                Thread.sleep(100)
+                sendXKey(XKeycode.KEY_TAB)
+                Thread.sleep(100)
+                clearFocusedField()
                 password.codePoints().toArray().forEach { cp ->
-                    sendCharacterToGame(cp)
-                    Thread.sleep(25)
+                    sendCharacterToGame(cp, holdMs = 20L)
+                    Thread.sleep(30)
                 }
-                Thread.sleep(80)
-                sendKey(KeyEvent.KEYCODE_ENTER)
+                Thread.sleep(120)
+                sendXKey(XKeycode.KEY_ENTER)
+                Timber.i("TurtleAutoLogin: typed account+password (acctLen=%d, pwLen=%d)", account.length, password.length)
             }.onFailure { Timber.w(it, "IMEInputReceiver: failed during auto-login typing") }
         }
     }
@@ -295,28 +288,39 @@ class IMEInputReceiver(
     fun typePasswordLogin(password: String) {
         typing.execute {
             runCatching {
-                val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-                sendKey(KeyEvent.KEYCODE_A, ctrl)
-                Thread.sleep(25)
-                sendKey(KeyEvent.KEYCODE_DEL)
-                Thread.sleep(40)
+                clearFocusedField()
                 password.codePoints().toArray().forEach { cp ->
-                    sendCharacterToGame(cp)
-                    Thread.sleep(25)
+                    sendCharacterToGame(cp, holdMs = 20L)
+                    Thread.sleep(30)
                 }
-                Thread.sleep(80)
-                sendKey(KeyEvent.KEYCODE_ENTER)
+                Thread.sleep(120)
+                sendXKey(XKeycode.KEY_ENTER)
+                Timber.i("TurtleAutoLogin: typed password (pwLen=%d)", password.length)
             }.onFailure { Timber.w(it, "IMEInputReceiver: failed during password auto-login typing") }
         }
     }
 
-    private fun sendKey(keyCode: Int, metaState: Int = 0) {
-        xServer.keyboard.onKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, metaState))
-        Thread.sleep(15)
-        xServer.keyboard.onKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, keyCode, 0, metaState))
+    private fun clearFocusedField() {
+        // Keyboard.onKeyEvent ignores META_CTRL_ON; inject KEY_CTRL_L directly so Ctrl+A selects all.
+        xServer.injectKeyPress(XKeycode.KEY_CTRL_L, 0, false)
+        Thread.sleep(20)
+        xServer.injectKeyPress(XKeycode.KEY_A, 0, false)
+        Thread.sleep(20)
+        xServer.injectKeyRelease(XKeycode.KEY_A)
+        Thread.sleep(20)
+        xServer.injectKeyRelease(XKeycode.KEY_CTRL_L)
+        Thread.sleep(30)
+        sendXKey(XKeycode.KEY_BKSP)
+        Thread.sleep(50)
     }
 
-    private fun sendCharacterToGame(codePoint: Int) {
+    private fun sendXKey(key: XKeycode) {
+        xServer.injectKeyPress(key, 0, false)
+        Thread.sleep(25)
+        xServer.injectKeyRelease(key)
+    }
+
+    private fun sendCharacterToGame(codePoint: Int, holdMs: Long = 0L) {
         val keyDispatch = if (codePoint < 0x80) charToKeyDispatch(codePoint.toChar()) else null
         if (keyDispatch == null) {
             sendUnicode(codePoint)
@@ -324,6 +328,7 @@ class IMEInputReceiver(
         }
         val metaState = if (keyDispatch.requiresShift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
         xServer.keyboard.onKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyDispatch.keyCode, 0, metaState))
+        if (holdMs > 0L) Thread.sleep(holdMs)
         xServer.keyboard.onKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, keyDispatch.keyCode, 0, metaState))
     }
 

@@ -2012,7 +2012,15 @@ fun XServerScreen(
                             // After a browser sign-in this is where the game itself starts; the sign-in helper has another name.
                             if (isGameExecutable) {
                                 GraphicsRecovery.begin(context)
-                                if (!turtleAutoLoginFired && targetExecutable.equals("wow.exe", ignoreCase = true) &&
+                            }
+                            val isGameWindow = isGameExecutable ||
+                                    (window.isApplicationWindow() && !window.name.equals("shell", ignoreCase = true) && !window.className.contains("explorer", ignoreCase = true))
+                            if (isGameWindow) {
+                                onWindowMapped?.invoke(context, window)
+                                // Vanilla 1.12.1 WoW.exe often reports title "World of Warcraft" / class "GxWindowClass",
+                                // so match on isGameWindow instead of exact WM_NAME/WM_CLASS == "wow".
+                                if (!turtleAutoLoginFired &&
+                                    targetExecutable.equals("wow.exe", ignoreCase = true) &&
                                     app.gamenative.ui.screen.wow.BattleNetSignIn.isTurtleAutoLogin(context)
                                 ) {
                                     val saved = app.gamenative.ui.screen.wow.BattleNetSignIn.load(context)
@@ -2020,19 +2028,23 @@ fun XServerScreen(
                                         turtleAutoLoginFired = true
                                         val gameRoot = app.gamenative.wow.product.InstallRegistry(context).active()?.root?.let { File(it) }
                                         val prefilled = gameRoot != null && app.gamenative.ui.screen.wow.BattleNetSignIn.hasMatchingTurtleAccountName(gameRoot, saved.email)
+                                        Timber.i("TurtleAutoLogin: armed for window='%s' class='%s' prefilled=%s", window.name, window.className, prefilled)
+                                        Handler(Looper.getMainLooper()).post {
+                                            app.gamenative.ui.util.SnackbarManager.show("6 秒后自动登录水豚服...")
+                                        }
                                         Handler(Looper.getMainLooper()).postDelayed({
                                             if (PluviaApp.xEnvironment == null) return@postDelayed
-                                            app.gamenative.ui.util.SnackbarManager.show("正在自动登录水豚服...")
-                                            if (prefilled) imeInputReceiver?.typePasswordLogin(saved.password)
-                                            else imeInputReceiver?.typeLogin(saved.email, saved.password)
-                                        }, 3500L)
+                                            val receiver = imeInputReceiver ?: PluviaApp.imeInputReceiver
+                                            Timber.i("TurtleAutoLogin: firing (receiver=%s, prefilled=%s)", receiver != null, prefilled)
+                                            if (receiver == null) {
+                                                app.gamenative.ui.util.SnackbarManager.show("自动登录失败：输入接收器未就绪")
+                                                return@postDelayed
+                                            }
+                                            if (prefilled) receiver.typePasswordLogin(saved.password)
+                                            else receiver.typeLogin(saved.email, saved.password)
+                                        }, 6000L)
                                     }
                                 }
-                            }
-                            val isGameWindow = isGameExecutable ||
-                                    (window.isApplicationWindow() && !window.name.equals("shell", ignoreCase = true) && !window.className.contains("explorer", ignoreCase = true))
-                            if (isGameWindow) {
-                                onWindowMapped?.invoke(context, window)
                             }
                         }
 
