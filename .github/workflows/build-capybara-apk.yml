@@ -188,12 +188,13 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版关键修复（`turtle-v0.1.0-alpha.24` — 修复 `Wheel.lua:851` 与 `Beacon.lua` 连锁中断 + `GetSpellTexture` 报错）
-            - **已验证 `alpha.23` 重大突破**：`gxResolution = 1432x644` 已同步成功，`Wheel.lua` 一路推进到第 **851 行**（`Slot.Skin` / `Slot.SkinAction` / `AddMaskTexture` / 4 张深铜色 `.tga` 贴图全部通过！）。
-            - **根治 `Wheel.lua:851: attempt to call method 'CreateAnimationGroup' (a nil value)`**：`_fg_dummy_mask()` 此前缺少 `CreateAnimationGroup` 方法（并补齐 `SetAlpha`/`GetAlpha`/`IsShown`/`IsVisible`/`GetParent`）。
-            - **打通 `Beacon.lua` 与 Android 虚拟摇杆/按键**：此前 `Wheel.lua` 在第 851 行中断导致 `ns.Wheel` 已赋值（第 598 行）但 `Wheel.Shown` 未定义（第 984 行），使 `Beacon.lua` 调用 `ns.Wheel.Shown()` 报错、无法绘制底部像素信标（`Last beacon: none`）。本次除修复 `Wheel.lua:851` 外，还在 `Beacon.lua` 中增加 `ns.Wheel.Shown` 空保护。
-            - **修复聊天框 `Compat1120.lua:444: Invalid spell slot in GetSpellTexture`**：为 `C_Spell` / `C_SpellBook` 下所有 `GetSpellTexture` / `GetSpellCooldown` / `GetSpellName` / `PickupSpell` 调用包裹 `pcall`。
-            - **保留 `alpha.23` 全部能力**：4 张 128×128 深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、显式包裹预置框体、`gxResolution` 同步、自动登录、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
+            ### 本版关键修复（`turtle-v0.1.0-alpha.25` — 修复 `Beacon.lua:49` 并全量补齐 19 个剩余 WoW 2.0+ 全局 API）
+            - **已验证 `alpha.24` 两项重大进展**：
+              1. **`TurtleAutoLogin: typed password (pwLen=9)`** — 自动填号、输密码、回车登录**已全链路验证成功**！
+              2. **`Wheel.lua` 1,646 行已全部无报错通过**，聊天框 `Invalid spell slot in GetSpellTexture` 已彻底消失！
+            - **根治 `Beacon.lua:49: attempt to call global 'GetCurrentKeyBoardFocus' (a nil value)`**：`GetCurrentKeyBoardFocus` 是 WoW 2.0 新增 API；已回退映射到 1.12.1 的 `ChatEdit_GetActiveWindow()`。
+            - **全量扫描 55 个 `.lua` 文件，一次性补齐剩余 19 个缺失的 WoW 2.0+ 全局函数桩**：`GetCurrentKeyBoardFocus` / `GetCVarBool` / `GetCVarDefault` / `GetActiveQuestID` / `GetAvailableQuestInfo` / `GetBonusBarIndex` / `HasBonusActionBar` / `GetMultiCastTotemSpells` / `GetUIPanel` / `IsMouseButtonDown`（11 处）/ `IsFishingLoot` / `RegisterAttributeDriver` / `SecureHandlerSetFrameRef` / `SecureHandlerWrapScript`（14 处）/ `ToggleProfessionsBook` / `UpdateWindow` / `GetBuybackItemLink` / `ActionButton_UpdateRangeIndicator` / `GameTooltip_ShowCompareItem`。
+            - **保留 `alpha.24` 全部能力**：4 张深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、`gxResolution` 同步、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256

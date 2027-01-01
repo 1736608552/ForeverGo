@@ -169,6 +169,39 @@ if not GetMouseFoci then
 	end
 end
 if not GetCursorInfo then GetCursorInfo = function() return nil end end
+if not GetCurrentKeyBoardFocus then
+	GetCurrentKeyBoardFocus = function()
+		if ChatEdit_GetActiveWindow then
+			local ok, w = pcall(ChatEdit_GetActiveWindow)
+			if ok and w then return w end
+		end
+		return nil
+	end
+end
+if not GetCVarBool then
+	GetCVarBool = function(k)
+		if not GetCVar then return false end
+		local ok, v = pcall(GetCVar, k)
+		return ok and (v == "1" or v == 1 or v == true)
+	end
+end
+if not GetCVarDefault then GetCVarDefault = function() return "0" end end
+if not GetActiveQuestID then GetActiveQuestID = function() return 0 end end
+if not GetAvailableQuestInfo then GetAvailableQuestInfo = function() return nil end end
+if not GetBonusBarIndex then GetBonusBarIndex = function() return 0 end end
+if not HasBonusActionBar then HasBonusActionBar = function() return false end end
+if not GetMultiCastTotemSpells then GetMultiCastTotemSpells = function() return nil end end
+if not GetUIPanel then GetUIPanel = function() return nil end end
+if not IsMouseButtonDown then IsMouseButtonDown = function() return false end end
+if not IsFishingLoot then IsFishingLoot = function() return false end end
+if not RegisterAttributeDriver then RegisterAttributeDriver = function() end end
+if not SecureHandlerSetFrameRef then SecureHandlerSetFrameRef = function() end end
+if not SecureHandlerWrapScript then SecureHandlerWrapScript = function() end end
+if not ToggleProfessionsBook then ToggleProfessionsBook = function() end end
+if not UpdateWindow then UpdateWindow = function() end end
+if not GetBuybackItemLink then GetBuybackItemLink = function() return nil end end
+if not ActionButton_UpdateRangeIndicator then ActionButton_UpdateRangeIndicator = function() end end
+if not GameTooltip_ShowCompareItem then GameTooltip_ShowCompareItem = function() end end
 if not IsInGroup then
 	IsInGroup = function()
 		return (GetNumPartyMembers and GetNumPartyMembers() > 0) or (GetNumRaidMembers and GetNumRaidMembers() > 0) or false
