@@ -472,6 +472,8 @@ internal suspend fun prepareLaunch(
                 app.gamenative.wow.ui.NextPlay.pending = true
             }
             app.gamenative.wow.LayoutBackup.backup(context, flavorDir)
+        } else {
+            BattleNetSignIn.load(context)?.let { BattleNetSignIn.ensureTurtleAccountName(gameRoot, it.email) }
         }
         TouchAddonInstaller.sync(context, gameRoot, product, touch)
         app.gamenative.wow.debug.DebugReport.gameFolder = flavorDir

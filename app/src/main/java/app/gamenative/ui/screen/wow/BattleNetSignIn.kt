@@ -93,6 +93,38 @@ object BattleNetSignIn {
         load(context)?.let { writeLoginFile(gameRoot, product, it) }
     }
 
+    /** Writes only `SET accountName "..."` (never password) so vanilla 1.12.1/1.18.1 pre-fills account and focuses Password. */
+    fun ensureTurtleAccountName(gameRoot: File, account: String) {
+        val clean = account.trim().replace("\"", "")
+        if (clean.isEmpty()) return
+        runCatching {
+            val wtf = File(gameRoot, "WTF/Config.wtf")
+            wtf.parentFile?.mkdirs()
+            val lines = if (wtf.isFile) wtf.readLines() else emptyList()
+            val target = "SET accountName \"$clean\""
+            if (lines.any { it.trim() == target }) return
+            val updated = lines.filterNot { it.trim().startsWith("SET accountName ", ignoreCase = true) } + target
+            wtf.writeText(updated.joinToString("\n") + "\n")
+        }.onFailure { Timber.w(it, "Failed to update accountName in Config.wtf") }
+    }
+
+    fun hasMatchingTurtleAccountName(gameRoot: File, account: String): Boolean {
+        val clean = account.trim().replace("\"", "")
+        if (clean.isEmpty()) return false
+        val wtf = File(gameRoot, "WTF/Config.wtf")
+        if (!wtf.isFile) return false
+        return runCatching {
+            wtf.readLines().any { it.trim().equals("SET accountName \"$clean\"", ignoreCase = true) }
+        }.getOrDefault(false)
+    }
+
+    fun isTurtleAutoLogin(context: Context): Boolean =
+        context.getSharedPreferences(TURTLE_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_TURTLE_AUTO_LOGIN, true)
+
+    fun setTurtleAutoLogin(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(TURTLE_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_TURTLE_AUTO_LOGIN, enabled).apply()
+    }
+
     /** Also starts its watcher, which replaces an earlier attempt's, so that one can't wipe this file. */
     @Synchronized
     fun writeLoginFile(gameRoot: File, product: WowProduct, login: Login) {
@@ -162,6 +194,8 @@ object BattleNetSignIn {
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private const val PREFS = "battle_net_login"
+    private const val TURTLE_PREFS = "wow_settings"
+    private const val KEY_TURTLE_AUTO_LOGIN = "turtle_auto_login"
     private const val KEY_EMAIL = "email"
     private const val KEY_PASSWORD = "password"
     // A fresh install's first start streams game data and plays the intro before the login screen, which

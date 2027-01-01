@@ -291,6 +291,25 @@ class IMEInputReceiver(
         }
     }
 
+    /** Types only the password + Enter when `SET accountName` already pre-filled Account and focused Password. */
+    fun typePasswordLogin(password: String) {
+        typing.execute {
+            runCatching {
+                val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+                sendKey(KeyEvent.KEYCODE_A, ctrl)
+                Thread.sleep(25)
+                sendKey(KeyEvent.KEYCODE_DEL)
+                Thread.sleep(40)
+                password.codePoints().toArray().forEach { cp ->
+                    sendCharacterToGame(cp)
+                    Thread.sleep(25)
+                }
+                Thread.sleep(80)
+                sendKey(KeyEvent.KEYCODE_ENTER)
+            }.onFailure { Timber.w(it, "IMEInputReceiver: failed during password auto-login typing") }
+        }
+    }
+
     private fun sendKey(keyCode: Int, metaState: Int = 0) {
         xServer.keyboard.onKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, metaState))
         Thread.sleep(15)

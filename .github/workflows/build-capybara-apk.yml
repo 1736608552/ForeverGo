@@ -188,10 +188,12 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版新增（`turtle-v0.1.0-alpha.11` — 水豚服账号加密保存 + 一键填入登录 + 强化输入法唤起）
-            - **新增主页「水豚服账号」**：复用 Android Keystore 加密存储（`LoginVault`），**绝不写入明文 `login.txt`**。
-            - **快捷菜单新增「一键登录」**（登录界面未加载插件时自动出现在快捷菜单第一格）：点击后自动向游戏注入 `Ctrl+A` → `Backspace` → 账号 → `Tab` → `Ctrl+A` → `Backspace` → 密码 → `Enter`，免弹输入法直接进选角界面（日志不记录任何账号密码）。
-            - **强化 `IMEInputReceiver.showKeyboard()`**：在 `SHOW_IMPLICIT` 后增加 `WindowInsetsControllerCompat.show(Type.ime())` 及 180 ms 可见性兜底（`SHOW_FORCED`），解决澎湃 OS / Android 17 下点「键盘」不弹输入法的问题。
+            ### 本版新增（`turtle-v0.1.0-alpha.12` — 保存水豚服账号后启动自动跳过登录直达选角 + 强化输入法唤起）
+            - **启动自动跳过登录**：在主页「水豚服账号」加密保存账号密码后（Android Keystore，绝不写明文密码文件）：
+              - 启动前自动向 `WTF/Config.wtf` 写入 `SET accountName "<账号>"`（仅账号名，等同勾选游戏内「记住账号名」），让 1.18.1 默认把光标落在密码框；
+              - `WoW.exe` 窗口出现 3.5 秒后自动向游戏注入 `Ctrl+A` → `Backspace` → 密码 → `Enter`，**点「开始游戏」后直接跳过登录进选角界面**。
+            - **快捷菜单新增「一键登录」兜底**：断线重登时打开快捷菜单点「一键登录」即可重新自动输入。
+            - **强化 `IMEInputReceiver.showKeyboard()`**：兼容澎湃 OS / Android 17，增加 `windowInsetsController.show(ime())` 与 180 ms `SHOW_FORCED` 兜底。
             - **保留 `alpha.10` 全部修复**：内置 `FEXCore-2612.wcp`（`2612-0` `PERFORMANCE`）+ 缺失 DLL 自检、`0` 字节 `dlls.txt` 不再误报更新、去掉重复 `winhandler.exe`、4 个 Lua 5.0（`11200`）原版移植插件 `addons_1120/`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk

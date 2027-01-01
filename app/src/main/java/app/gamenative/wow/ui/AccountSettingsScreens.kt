@@ -154,9 +154,9 @@ private fun LoginSection(launcher: LauncherController, onEditLogin: () -> Unit) 
         Text(
             if (launcher.files.product == WowProduct.TURTLE) {
                 if (launcher.hasSavedLogin) {
-                    "账号密码已通过 Android Keystore 加密保存在本机（不会写入明文文件）。进游戏登录界面后打开快捷菜单（四指点按或返回键），点「一键登录」即可自动填入账号密码并登录。"
+                    "账号密码已通过 Android Keystore 加密保存在本机（不会写入明文密码）。每次启动游戏时会自动预填账号名并在登录界面出现后自动输入密码回车，直接跳过登录进选角；断线重登也可点快捷菜单里的「一键登录」。"
                 } else {
-                    "提前保存水豚服账号和密码，进游戏登录界面后点快捷菜单里的「一键登录」，无需弹出系统输入法。"
+                    "提前保存水豚服账号和密码，每次启动游戏后自动跳过登录步骤直接进入游戏，无需弹出系统输入法。"
                 }
             } else {
                 stringResource(if (launcher.hasSavedLogin) R.string.fw_your_email_and_password_are_saved_on else R.string.fw_no_login_saved_save_one_to_skip)

@@ -1174,8 +1174,15 @@ fun XServerScreen(
                 if (saved == null) {
                     app.gamenative.ui.util.SnackbarManager.show("请先在主页「水豚服账号」保存账号密码")
                 } else {
-                    app.gamenative.ui.util.SnackbarManager.show("即将自动填入账号密码并登录（请确保光标在账号框）")
-                    view.postDelayed({ imeInputReceiver?.typeLogin(saved.email, saved.password) }, 450L)
+                    val gameRoot = app.gamenative.wow.product.InstallRegistry(context).active()?.root?.let(::java.io.File)
+                    val prefilled = gameRoot != null && app.gamenative.ui.screen.wow.BattleNetSignIn.hasMatchingTurtleAccountName(gameRoot, saved.email)
+                    if (prefilled) {
+                        app.gamenative.ui.util.SnackbarManager.show("即将自动填入密码并登录...")
+                        view.postDelayed({ imeInputReceiver?.typePasswordLogin(saved.password) }, 450L)
+                    } else {
+                        app.gamenative.ui.util.SnackbarManager.show("即将自动填入账号密码并登录（请确保光标在账号框）")
+                        view.postDelayed({ imeInputReceiver?.typeLogin(saved.email, saved.password) }, 450L)
+                    }
                 }
                 true
             }
@@ -1914,6 +1921,7 @@ fun XServerScreen(
                     getxServer().windowManager.removeOnWindowModificationListener(it)
                 }
                 val wmListener = object : WindowManager.OnWindowModificationListener {
+                        private var turtleAutoLoginFired = false
                         private fun describeFrameRatingWindow(window: Window): String {
                             return "id=${window.id}, name=${window.name}, class=${window.className}, pid=${window.processId}"
                         }
@@ -2002,7 +2010,25 @@ fun XServerScreen(
                             val targetExecutable = extractExecutableBasename(container.executablePath)
                             val isGameExecutable = windowMatchesExecutable(window, targetExecutable)
                             // After a browser sign-in this is where the game itself starts; the sign-in helper has another name.
-                            if (isGameExecutable) GraphicsRecovery.begin(context)
+                            if (isGameExecutable) {
+                                GraphicsRecovery.begin(context)
+                                if (!turtleAutoLoginFired && targetExecutable.equals("wow.exe", ignoreCase = true) &&
+                                    app.gamenative.ui.screen.wow.BattleNetSignIn.isTurtleAutoLogin(context)
+                                ) {
+                                    val saved = app.gamenative.ui.screen.wow.BattleNetSignIn.load(context)
+                                    if (saved != null) {
+                                        turtleAutoLoginFired = true
+                                        val gameRoot = app.gamenative.wow.product.InstallRegistry(context).active()?.root?.let(::java.io.File)
+                                        val prefilled = gameRoot != null && app.gamenative.ui.screen.wow.BattleNetSignIn.hasMatchingTurtleAccountName(gameRoot, saved.email)
+                                        Handler(Looper.getMainLooper()).postDelayed({
+                                            if (PluviaApp.xEnvironment == null) return@postDelayed
+                                            app.gamenative.ui.util.SnackbarManager.show("正在自动登录水豚服...")
+                                            if (prefilled) imeInputReceiver?.typePasswordLogin(saved.password)
+                                            else imeInputReceiver?.typeLogin(saved.email, saved.password)
+                                        }, 3500L)
+                                    }
+                                }
+                            }
                             val isGameWindow = isGameExecutable ||
                                     (window.isApplicationWindow() && !window.name.equals("shell", ignoreCase = true) && !window.className.contains("explorer", ignoreCase = true))
                             if (isGameWindow) {
