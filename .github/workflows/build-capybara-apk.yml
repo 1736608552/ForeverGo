@@ -206,10 +206,10 @@ jobs:
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.29` — 双包发布：`app.wowforeverytouch.dev` + `com.seayoo.ggd`）
+            ### 本版变更（`turtle-v0.1.0-alpha.30` — 双包发布：`app.wowforeverytouch.dev` + `com.seayoo.ggd`）
             - 新增 Gradle 可选参数 `-PcapyAppId`，同一 Release 自动打出默认包与 `com.seayoo.ggd` 定制包（均使用固定签名 `306862f7...`；`FileProvider` / `migration` / `control` authorities 与权限均通过 `${applicationId}` 自动同步）。
             - **保留 `alpha.27` 全部修复与功能**：虚拟摇杆 `W/A/S/D` 移动、修复 `Wheel.lua:1131` 全部 16 处单参数 `SetPoint`、`Beacon` 1:1 解码、自动登录输密码回车、4 张深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、19 个 WoW 2.0+ 全局 API 桩、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
           files: |
-            dist/*-${{ env.TAG }}-debug.apk
-            dist/*-${{ env.TAG }}-debug.apk.sha256
+            dist/*-${{ env.TAG }}-*.apk
+            dist/*-${{ env.TAG }}-*.sha256
             dist/ForeverGo-addon-${{ env.TAG }}.zip
