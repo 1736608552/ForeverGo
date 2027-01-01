@@ -413,6 +413,7 @@ function S.FromSlot(slot, maxName)
 		return name and S.MacroEntry(name, id) or nil
 	end
 	if kind == "summonmount" then return mountEntry(id) end
+	if kind == "action" and id then return { kind = "action", id = id } end
 end
 
 -- The action bars have loaded: before that every slot reads empty, and a migration would keep nothing.

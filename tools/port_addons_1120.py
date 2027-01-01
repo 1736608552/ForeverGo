@@ -503,9 +503,9 @@ def transpile_lua(code, addon_name):
 \tend
 end'''
         new_showset = '''local function showSet()
-\tlocal ap, own = Wheel.Ap(), Wheel.Own()
+\tlocal ap, own = Wheel.Ap() or 1, Wheel.Own()
 \tfor i, button in ipairs(buttons) do
-\t\tlocal slot = ap and (ap - 1) * BAR_SIZE + i
+\t\tlocal slot = (ap - 1) * BAR_SIZE + i
 \t\tlocal entry = own and Wheel.Entry(ap, i) or nil
 \t\tif not entry and slot and HasAction and HasAction(slot) then entry = { kind = "action", id = slot } end
 \t\tif entry and entry.kind == "action" and entry.id then
@@ -519,10 +519,48 @@ end'''
 \t\t\tbutton:SetAttribute("action", nil)
 \t\tend
 \t\tns.Slotless.Show(button, entry)
+\t\tif entry and entry.kind == "action" and entry.id and GetActionTexture and button.icon then
+\t\t\tlocal tex = GetActionTexture(entry.id)
+\t\t\tif tex then
+\t\t\t\tbutton.icon:SetTexture(tex)
+\t\t\t\tbutton.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+\t\t\t\tbutton:SetAlpha(1)
+\t\t\tend
+\t\tend
 \tend
 end'''
         if old_showset in text:
             text = text.replace(old_showset, new_showset, 1)
+        old_w_init = '''local function migrate() ns.AfterCombat("wheel:migrate", Wheel.Migrate) end
+ns.Listen("PLAYER_ENTERING_WORLD", migrate)
+-- Until it has run: the bars load after the first world entry on some logins. On a vehicle bar its slots change too.
+ns.Listen("ACTIONBAR_SLOT_CHANGED", function()
+\tif ns.char and not sets().migrated and not InCombatLockdown() then Wheel.Migrate() end
+\tif not Wheel.Own() then showSet() end
+end)'''
+        new_w_init = '''local function migrate()
+\tns.AfterCombat("wheel:migrate", function()
+\t\tWheel.Migrate()
+\t\tshowSet()
+\t\tpaintAll()
+\tend)
+end
+ns.Listen("PLAYER_ENTERING_WORLD", migrate)
+ns.Listen("ACTIONBAR_PAGE_CHANGED", function() showSet(); paintAll() end)
+ns.Listen("UPDATE_BONUS_ACTIONBAR", function() showSet(); paintAll() end)
+-- Refresh wheel icons unconditionally on 1.12.1 (Wheel.Own() is always true without SecureHandlerStateTemplate).
+ns.Listen("ACTIONBAR_SLOT_CHANGED", function()
+\tif ns.char and not sets().migrated and not InCombatLockdown() then Wheel.Migrate() end
+\tshowSet()
+\tpaintAll()
+end)'''
+        if old_w_init in text:
+            text = text.replace(old_w_init, new_w_init, 1)
+        text = text.replace(
+            '\tsyncDrivers()\n\tpaintAll()',
+            '\tsyncDrivers()\n\tshowSet()\n\tpaintAll()',
+            1,
+        )
         old_dot = 'dot:SetAttribute("_onclick", Wheel.DOT_SNIPPET)'
         new_dot = (
             'dot:SetAttribute("_onclick", Wheel.DOT_SNIPPET)\n'
@@ -788,6 +826,13 @@ end'''
         )
     # 13. Lua 5.0 enforces a 32-upvalue limit per function (luac5.4 allows 60).
     #     Trim Spellbook.lua `build()` (34 -> <=29) and Hud.lua `ns.HudRects()` (41 -> <=14).
+    #     Also give Spellbook a visible slate background + fallback Close button on 1.12.1 (SettingsFrameTemplate is stripped).
+    if addon_name == "ForeverGo_Touch" and 'if kind == "summonmount" then return mountEntry(id) end' in text:
+        text = text.replace(
+            '\tif kind == "summonmount" then return mountEntry(id) end',
+            '\tif kind == "summonmount" then return mountEntry(id) end\n\tif kind == "action" and id then return { kind = "action", id = id } end',
+            1,
+        )
     if addon_name == "ForeverGo_Touch" and "local function build()\n\tif book then return end" in text and "FOREVERGO_BOOK" not in text:
         shadow = (
             'local function build()\n'
@@ -797,6 +842,16 @@ end'''
             '\tlocal Book, ns = _G.ForeverGoUI.Book, _G.ForeverGoUI\n'
         )
         text = text.replace("local function build()\n\tif book then return end\n", shadow, 1)
+        text = text.replace(
+            'underlay:SetColorTexture(0, 0, 0, 1)',
+            'underlay:SetColorTexture(0.06, 0.06, 0.09, 0.94)',
+            1,
+        )
+        text = text.replace(
+            'local close = book.ClosePanelButton\n\tif close then',
+            'local close = book.ClosePanelButton or CreateFrame("Button", nil, book, "UIPanelCloseButton")\n\tif close then',
+            1,
+        )
     if addon_name == "ForeverGo_Touch" and "function ns.HudRects()" in text:
         hkeys = [
             "AURA_MINIMAP_GAP_DP", "BUFF_MAX", "BUFF_PER_ROW", "BUFF_ROWS",

@@ -206,13 +206,10 @@ jobs:
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.36` — 双包 + **打通全套触控交互**：齿轮菜单全部功能可用、背包/游戏菜单/宠物环可用、1.12.1 现有动作条技能直显轮盘并可点击施法、顶部经验条与 Hub 背景显示）
-            - **已验证 `alpha.34`**：4 个内置插件已实现 **零 Lua 报错弹窗**，`BeaconReader` 正常解码（`bits=101`/`105`）。
-            - **彻底修复齿轮菜单点击无反应**：
-              - `Compat1120.lua` 补齐 `_fg_exec_secure` 的 `type="click"` 与 `/click`、`/use`、`/targetenemy`、`/targetfriend`、`/cleartarget`、`/assist`、`/pet*`、`/sit`、`/stand`、`/dismount` 指令；
-              - `Buttons.lua` 给齿轮（打开/收起/长按游戏菜单）、菜单栏每项（`Character` / `Talents` / `World Map` / `Quest Log` / `Social` / `Spellbook` / `ForeverGo Hub` / `Quick Options` / `Game Menu`，点击后自动收起菜单）、背包按钮（`OpenAllBags` / `ToggleBackpack`）与长按宠物头像收起/展开宠物环接入 1.12.1 原生函数。
-            - **打通 1·5·7 技能轮盘与翻页圆点**：`GetActionInfo` 不再固定返回 `nil`；`Wheel.lua` 在 1.12.1 下自动将当前动作条（`1..12` 及翻页）的现有技能图标、冷却与点击施法同步到轮盘上，并显示目标/友方/取消红 `X` 按钮。
-            - **补齐顶部经验条与 `Hub` 设置中心贴图**：为 `UI-HUD-ExperienceBar-*`、`bank-frame-background`、`common-sidetab*`、`checkbox-minimal`、`checkmark-minimal` 提供 1.12.1 纯色/状态条回退样式；保留 `alpha.35` 的宠物框重挂与任务框紧凑优化。
+            ### 本版变更（`turtle-v0.1.0-alpha.37` — 双包 + 修复技能轮盘与法术书显示黑色：补齐 `C_ActionBar`、无条件刷新轮盘动作条图标、修复 `S.FromSlot` 与法术书背景/关闭按钮）
+            - **根因 1（轮盘图标未同步）**：`Wheel.lua:1666` 原逻辑为 `if not Wheel.Own() then showSet() end`，在 1.12.1 下 `Wheel.Own()` 恒为 `true`，导致 `ACTIONBAR_SLOT_CHANGED` / `PLAYER_ENTERING_WORLD` / `apply()` 均未刷新轮盘；且 `Compat1120.lua` 的 `C_ActionBar` 缺少 `GetActionTexture` / `HasAction` / `GetActionCooldown` 等 8 个接口，`Slotless.lua:S.FromSlot` 也未处理 `kind == "action"`。
+            - **修复**：补全 `C_ActionBar` 8 个方法；`Wheel.lua` 在进游戏、动作条变化、翻页及布局更新时无条件刷新图标/冷却/`alpha=1` 并直读 `GetActionTexture(slot)`；`S.FromSlot` 兼容 `kind == "action"`。
+            - **根因 2（法术书黑框无关闭按钮）**：1.12.1 剥离 `SettingsFrameTemplate` 后 `Spellbook.lua` 仅剩纯黑 `underlay` 且 `ClosePanelButton` 为 `nil`；现改为深灰蓝半透明底（`0.06,0.06,0.09,0.94`）并补上原生 `UIPanelCloseButton` 关闭按钮。
             - **双包同时发布**：默认包名 `app.wowforeverytouch.dev`（可覆盖升级）与定制包名 `com.seayoo.ggd`（独立安装），固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-*.apk

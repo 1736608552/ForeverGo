@@ -1322,9 +1322,9 @@ end
 
 -- The buttons show the set on show (a vehicle's own slots read only, filled ones only).
 local function showSet()
-	local ap, own = Wheel.Ap(), Wheel.Own()
+	local ap, own = Wheel.Ap() or 1, Wheel.Own()
 	for i, button in ipairs(buttons) do
-		local slot = ap and (ap - 1) * BAR_SIZE + i
+		local slot = (ap - 1) * BAR_SIZE + i
 		local entry = own and Wheel.Entry(ap, i) or nil
 		if not entry and slot and HasAction and HasAction(slot) then entry = { kind = "action", id = slot } end
 		if entry and entry.kind == "action" and entry.id then
@@ -1338,6 +1338,14 @@ local function showSet()
 			button:SetAttribute("action", nil)
 		end
 		ns.Slotless.Show(button, entry)
+		if entry and entry.kind == "action" and entry.id and GetActionTexture and button.icon then
+			local tex = GetActionTexture(entry.id)
+			if tex then
+				button.icon:SetTexture(tex)
+				button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+				button:SetAlpha(1)
+			end
+		end
 	end
 end
 Wheel.ShowSet = showSet
@@ -1564,6 +1572,7 @@ local function apply(place)
 	header:ClearAllPoints()
 	header:SetPoint(point, UIParent, point, x / scale, y / scale)
 	syncDrivers()
+	showSet()
 	paintAll()
 end
 
@@ -1660,10 +1669,19 @@ ns.Listen("FWT_READY", function()
 	paintAll()
 end)
 
-local function migrate() ns.AfterCombat("wheel:migrate", Wheel.Migrate) end
+local function migrate()
+	ns.AfterCombat("wheel:migrate", function()
+		Wheel.Migrate()
+		showSet()
+		paintAll()
+	end)
+end
 ns.Listen("PLAYER_ENTERING_WORLD", migrate)
--- Until it has run: the bars load after the first world entry on some logins. On a vehicle bar its slots change too.
+ns.Listen("ACTIONBAR_PAGE_CHANGED", function() showSet(); paintAll() end)
+ns.Listen("UPDATE_BONUS_ACTIONBAR", function() showSet(); paintAll() end)
+-- Refresh wheel icons unconditionally on 1.12.1 (Wheel.Own() is always true without SecureHandlerStateTemplate).
 ns.Listen("ACTIONBAR_SLOT_CHANGED", function()
 	if ns.char and not sets().migrated and not InCombatLockdown() then Wheel.Migrate() end
-	if not Wheel.Own() then showSet() end
+	showSet()
+	paintAll()
 end)

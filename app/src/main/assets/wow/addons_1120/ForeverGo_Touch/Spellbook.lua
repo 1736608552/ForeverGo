@@ -1030,11 +1030,11 @@ local function build()
 	book:Hide()
 	-- Fully opaque: the template's fill is translucent and the player frame sits under the title band. Hub.lua's Bg insets.
 	local underlay = book:CreateTexture(nil, "BACKGROUND", nil, -8)
-	underlay:SetColorTexture(0, 0, 0, 1)
+	underlay:SetColorTexture(0.06, 0.06, 0.09, 0.94)
 	underlay:SetPoint("TOPLEFT", 2, -20)
 	underlay:SetPoint("BOTTOMRIGHT", -2, 3)
 	addPortrait()
-	local close = book.ClosePanelButton
+	local close = book.ClosePanelButton or CreateFrame("Button", nil, book, "UIPanelCloseButton")
 	if close then
 		close:SetScript("OnClick", function() Book.Close(true) end)
 		close:SetSize(L.close, L.close)

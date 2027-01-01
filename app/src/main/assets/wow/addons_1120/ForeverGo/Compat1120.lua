@@ -678,6 +678,23 @@ if not C_ActionBar then
 		FindSpellActionButtons = function() return {} end,
 		GetMultiCastBarIndex = function() return 1 end,
 		PickupAction = function(slot) if PickupAction then return PickupAction(slot) end end,
+		HasAction = function(slot) return HasAction and HasAction(slot) or false end,
+		GetActionTexture = function(slot) return GetActionTexture and GetActionTexture(slot) or nil end,
+		GetActionCooldown = function(slot)
+			if GetActionCooldown then return GetActionCooldown(slot) end
+			return 0, 0, 0
+		end,
+		IsUsableAction = function(slot)
+			if IsUsableAction then return IsUsableAction(slot) end
+			return true, false
+		end,
+		IsActionInRange = function(slot)
+			if IsActionInRange then return IsActionInRange(slot) end
+			return nil
+		end,
+		IsCurrentAction = function(slot) return IsCurrentAction and IsCurrentAction(slot) or false end,
+		GetActionCount = function(slot) return GetActionCount and GetActionCount(slot) or 0 end,
+		GetActionText = function(slot) return GetActionText and GetActionText(slot) or nil end,
 	}
 end
 if not C_Macro then C_Macro = {} end
