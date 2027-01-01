@@ -1098,6 +1098,9 @@ end)'''
 		end
 	end)
 	-- Built-in 1.12.1 flat modern nameplates (matching ForeverGoCN / ShaguPlates style: flat red bar + value + [level] box).
+	-- Auto-yields if ShaguPlates or pfUI is installed so there is zero conflict.
+	local _fg_ext_np = (IsAddOnLoaded and (IsAddOnLoaded("ShaguPlates") or IsAddOnLoaded("pfUI")))
+	local _fg_np_kicked = false
 	local function _fg_is_nameplate(f)
 		if not f or (f.GetName and f:GetName()) then return false end
 		local ok, regions = pcall(function() return { f:GetRegions() } end)
@@ -1105,7 +1108,12 @@ end)'''
 		for _, r in ipairs(regions) do
 			if r and r.GetObjectType and r:GetObjectType() == "Texture" and r.GetTexture then
 				local okT, tex = pcall(r.GetTexture, r)
-				if okT and tex == [[Interface\TargetingFrame\UI-TargetingFrame-Flash]] then return true end
+				if okT and type(tex) == "string" then
+					local lt = string.lower(tex)
+					if string.find(lt, "nameplate%-border", 1, false) or string.find(lt, "ui%-targetingframe%-flash", 1, false) then
+						return true
+					end
+				end
 			end
 		end
 		return false
@@ -1206,7 +1214,12 @@ end)'''
 		npAcc = npAcc + (dt or 0)
 		if npAcc < 0.12 then return end
 		npAcc = 0
-		if not WorldFrame or not WorldFrame.GetChildren then return end
+		if not _fg_np_kicked then
+			_fg_np_kicked = true
+			if ShowNameplates then pcall(ShowNameplates) end
+			if SetCVar then pcall(SetCVar, "nameplateShowEnemies", "1") end
+		end
+		if _fg_ext_np or not WorldFrame or not WorldFrame.GetChildren then return end
 		local hasTgt = UnitExists and UnitExists("target")
 		local okW, children = pcall(function() return { WorldFrame:GetChildren() } end)
 		if not okW or not children then return end
