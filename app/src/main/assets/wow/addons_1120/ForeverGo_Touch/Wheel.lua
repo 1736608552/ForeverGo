@@ -1492,10 +1492,13 @@ end
 			end
 		end)
 	end
-	-- Keep main button macro synced with target hostility (official CTX_DRIVER/CTX_MACRO).
+	-- Keep main button macro synced with target hostility (official CTX_DRIVER/CTX_MACRO: none / harm / help).
 	local function syncMainMacro()
-		if UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") then
+		local t = UnitExists and UnitExists("target")
+		if t and UnitCanAttack and UnitCanAttack("player", "target") then
 			main:SetAttribute("macrotext", CTX_MACRO.harm)
+		elseif t and UnitIsFriend and UnitIsFriend("player", "target") then
+			main:SetAttribute("macrotext", CTX_MACRO.help)
 		else
 			main:SetAttribute("macrotext", CTX_MACRO.none)
 		end

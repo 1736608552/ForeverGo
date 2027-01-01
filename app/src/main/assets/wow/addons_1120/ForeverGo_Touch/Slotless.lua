@@ -636,13 +636,41 @@ local function receive(button)
 end
 S.Receive = receive
 
+local function fillTipItem(id, name)
+	local ok = false
+	if GameTooltip.SetItemByID then ok = pcall(GameTooltip.SetItemByID, GameTooltip, id) end
+	if not ok and GameTooltip.SetHyperlink and GetItemInfo then
+		local infoName, link = GetItemInfo(id)
+		if link then ok = pcall(GameTooltip.SetHyperlink, GameTooltip, link) end
+		name = name or infoName
+	end
+	if not ok and GameTooltip.SetText then GameTooltip:SetText(name or tostring(id)) end
+end
+
 local function tooltip(button)
 	local entry = button.fgEntry
 	if not entry then return false end
 
 	local kind, id = entry.kind, entry.id
-	if kind == "spell" then GameTooltip:SetSpellByID(spellOf(entry))
-	elseif kind == "item" then GameTooltip:SetItemByID(id)
+	if kind == "spell" then
+		local sp = spellOf(entry)
+		local ok = false
+		local name = entry.name or (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(sp))
+		if GameTooltip.SetSpellByID then ok = pcall(GameTooltip.SetSpellByID, GameTooltip, sp) end
+		if not ok and GameTooltip.SetSpell and name and GetSpellName then
+			local slot, i = nil, 1
+			while i <= 400 do
+				local n = GetSpellName(i, BOOKTYPE_SPELL or "spell")
+				if not n then break end
+				if n == name then slot = i end
+				i = i + 1
+			end
+			if slot then ok = pcall(GameTooltip.SetSpell, GameTooltip, slot, BOOKTYPE_SPELL or "spell") end
+		end
+		if not ok and GameTooltip.SetPlayerSpell then ok = pcall(GameTooltip.SetPlayerSpell, GameTooltip, sp) end
+		local lines = (GameTooltip.NumLines and GameTooltip:NumLines()) or 1
+		if not ok or lines == 0 then GameTooltip:SetText(entry.name or tostring(sp)) end
+	elseif kind == "item" then fillTipItem(id, entry.name)
 	elseif kind == "action" then GameTooltip:SetAction(id)
 	elseif itemOf(entry) then GameTooltip:SetInventoryItem("player", id)
 	else GameTooltip:SetText(entry.name or tostring(id)) end

@@ -365,14 +365,169 @@ if not SpellCanTargetItem then SpellCanTargetItem = function() return false end 
 if not UnitCastingInfo then UnitCastingInfo = function() return nil end end
 if not UnitGUID then UnitGUID = function() return nil end end
 if not UnitIsGameObject then UnitIsGameObject = function() return false end end
+
+-- WoW 1.12.1 has none of the modern interaction queries Context.lua uses; approximate them from what 1.12.1 has.
+-- Interact/loot reach: CheckInteractDistance(unit, 2) is the 11.11 yard trade/inspect ring, the closest check 1.12.1 offers.
+if not UnitIsInInteractRange then
+	UnitIsInInteractRange = function(unit)
+		if not unit or not UnitExists or not UnitExists(unit) then return false end
+		if CheckInteractDistance then
+			local ok, yes = pcall(CheckInteractDistance, unit, 2)
+			if ok then return yes and true or false end
+		end
+		return false
+	end
+end
+-- A dead, non-player, non-friendly unit is a corpse worth a LootAll icon (the client refuses if it was already looted).
+if not UnitHasLootInteraction then
+	UnitHasLootInteraction = function(unit)
+		if not unit or not UnitExists or not UnitExists(unit) then return false end
+		if not (UnitIsDead and UnitIsDead(unit)) then return false end
+		if UnitIsPlayer and UnitIsPlayer(unit) then return false end
+		if UnitIsFriend and UnitIsFriend("player", unit) then return false end
+		return true
+	end
+end
+-- A living non-player NPC: friendly, or neutral (reaction 4, merchants and quest givers).
+if not UnitIsInteractable then
+	UnitIsInteractable = function(unit)
+		if not unit or not UnitExists or not UnitExists(unit) then return false end
+		if UnitIsDead and UnitIsDead(unit) then return false end
+		if UnitIsPlayer and UnitIsPlayer(unit) then return false end
+		if UnitIsFriend and UnitIsFriend("player", unit) then return true end
+		if UnitReaction and UnitReaction(unit, "player") == 4 then return true end
+		return false
+	end
+end
+
+-- WoW 1.12.1 has no secure state drivers, so evaluate the macro conditionals ourselves (polled at 5 Hz).
+-- Supported: combat/nocombat, pet/nopet, group/solo, and @unit with exists/noexists/harm/help/dead/alive.
+-- Unknown conditions (vehicleui, petbattle, overridebar, channeling, ...) read false, so the next clause is used.
 if not RegisterStateDriver then
+	local fgDrivers = {}
+	local fgDriverFrame
+	local function fgInCombat()
+		if UnitAffectingCombat then return not not UnitAffectingCombat("player") end
+		if InCombatLockdown then return not not InCombatLockdown() end
+		return false
+	end
+	local function fgPetAlive() return (UnitExists and UnitExists("pet")) and true or false end
+	local function fgGrouped()
+		local p = GetNumPartyMembers and GetNumPartyMembers() or 0
+		local r = GetNumRaidMembers and GetNumRaidMembers() or 0
+		return p > 0 or r > 0
+	end
+	local function fgCondToken(token, unit)
+		if token == "combat" then return fgInCombat()
+		elseif token == "nocombat" then return not fgInCombat()
+		elseif token == "pet" then return fgPetAlive()
+		elseif token == "nopet" then return not fgPetAlive()
+		elseif token == "group" or token == "party" then return fgGrouped()
+		elseif token == "solo" then return not fgGrouped()
+		elseif token == "exists" then return (UnitExists and UnitExists(unit)) and true or false
+		elseif token == "noexists" then return not (UnitExists and UnitExists(unit))
+		elseif token == "harm" then return (UnitExists and UnitExists(unit) and UnitCanAttack and UnitCanAttack("player", unit)) and true or false
+		elseif token == "help" then return (UnitExists and UnitExists(unit) and UnitIsFriend and UnitIsFriend("player", unit)) and true or false
+		elseif token == "dead" then return (UnitExists and UnitExists(unit) and UnitIsDead and UnitIsDead(unit)) and true or false
+		elseif token == "alive" then return (UnitExists and UnitExists(unit) and not (UnitIsDead and UnitIsDead(unit))) and true or false
+		end
+		return false
+	end
+	local function fgCondGroup(group, unit)
+		if group == "" then return true, unit end
+		local ok, u = true, unit
+		local tok
+		for tok in string.gfind(group, "[^,]+") do
+			tok = string.gsub(tok, "^%s*(.-)%s*$", "%1")
+			if string.sub(tok, 1, 1) == "@" then
+				u = string.sub(tok, 2)
+			elseif tok ~= "" then
+				if not fgCondToken(tok, u or "target") then ok = false end
+			end
+		end
+		return ok, u
+	end
+	local function fgEvalDriver(values)
+		local raw = tostring(values or "")
+		if raw == "show" or raw == "hide" then return raw end
+		local clause
+		for clause in string.gfind(raw, "[^;]+") do
+			local rest = clause
+			local ok, unit = true, "target"
+			while ok do
+				local s, e = string.find(rest, "^%s*%[([^%]]*)%]")
+				if not s then break end
+				local group = string.sub(rest, s, e)
+				group = string.gsub(group, "^%s*%[", "")
+				group = string.gsub(group, "%]%s*$", "")
+				local pass
+				pass, unit = fgCondGroup(group, unit)
+				if not pass then ok = false end
+				rest = string.sub(rest, e + 1)
+			end
+			if ok then
+				local value = string.gsub(rest, "^%s*(.-)%s*$", "%1")
+				if value ~= "" then return value end
+			end
+		end
+		return nil
+	end
+	local function fgApplyDriver(entry)
+		local value = fgEvalDriver(entry.values)
+		if value == nil or value == entry.last then return end
+		entry.last = value
+		local frame, state = entry.frame, entry.state
+		if state == "visibility" then
+			if frame.SetShown then frame:SetShown(value == "show")
+			elseif value == "show" and frame.Show then frame:Show()
+			elseif value == "hide" and frame.Hide then frame:Hide() end
+		elseif frame.SetAttribute then
+			local key = "state-" .. state
+			frame:SetAttribute(key, value)
+			local hook = frame.__fg_scripts and frame.__fg_scripts["OnAttributeChanged"]
+			if hook then pcall(hook, frame, key, value) end
+		end
+	end
+	local function fgDriverTick()
+		local i
+		for i = 1, table.getn(fgDrivers) do
+			local entry = fgDrivers[i]
+			if entry.frame then pcall(fgApplyDriver, entry) end
+		end
+	end
 	RegisterStateDriver = function(frame, state, values)
-		if state == "visibility" and frame and frame.SetShown then
-			local v = tostring(values or "")
-			if v == "show" or string.find(v, "hide;%s*show") then
-				frame:SetShown(true)
-			elseif v == "hide" then
-				frame:SetShown(false)
+		if not (frame and state) then return end
+		local i
+		for i = 1, table.getn(fgDrivers) do
+			if fgDrivers[i].frame == frame and fgDrivers[i].state == state then
+				fgDrivers[i].values, fgDrivers[i].last = values, nil
+				fgApplyDriver(fgDrivers[i])
+				return
+			end
+		end
+		local entry = { frame = frame, state = state, values = values }
+		fgDrivers[table.getn(fgDrivers) + 1] = entry
+		fgApplyDriver(entry)
+		if not fgDriverFrame then
+			fgDriverFrame = CreateFrame("Frame")
+			local acc = 0
+			fgDriverFrame:SetScript("OnUpdate", function(_, elapsed)
+				acc = acc + (elapsed or 0)
+				if acc < 0.2 then return end
+				acc = 0
+				fgDriverTick()
+			end)
+		end
+	end
+	if not UnregisterStateDriver then
+		UnregisterStateDriver = function(frame, state)
+			local i = 1
+			while fgDrivers[i] do
+				if fgDrivers[i].frame == frame and (not state or fgDrivers[i].state == state) then
+					table.remove(fgDrivers, i)
+				else
+					i = i + 1
+				end
 			end
 		end
 	end
@@ -595,6 +750,109 @@ if not C_CVar then
 end
 
 -- C_Item / C_Spell / C_Container / C_UnitAuras / C_GossipInfo / C_QuestLog / C_Map / C_GamePad / Enum shims
+-- Item lookups on 1.12.1: C_Item.GetItemCount / GetItemCooldown have no classic API, so scan the bags (cached 0.5 s).
+local _fg_itemScanCache, _fg_itemScanAt = {}, {}
+local function _fg_itemID(x)
+	if type(x) == "number" then return x end
+	if type(x) == "string" then
+		local _, _, id = string.find(x, "item:(%d+)")
+		if id then return tonumber(id) end
+		return tonumber(x)
+	end
+	return nil
+end
+local function _fg_scanItem(itemId)
+	if type(itemId) ~= "number" then return nil end
+	local now = GetTime and GetTime() or 0
+	local cached = _fg_itemScanCache[itemId]
+	if cached and (now - (_fg_itemScanAt[itemId] or 0)) < 0.5 then return cached end
+	local total, bag, slot = 0, nil, nil
+	local b
+	for b = 0, 4 do
+		local n = GetContainerNumSlots and GetContainerNumSlots(b) or 0
+		local i
+		for i = 1, n do
+			local link = GetContainerItemLink and GetContainerItemLink(b, i)
+			if link then
+				local _, _, id = string.find(link, "item:(%d+)")
+				if tonumber(id) == itemId then
+					if not bag then bag, slot = b, i end
+					local _, count = GetContainerItemInfo(b, i)
+					total = total + (tonumber(count) or 1)
+				end
+			end
+		end
+	end
+	local res = { count = total, bag = bag, slot = slot }
+	_fg_itemScanCache[itemId] = res
+	_fg_itemScanAt[itemId] = now
+	return res
+end
+-- Spell lookups on 1.12.1: GetSpellName/GetSpellTexture take spellbook slot indexes, so resolve IDs through GetSpellInfo
+-- (which accepts a spell ID for a spell in the book) and cache the answer.
+local _fg_spellCache, _fg_slotCache = {}, {}
+local function _fg_spellLookup(id)
+	if type(id) ~= "number" then return nil end
+	local c = _fg_spellCache[id]
+	if c then return c end
+	if GetSpellInfo then
+		local ok, n, rank, icon = pcall(GetSpellInfo, id)
+		if ok and n and type(n) == "string" and not string.find(n, "^%d+$") then
+			c = { name = n, tex = icon }
+			_fg_spellCache[id] = c
+			return c
+		end
+	end
+	return nil
+end
+local function _fg_spellName(id)
+	if type(id) == "string" then return id end
+	local c = _fg_spellLookup(id)
+	return c and c.name or nil
+end
+local function _fg_spellTex(id)
+	if type(id) == "string" then
+		if GetSpellInfo then
+			local ok, n, rank, icon = pcall(GetSpellInfo, id)
+			if ok and icon then return icon end
+		end
+		return nil
+	end
+	local c = _fg_spellLookup(id)
+	return c and c.tex or nil
+end
+local function _fg_attackSlot()
+	if not IsAttackAction then return nil end
+	local i
+	for i = 1, 120 do
+		if HasAction and HasAction(i) then
+			local ok, atk = pcall(IsAttackAction, i)
+			if ok and atk then return i end
+		end
+	end
+	return nil
+end
+-- The action slot holding this spell (matched by icon; 1.12.1 has no action-slot spell ID API).
+local function _fg_findActionSlot(spell)
+	if type(spell) ~= "number" and type(spell) ~= "string" then return nil end
+	if spell == 6603 or spell == "Attack" then return _fg_attackSlot() end
+	local now = GetTime and GetTime() or 0
+	local cached = _fg_slotCache[spell]
+	if cached and (now - (cached.at or 0)) < 1 then return cached.slot end
+	local tex = _fg_spellTex(spell)
+	local slot
+	if tex and GetActionTexture then
+		local i
+		for i = 1, 120 do
+			if HasAction and HasAction(i) and GetActionTexture(i) == tex then
+				slot = i
+				break
+			end
+		end
+	end
+	_fg_slotCache[spell] = { slot = slot, at = now }
+	return slot
+end
 if not C_Item then
 	C_Item = {
 		GetItemInfo = function(x) if GetItemInfo then return GetItemInfo(x) end end,
@@ -607,14 +865,71 @@ if not C_Item then
 			return nil
 		end,
 		GetItemNameByID = function(x) if GetItemInfo then return (GetItemInfo(x)) end end,
-		GetItemSpell = function() return nil end,
-		GetItemIconByID = function(x) if GetItemInfo then local _, _, _, _, _, _, _, _, _, tex = GetItemInfo(x); return tex end end,
-		GetItemCount = function() return 0 end,
-		GetItemCooldown = function() return 0, 0, 0 end,
+		GetItemSpell = function(x)
+			local id = _fg_itemID(x)
+			if id then
+				local name = GetItemInfo and GetItemInfo(id)
+				if name then return name end
+			end
+			return nil
+		end,
+		GetItemIconByID = function(x)
+			local id = _fg_itemID(x)
+			if not id then return nil end
+			if GetItemInfo then
+				local n, link, q, il, rl, cl, sub, ms, es, tex = GetItemInfo(id)
+				if tex then return tex end
+			end
+			local res = _fg_scanItem(id)
+			if res and res.bag and GetContainerItemInfo then
+				local tex = GetContainerItemInfo(res.bag, res.slot)
+				if tex then return tex end
+			end
+			if GetInventoryItemLink then
+				local i
+				for i = 1, 19 do
+					local link = GetInventoryItemLink("player", i)
+					if link then
+						local _, _, got = string.find(link, "item:(%d+)")
+						if tonumber(got) == id then return GetInventoryItemTexture("player", i) end
+					end
+				end
+			end
+			return nil
+		end,
+		GetItemCount = function(x)
+			local res = _fg_scanItem(_fg_itemID(x))
+			if res then return res.count end
+			return 0
+		end,
+		GetItemCooldown = function(x)
+			local res = _fg_scanItem(_fg_itemID(x))
+			if res and res.bag and GetContainerItemCooldown then
+				local start, dur, enable = GetContainerItemCooldown(res.bag, res.slot)
+				return start or 0, dur or 0, enable or 0
+			end
+			return 0, 0, 0
+		end,
 		IsEquippableItem = function() return false end,
-		IsEquippedItem = function() return false end,
+		IsEquippedItem = function(x)
+			local id = _fg_itemID(x)
+			if not id or not GetInventoryItemLink then return false end
+			local i
+			for i = 1, 19 do
+				local link = GetInventoryItemLink("player", i)
+				if link then
+					local _, _, got = string.find(link, "item:(%d+)")
+					if tonumber(got) == id then return true end
+				end
+			end
+			return false
+		end,
 		IsHarmfulItem = function() return false end,
-		IsUsableItem = function() return false, false end,
+		IsUsableItem = function(x)
+			local res = _fg_scanItem(_fg_itemID(x))
+			if res and res.count > 0 then return true, false end
+			return false, false
+		end,
 		DoesItemExistByID = function() return false end,
 		PickupItem = function() end,
 		RequestLoadItemDataByID = function() end,
@@ -638,30 +953,74 @@ if not C_Spell then
 			return nil
 		end,
 		GetSpellTexture = function(id)
-			if type(id) == "number" and GetSpellTexture then
-				local ok, tex = pcall(GetSpellTexture, id, BOOKTYPE_SPELL or "spell")
-				if ok then return tex end
+			return _fg_spellTex(id)
+		end,
+		GetSpellCooldown = function(id)
+			local start, dur, en = 0, 0, 1
+			local name = type(id) == "string" and id or _fg_spellName(id)
+			if GetSpellCooldown then
+				if name and name ~= "" and not string.find(name, "^%d+$") then
+					local ok, s, d, e = pcall(GetSpellCooldown, name)
+					if ok then start, dur, en = s or 0, d or 0, e or 1 end
+				end
+				if (not dur or dur == 0) and type(id) == "number" then
+					local ok, s, d, e = pcall(GetSpellCooldown, id, BOOKTYPE_SPELL or "spell")
+					if ok and d and d > (dur or 0) then start, dur, en = s or 0, d, e or 1 end
+				end
+			end
+			if not dur or dur == 0 then
+				local slot = _fg_findActionSlot(id)
+				if slot and GetActionCooldown then
+					local ok, s, d = pcall(GetActionCooldown, slot)
+					if ok and d and d > 0 then start, dur = s or 0, d end
+				end
+			end
+			return { startTime = start or 0, duration = dur or 0, isEnabled = (en ~= 0) and 1 or 0, modRate = 1 }
+		end,
+		IsSpellUsable = function(id)
+			local name = type(id) == "string" and id or _fg_spellName(id)
+			if name and name ~= "" and not string.find(name, "^%d+$") and IsUsableSpell then
+				local ok, usable, noMana = pcall(IsUsableSpell, name)
+				if ok and (usable ~= nil or noMana ~= nil) then
+					return (usable and usable ~= 0) and true or false, (noMana and noMana ~= 0) and true or false
+				end
+			end
+			return true, false
+		end,
+		IsSpellInRange = function(id, unit)
+			local slot = _fg_findActionSlot(id)
+			if slot and IsActionInRange then
+				local ok, r = pcall(IsActionInRange, slot)
+				if ok then return r end
 			end
 			return nil
 		end,
-		GetSpellCooldown = function(id)
-			if type(id) == "number" and GetSpellCooldown then
-				local ok, start, dur, en = pcall(GetSpellCooldown, id, BOOKTYPE_SPELL or "spell")
-				if ok then return { startTime = start or 0, duration = dur or 0, isEnabled = en or 1, modRate = 1 } end
-			end
-			return { startTime = 0, duration = 0, isEnabled = 1, modRate = 1 }
-		end,
-		IsSpellUsable = function() return true, false end,
-		IsSpellInRange = function() return nil end,
 		IsSpellHarmful = function() return false end,
 		IsSpellDataCached = function() return true end,
-		IsCurrentSpell = function() return false end,
-		IsAutoAttackSpell = function() return false end,
-		IsAutoRepeatSpell = function() return false end,
+		IsCurrentSpell = function(id)
+			local slot = _fg_findActionSlot(id)
+			if slot and IsCurrentAction then
+				local ok, cur = pcall(IsCurrentAction, slot)
+				if ok then return cur and true or false end
+			end
+			return false
+		end,
+		IsAutoAttackSpell = function(id) return id == 6603 or id == "Attack" end,
+		IsAutoRepeatSpell = function(id)
+			local slot = _fg_findActionSlot(id)
+			if slot and IsAutoRepeatAction then
+				local ok, rep = pcall(IsAutoRepeatAction, slot)
+				if ok then return rep and true or false end
+			end
+			return false
+		end,
 		GetSpellName = function(id)
-			if type(id) == "number" and GetSpellName then
-				local ok, name = pcall(GetSpellName, id, BOOKTYPE_SPELL or "spell")
-				if ok and name then return name end
+			if type(id) == "string" then return id end
+			local name = _fg_spellName(id)
+			if name then return name end
+			if GetSpellName then
+				local ok, n = pcall(GetSpellName, id, BOOKTYPE_SPELL or "spell")
+				if ok and n and not string.find(tostring(n), "^%d+$") then return n end
 			end
 			return tostring(id or "")
 		end,
@@ -725,6 +1084,10 @@ if not C_Container then
 		GetContainerItemLink = function(bag, slot) return GetContainerItemLink and GetContainerItemLink(bag, slot) end,
 		GetContainerItemCooldown = function(bag, slot)
 			if GetContainerItemCooldown then return GetContainerItemCooldown(bag, slot) end
+			return 0, 0, 0
+		end,
+		GetItemCooldown = function(item)
+			if C_Item and C_Item.GetItemCooldown then return C_Item.GetItemCooldown(item) end
 			return 0, 0, 0
 		end,
 		GetContainerNumFreeSlots = function(bag)
@@ -970,7 +1333,7 @@ local function _fg_exec_secure(btn)
 				elseif string.find(line, "^/targetenemy") and TargetNearestEnemy then
 					-- Support official SOFT_ATTACK "/targetenemy [@softenemy,noexists]" safely on 1.12.1.
 					if string.find(line, "noexists", 1, true) then
-						if not (UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") and not (UnitIsDead and UnitIsDead("target"))) then
+						if not (UnitExists and UnitExists("target")) then
 							_fg_call("/targetenemy", TargetNearestEnemy)
 							if UnitExists and not UnitExists("target") then _fg_call("/targetenemy", TargetNearestEnemy, 1) end
 						end
@@ -1188,6 +1551,11 @@ function _fg_set_round_icon(tex, path)
 		if tex.SetTexture then tex:SetTexture(nil) end
 		return
 	end
+	-- 1.12.1 has no Interface\Cursor\Unable* textures (added much later): fall back to the normal cursor art.
+	if type(path) == "string" and string.find(string.lower(path), "interface\\cursor\\", 1, true) then
+		local _, _, base = string.find(path, "[Uu]nable(%a+)$")
+		if base then path = "Interface\\Cursor\\" .. base end
+	end
 	if type(path) == "string" and SetPortraitToTexture and string.find(string.lower(path), "interface\\icons\\", 1, true) then
 		local ok = pcall(SetPortraitToTexture, tex, path)
 		if ok then
@@ -1198,7 +1566,9 @@ function _fg_set_round_icon(tex, path)
 	if tex.SetTexture then
 		tex:SetTexture(path)
 		if tex.SetTexCoord then
-			if type(path) == "string" and string.find(string.lower(path), "addons\\forevergo\\art\\", 1, true) then
+			local low = type(path) == "string" and string.lower(path) or ""
+			local full = string.find(low, "addons\\forevergo\\art\\", 1, true) or string.find(low, "\\cursor\\", 1, true)
+			if full then
 				tex:SetTexCoord(0, 1, 0, 1)
 			else
 				tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)

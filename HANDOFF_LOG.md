@@ -78,6 +78,13 @@
   - 在轮盘左侧增加独立可拖动的「宝宝攻击」按钮 `ForeverGoPetAttackBtn`（三道红爪，对齐官方 `site/img/wheel.jpg`）。
   - `ModernSpellBook` 打开前检查 `ModernSpellBook_DB.lastInitError`：打印具体报错到聊天框并在 `searchBar` 未建时自动回退原版可用法术书。
   - `ForeverGo-FULL-UI` 整合包新增 **`SUCC-bag`** + **`SortBags`**（整合背包 + 一键整理 + 换包）。
+- **`addon-v20`（本次提交：技能圈主按钮 Context 状态机 + 1.12.1 兼容垫片修复）**：
+  - `Compat1120.lua` 补齐 1.12.1 缺失的交互判定：`UnitIsInInteractRange`（`CheckInteractDistance(unit,2)` 11.11 码）、`UnitHasLootInteraction`（死亡、非玩家、非友善单位）、`UnitIsInteractable`（存活、非玩家、友善或中立 NPC）；`Context.lua` 增加 0.2s 轮询（1.12.1 没有"走近尸体/NPC"事件），主按钮在尸体前显示 `Interface\Cursor\LootAll`、NPC 前显示 `Interact`，`kind="interact"` 时 Beacon bit 19 置位，应用层 Use 键（`CTRL-SHIFT-F1 → INTERACTTARGET`）叠加到主按钮。1.12.1 无 `Interface\Cursor\Unable*` 贴图，`_fg_set_round_icon` 自动回退 `LootAll`/`Interact`；光标贴图不再裁 0.08-0.92；`paint` 增加图标/文案去重，主按钮武器图标优先级保持不变。
+  - `Compat1120.lua` 的 `RegisterStateDriver` 从"只认字面 show/hide（且 `hide; show` 恒显示）"升级为 5Hz 求值器：支持 `[combat]/[nocombat]/[pet]/[nopet]/[group]/[solo]` 与 `@unit exists/noexists/harm/help/dead/alive`，非 visibility 状态（如 `line`）写入 `state-<name>` 属性并调用 `OnAttributeChanged` 钩子，`UnregisterStateDriver` 真实移除。修复无目标折叠（`wheelFold`）、战斗隐藏（背包/菜单栏/姿态/图腾/Grid）、宠物环 `[pet]` 显隐、钓鱼行 `state-line`（`channeling` 条件暂不支持）。
+  - `C_Spell` 垫片不再遮蔽原生 API：`IsSpellUsable` 调原生 `IsUsableSpell(name)`，`GetSpellName/GetSpellTexture` 走 `GetSpellInfo(id)`，`GetSpellCooldown` 先按名再按动作条，`IsSpellInRange/IsCurrentSpell/IsAutoRepeatSpell` 用图标匹配动作条槽 + `IsActionInRange/IsCurrentAction/IsAutoRepeatAction`；`C_Item.GetItemCount/GetItemCooldown/IsUsableItem/IsEquippedItem` 改背包扫描（0.5s 缓存）+ `C_Container.GetItemCooldown`。技能/物品的缺蓝蓝、不可用灰、超程红、数量与冷却开始生效。
+  - `syncMainMacro` 补上 `UnitIsFriend` 的 help 分支；`_fg_exec_secure` 的 `/targetenemy [@softenemy,noexists]` 改为真正"无目标才选敌"（不再对友善/中立目标误切最近敌人）。
+  - Slotless 悬停 tooltip 在 1.12.1 用 `GameTooltip:SetSpell`（按名字找法术书槽）/`SetHyperlink`/`SetText` 回退，修复白板提示。
+  - 验证：真实 Lua 5.0.3 `luac -p` 全插件通过；模拟 WoW 环境跑通 Context 状态/图标、状态驱动、物品与法术垫片；真机待验证项见第 4 节。
 
 ---
 
@@ -94,16 +101,22 @@
 
 ## 4. 待验证 / 待接手事项
 
-1. **真机验证 `addon-v18`**：
+1. **真机验证 `addon-v20`（优先）**：
+   - 走到可拾取尸体前：轮盘主按钮应变成 `LootAll` 图标，且应用层 Use 键出现在主按钮位置，点按能打开拾取框；对着友善/中立 NPC 应变成 `Interact` 并可用 Use 键对话/交易。
+   - 游戏内 `/fwtouch` 查看 `CTRL-SHIFT-F1 = INTERACTTARGET`；若为空，说明 1.12.1 的 `SetBinding` 不接受该键位/命令，需要改走键位设置或其它触发方式。
+   - 无目标时技能圈内外弧应折叠（`wheelFold` 开启时）；战斗中背包/菜单栏/姿态/图腾应隐藏；召唤/解散宠物时宠物环应显隐；钓鱼模式主按钮文字应显示 `Fish`（`Reel in` 仍需 channeling 条件，未做）。
+   - 轮盘上的法术应能显示缺蓝蓝 / 不可用灰 / 超程红（超程按动作条槽 `IsActionInRange` 图标匹配）；物品应显示数量与冷却；长按技能应弹出 tooltip。
+   - 地面目标为友善 NPC 时点主按钮不再误选最近敌人。
+2. **真机验证 `addon-v18`**：
    - 齿轮菜单渐变背景、触控上下滑动、展开滑入动画。
    - 齿轮菜单「副本 (LFT)」与「战场 (PvP)」入口是否正常弹出。
    - 轮盘左侧独立「宝宝攻击」按钮与宠物环内双彗星旋转金色流光。
    - `SUCC-bag` + `SortBags` 整合背包与整理功能（记得在角色选择界面「插件」里勾选启用新加的两个插件！）。
-2. **等待用户回传的 2 条精准报错**：
+3. **等待用户回传的 2 条精准报错**：
    - `ModernSpellBook` 空白时的 `ModernSpellBook init error:` 聊天框输出（已加自动打印和回退）。
    - `ForeverGo` Hub 面板点击某页签若仍报错，聊天框里的 `FG Hub (pageId):` 红字输出。
    - 若用户仍认为某个技能在范围内不该是灰色，请其运行 `/fgcheck` 回传 `usable/noMana/range` 行。
-3. **收尾工作（全部 UI 稳定后）**：
+4. **收尾工作（全部 UI 稳定后）**：
    - 可打一版最终双 APK（如 `turtle-v0.1.0-alpha.40`）将定版 `addons_1120` 固化进双包。
    - 清理 `scratch/` 下临时解压目录与报告 zip。
    - 提醒用户轮换/撤销此前使用过的 GitHub PAT。

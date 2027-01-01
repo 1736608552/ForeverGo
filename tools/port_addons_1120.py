@@ -713,10 +713,13 @@ end)'''
             '\t\t\tend\n'
             '\t\tend)\n'
             '\tend\n'
-            '\t-- Keep main button macro synced with target hostility (official CTX_DRIVER/CTX_MACRO).\n'
+            '\t-- Keep main button macro synced with target hostility (official CTX_DRIVER/CTX_MACRO: none / harm / help).\n'
             '\tlocal function syncMainMacro()\n'
-            '\t\tif UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") then\n'
+            '\t\tlocal t = UnitExists and UnitExists("target")\n'
+            '\t\tif t and UnitCanAttack and UnitCanAttack("player", "target") then\n'
             '\t\t\tmain:SetAttribute("macrotext", CTX_MACRO.harm)\n'
+            '\t\telseif t and UnitIsFriend and UnitIsFriend("player", "target") then\n'
+            '\t\t\tmain:SetAttribute("macrotext", CTX_MACRO.help)\n'
             '\t\telse\n'
             '\t\t\tmain:SetAttribute("macrotext", CTX_MACRO.none)\n'
             '\t\tend\n'
@@ -816,7 +819,7 @@ end)'''
     if addon_name == "ForeverGo_Touch" and "attackIcon = C_Spell.GetSpellTexture(autoShot() and AUTO_SHOT or AUTO_ATTACK)," in text:
         text = text.replace(
             'attackIcon = C_Spell.GetSpellTexture(autoShot() and AUTO_SHOT or AUTO_ATTACK),',
-            'attackIcon = C_Spell.GetSpellTexture(autoShot() and AUTO_SHOT or AUTO_ATTACK) or (GetInventoryItemTexture and (GetInventoryItemTexture("player", autoShot() and 18 or 16) or GetInventoryItemTexture("player", 18))) or [[Interface\\Icons\\Ability_SteelMelee]],',
+            'attackIcon = (GetInventoryItemTexture and (GetInventoryItemTexture("player", autoShot() and 18 or 16) or GetInventoryItemTexture("player", 18))) or C_Spell.GetSpellTexture(autoShot() and AUTO_SHOT or AUTO_ATTACK) or [[Interface\\Icons\\Ability_SteelMelee]],',
             1,
         )
         text = text.replace(
@@ -829,6 +832,92 @@ end)'''
             'ns.Listen("PLAYER_LEAVE_COMBAT", function() attacking = false; paint() end)\nns.Listen("UNIT_INVENTORY_CHANGED", function(unit) if unit == "player" then paintNext() end end)',
             1,
         )
+        # 10a3. On 1.12.1 nothing fires when a corpse or an NPC comes into reach (no soft target, no loot-reach event), so
+        #       poll Context.paint at 5 Hz while the wheel's main button is shown, and skip redundant texture/caption writes.
+        old_paint = (
+            'function paint()\n'
+            '\tlocal main = ns.Wheel.main\n'
+            '\tlocal quest = Context.QuestStep()\n'
+            '\tlocal line = not quest and ns.FishingLine and ns.FishingLine()\n'
+            '\tpaintCaption(quest and quest.caption or line and line.caption)\n'
+            '\t-- Picking a reward fires no event: look again until the pick is made or the frame closes.\n'
+            '\tif quest and quest.pick and not polling then\n'
+            '\t\tpolling = true\n'
+            '\t\tC_Timer.After(0.5, poll)\n'
+            '\tend\n'
+            '\tlocal row = quest and { kind = "quest", icon = quest.icon } or line and { kind = "fishing", icon = line.icon } or Context.Resolve(Context.Read())\n'
+            '\t-- With Blizzard\'s interact behind the button, the app must not lay the Interact key over it (Beacon bit 19 is "interact").\n'
+            '\tif blizzard and row.kind == "interact" then row.kind = "blizzard" end\n'
+            '\tlocal ok, set = false, false\n'
+            '\tif row.cursorUnit and SetUnitCursorTexture then ok, set = pcall(SetUnitCursorTexture, main.icon, row.cursorUnit, nil, nil, false) end\n'
+            '\tif not (ok and set == true) then\n'
+            '\t\tif _fg_set_round_icon then _fg_set_round_icon(main.icon, row.icon) else main.icon:SetTexture(row.icon) end\n'
+            '\tend\n'
+            '\tns.Slot.Flash(main, attacking or autoShot())\n'
+            '\tif row.kind == kind then return end\n'
+            '\n'
+            '\tkind = row.kind\n'
+            '\tns.Fire("FWT_CONTEXT", kind)\n'
+            'end'
+        )
+        new_paint = (
+            'local lastPaintKey = nil\n'
+            'function paint()\n'
+            '\tlocal main = ns.Wheel.main\n'
+            '\tlocal quest = Context.QuestStep()\n'
+            '\tlocal line = not quest and ns.FishingLine and ns.FishingLine()\n'
+            '\t-- Picking a reward fires no event: look again until the pick is made or the frame closes.\n'
+            '\tif quest and quest.pick and not polling then\n'
+            '\t\tpolling = true\n'
+            '\t\tC_Timer.After(0.5, poll)\n'
+            '\tend\n'
+            '\tlocal row = quest and { kind = "quest", icon = quest.icon } or line and { kind = "fishing", icon = line.icon } or Context.Resolve(Context.Read())\n'
+            '\t-- With Blizzard\'s interact behind the button, the app must not lay the Interact key over it (Beacon bit 19 is "interact").\n'
+            '\tif blizzard and row.kind == "interact" then row.kind = "blizzard" end\n'
+            '\tlocal captionText = quest and quest.caption or line and line.caption\n'
+            '\tlocal unitName = ""\n'
+            '\tif row.cursorUnit and UnitName then\n'
+            '\t\tlocal okn, un = pcall(UnitName, "target")\n'
+            '\t\tif okn then unitName = tostring(un or "") end\n'
+            '\tend\n'
+            '\tlocal key = tostring(row.kind) .. "\\n" .. tostring(row.icon) .. "\\n" .. tostring(row.cursorUnit or "") .. "\\n" .. tostring(captionText or "") .. "\\n" .. unitName\n'
+            '\tif key ~= lastPaintKey then\n'
+            '\t\tlastPaintKey = key\n'
+            '\t\tpaintCaption(captionText)\n'
+            '\t\tlocal ok, set = false, false\n'
+            '\t\tif row.cursorUnit and SetUnitCursorTexture then ok, set = pcall(SetUnitCursorTexture, main.icon, row.cursorUnit, nil, nil, false) end\n'
+            '\t\tif not (ok and set == true) then\n'
+            '\t\t\tif _fg_set_round_icon then _fg_set_round_icon(main.icon, row.icon) else main.icon:SetTexture(row.icon) end\n'
+            '\t\tend\n'
+            '\tend\n'
+            '\tns.Slot.Flash(main, attacking or autoShot())\n'
+            '\tif row.kind == kind then return end\n'
+            '\n'
+            '\tkind = row.kind\n'
+            '\tns.Fire("FWT_CONTEXT", kind)\n'
+            'end'
+        )
+        if old_paint in text:
+            text = text.replace(old_paint, new_paint, 1)
+        old_inv = 'ns.Listen("UNIT_INVENTORY_CHANGED", function(unit) if unit == "player" then paintNext() end end)'
+        new_inv = (
+            'ns.Listen("UNIT_INVENTORY_CHANGED", function(unit) if unit == "player" then paintNext() end end)\n'
+            '\n'
+            '-- 1.12.1 fires no event when a corpse or an NPC comes into reach: sample the Context state while the wheel is up.\n'
+            'do\n'
+            '\tlocal contextPoller = CreateFrame("Frame")\n'
+            '\tlocal contextElapsed = 0\n'
+            '\tcontextPoller:SetScript("OnUpdate", function(_, elapsed)\n'
+            '\t\tcontextElapsed = contextElapsed + (elapsed or 0)\n'
+            '\t\tif contextElapsed < 0.2 then return end\n'
+            '\t\tcontextElapsed = 0\n'
+            '\t\tlocal w = ns.Wheel\n'
+            '\t\tif w and w.main and w.main.IsShown and w.main:IsShown() then paint() end\n'
+            '\tend)\n'
+            'end'
+        )
+        if old_inv in text:
+            text = text.replace(old_inv, new_inv, 1)
     # 10b. In Buttons.lua on 1.12.1, wire real OnClick handlers because SecureHandler snippets are no-ops.
     if addon_name == "ForeverGo_Touch" and 'local gameMenu = CreateFrame("Button", "ForeverGoGameMenu", UIParent, "SecureHandlerClickTemplate")' in text:
         text = text.replace(
@@ -1984,6 +2073,65 @@ end'''
             'end',
             1,
         )
+    # 10d2. In Slotless.lua on 1.12.1, GameTooltip has no SetSpellByID/SetItemByID (Compat stubs them as no-ops, leaving
+    #       the hold tooltip blank): fall back to SetSpell/SetHyperlink/SetText.
+    if addon_name == "ForeverGo_Touch" and "local function tooltip(button)" in text:
+        old_tip = (
+            'local function tooltip(button)\n'
+            '\tlocal entry = button.fgEntry\n'
+            '\tif not entry then return false end\n'
+            '\n'
+            '\tlocal kind, id = entry.kind, entry.id\n'
+            '\tif kind == "spell" then GameTooltip:SetSpellByID(spellOf(entry))\n'
+            '\telseif kind == "item" then GameTooltip:SetItemByID(id)\n'
+            '\telseif kind == "action" then GameTooltip:SetAction(id)\n'
+            '\telseif itemOf(entry) then GameTooltip:SetInventoryItem("player", id)\n'
+            '\telse GameTooltip:SetText(entry.name or tostring(id)) end\n'
+            'end'
+        )
+        new_tip = (
+            'local function fillTipItem(id, name)\n'
+            '\tlocal ok = false\n'
+            '\tif GameTooltip.SetItemByID then ok = pcall(GameTooltip.SetItemByID, GameTooltip, id) end\n'
+            '\tif not ok and GameTooltip.SetHyperlink and GetItemInfo then\n'
+            '\t\tlocal infoName, link = GetItemInfo(id)\n'
+            '\t\tif link then ok = pcall(GameTooltip.SetHyperlink, GameTooltip, link) end\n'
+            '\t\tname = name or infoName\n'
+            '\tend\n'
+            '\tif not ok and GameTooltip.SetText then GameTooltip:SetText(name or tostring(id)) end\n'
+            'end\n'
+            '\n'
+            'local function tooltip(button)\n'
+            '\tlocal entry = button.fgEntry\n'
+            '\tif not entry then return false end\n'
+            '\n'
+            '\tlocal kind, id = entry.kind, entry.id\n'
+            '\tif kind == "spell" then\n'
+            '\t\tlocal sp = spellOf(entry)\n'
+            '\t\tlocal ok = false\n'
+            '\t\tlocal name = entry.name or (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(sp))\n'
+            '\t\tif GameTooltip.SetSpellByID then ok = pcall(GameTooltip.SetSpellByID, GameTooltip, sp) end\n'
+            '\t\tif not ok and GameTooltip.SetSpell and name and GetSpellName then\n'
+            '\t\t\tlocal slot, i = nil, 1\n'
+            '\t\t\twhile i <= 400 do\n'
+            '\t\t\t\tlocal n = GetSpellName(i, BOOKTYPE_SPELL or "spell")\n'
+            '\t\t\t\tif not n then break end\n'
+            '\t\t\t\tif n == name then slot = i end\n'
+            '\t\t\t\ti = i + 1\n'
+            '\t\t\tend\n'
+            '\t\t\tif slot then ok = pcall(GameTooltip.SetSpell, GameTooltip, slot, BOOKTYPE_SPELL or "spell") end\n'
+            '\t\tend\n'
+            '\t\tif not ok and GameTooltip.SetPlayerSpell then ok = pcall(GameTooltip.SetPlayerSpell, GameTooltip, sp) end\n'
+            '\t\tlocal lines = (GameTooltip.NumLines and GameTooltip:NumLines()) or 1\n'
+            '\t\tif not ok or lines == 0 then GameTooltip:SetText(entry.name or tostring(sp)) end\n'
+            '\telseif kind == "item" then fillTipItem(id, entry.name)\n'
+            '\telseif kind == "action" then GameTooltip:SetAction(id)\n'
+            '\telseif itemOf(entry) then GameTooltip:SetInventoryItem("player", id)\n'
+            '\telse GameTooltip:SetText(entry.name or tostring(id)) end\n'
+            'end'
+        )
+        if old_tip in text:
+            text = text.replace(old_tip, new_tip, 1)
     if addon_name == "ForeverGo_Touch" and 'header.art:SetTexture(UNDERLINE)' in text:
         text = text.replace(
             'header.art:SetTexture(UNDERLINE)\n\theader.art:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)',

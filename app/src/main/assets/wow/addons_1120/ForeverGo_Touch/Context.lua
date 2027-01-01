@@ -55,7 +55,7 @@ function Context.Read()
 		targetLoot = read(UnitHasLootInteraction, "target"),
 		targetInteract = read(UnitIsInteractable, "target"),
 		targetInRange = read(UnitIsInInteractRange, "target"),
-		attackIcon = C_Spell.GetSpellTexture(autoShot() and AUTO_SHOT or AUTO_ATTACK) or (GetInventoryItemTexture and (GetInventoryItemTexture("player", autoShot() and 18 or 16) or GetInventoryItemTexture("player", 18))) or [[Interface\Icons\Ability_SteelMelee]],
+		attackIcon = (GetInventoryItemTexture and (GetInventoryItemTexture("player", autoShot() and 18 or 16) or GetInventoryItemTexture("player", 18))) or C_Spell.GetSpellTexture(autoShot() and AUTO_SHOT or AUTO_ATTACK) or [[Interface\Icons\Ability_SteelMelee]],
 	}
 end
 
@@ -155,11 +155,11 @@ local function poll()
 	paint()
 end
 
+local lastPaintKey = nil
 function paint()
 	local main = ns.Wheel.main
 	local quest = Context.QuestStep()
 	local line = not quest and ns.FishingLine and ns.FishingLine()
-	paintCaption(quest and quest.caption or line and line.caption)
 	-- Picking a reward fires no event: look again until the pick is made or the frame closes.
 	if quest and quest.pick and not polling then
 		polling = true
@@ -168,10 +168,21 @@ function paint()
 	local row = quest and { kind = "quest", icon = quest.icon } or line and { kind = "fishing", icon = line.icon } or Context.Resolve(Context.Read())
 	-- With Blizzard's interact behind the button, the app must not lay the Interact key over it (Beacon bit 19 is "interact").
 	if blizzard and row.kind == "interact" then row.kind = "blizzard" end
-	local ok, set = false, false
-	if row.cursorUnit and SetUnitCursorTexture then ok, set = pcall(SetUnitCursorTexture, main.icon, row.cursorUnit, nil, nil, false) end
-	if not (ok and set == true) then
-		if _fg_set_round_icon then _fg_set_round_icon(main.icon, row.icon) else main.icon:SetTexture(row.icon) end
+	local captionText = quest and quest.caption or line and line.caption
+	local unitName = ""
+	if row.cursorUnit and UnitName then
+		local okn, un = pcall(UnitName, "target")
+		if okn then unitName = tostring(un or "") end
+	end
+	local key = tostring(row.kind) .. "\n" .. tostring(row.icon) .. "\n" .. tostring(row.cursorUnit or "") .. "\n" .. tostring(captionText or "") .. "\n" .. unitName
+	if key ~= lastPaintKey then
+		lastPaintKey = key
+		paintCaption(captionText)
+		local ok, set = false, false
+		if row.cursorUnit and SetUnitCursorTexture then ok, set = pcall(SetUnitCursorTexture, main.icon, row.cursorUnit, nil, nil, false) end
+		if not (ok and set == true) then
+			if _fg_set_round_icon then _fg_set_round_icon(main.icon, row.icon) else main.icon:SetTexture(row.icon) end
+		end
 	end
 	ns.Slot.Flash(main, attacking or autoShot())
 	if row.kind == kind then return end
@@ -189,6 +200,19 @@ for _, event in ipairs({ "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PET
 ns.Listen("PLAYER_ENTER_COMBAT", function() attacking = true; paint() end)
 ns.Listen("PLAYER_LEAVE_COMBAT", function() attacking = false; paint() end)
 ns.Listen("UNIT_INVENTORY_CHANGED", function(unit) if unit == "player" then paintNext() end end)
+
+-- 1.12.1 fires no event when a corpse or an NPC comes into reach: sample the Context state while the wheel is up.
+do
+	local contextPoller = CreateFrame("Frame")
+	local contextElapsed = 0
+	contextPoller:SetScript("OnUpdate", function(_, elapsed)
+		contextElapsed = contextElapsed + (elapsed or 0)
+		if contextElapsed < 0.2 then return end
+		contextElapsed = 0
+		local w = ns.Wheel
+		if w and w.main and w.main.IsShown and w.main:IsShown() then paint() end
+	end)
+end
 
 -- ResyncAttackState.
 local function resync()
