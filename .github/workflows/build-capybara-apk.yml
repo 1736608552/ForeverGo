@@ -188,13 +188,11 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版关键修复（`turtle-v0.1.0-alpha.25` — 修复 `Beacon.lua:49` 并全量补齐 19 个剩余 WoW 2.0+ 全局 API）
-            - **已验证 `alpha.24` 两项重大进展**：
-              1. **`TurtleAutoLogin: typed password (pwLen=9)`** — 自动填号、输密码、回车登录**已全链路验证成功**！
-              2. **`Wheel.lua` 1,646 行已全部无报错通过**，聊天框 `Invalid spell slot in GetSpellTexture` 已彻底消失！
-            - **根治 `Beacon.lua:49: attempt to call global 'GetCurrentKeyBoardFocus' (a nil value)`**：`GetCurrentKeyBoardFocus` 是 WoW 2.0 新增 API；已回退映射到 1.12.1 的 `ChatEdit_GetActiveWindow()`。
-            - **全量扫描 55 个 `.lua` 文件，一次性补齐剩余 19 个缺失的 WoW 2.0+ 全局函数桩**：`GetCurrentKeyBoardFocus` / `GetCVarBool` / `GetCVarDefault` / `GetActiveQuestID` / `GetAvailableQuestInfo` / `GetBonusBarIndex` / `HasBonusActionBar` / `GetMultiCastTotemSpells` / `GetUIPanel` / `IsMouseButtonDown`（11 处）/ `IsFishingLoot` / `RegisterAttributeDriver` / `SecureHandlerSetFrameRef` / `SecureHandlerWrapScript`（14 处）/ `ToggleProfessionsBook` / `UpdateWindow` / `GetBuybackItemLink` / `ActionButton_UpdateRangeIndicator` / `GameTooltip_ShowCompareItem`。
-            - **保留 `alpha.24` 全部能力**：4 张深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、`gxResolution` 同步、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
+            ### 本版关键修复（`turtle-v0.1.0-alpha.26` — 修复虚拟摇杆不能控制角色 + `Wheel.lua:1131` 全部单参数 `SetPoint`）
+            - **已验证 `alpha.25` 重大突破**：`BeaconReader: line in 1472x644, levels 000000 and 101010` **1:1 解码成功！** 左侧虚拟摇杆 + `Sft`/`Ctl`/`Alt` + 语音按钮已全部正常弹出！
+            - **根治「有方向轮盘但不能控制角色」**：WoW 1.12.1 / 水豚服 1.18.1 没有原生手柄摇杆 API（此前摇杆发送的是 `evshim` 虚拟手柄轴，1.12.1 客户端直接忽略）。现于 `XServerTouchSink.kt` 中为 `TURTLE`（`isLegacyVanilla`）将虚拟摇杆直接映射为 **`W / A / S / D` 键盘按键**（死区 `0.25`，仅在状态变化时注入，松手/切后台自动释放）。
+            - **根治 `Wheel.lua:1131: Usage: <unnamed>:SetPoint("point" [, region or nil] [, "relativePoint"] [, offsetX, offsetY])`**：在 `Compat1120.lua` 统一包装 `SetPoint` 与 `SetAllPoints`，自动展开全部 **16 处**单参数 `SetPoint("CENTER")` / `SetPoint("TOPLEFT")` 并跳过 `_fg_dummy_mask()` 伪表锚点（同时避免 `TouchCore.lua:156/162` 报错）。
+            - **保留 `alpha.25` 全部能力**：`Beacon` 1:1 解码、自动登录输密码回车、4 张深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、19 个 WoW 2.0+ 全局 API 桩、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256

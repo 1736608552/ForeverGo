@@ -108,6 +108,14 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
     override fun hideKeyboard() = onHideKeyboard()
 
     override fun leftStick(x: Float, y: Float) {
+        if (app.gamenative.wow.product.InstallRegistry.active()?.product?.isLegacyVanilla == true) {
+            if (!enabled || TouchSession.mode != SessionMode.TOUCH) {
+                releaseWasd()
+                return
+            }
+            updateWasd(x, y)
+            return
+        }
         if (!stickReachesPad(TouchSession.mode, enabled, x, y)) {
             if (!stickDropLogged) android.util.Log.i(TouchSession.TAG, "stick dropped: mode ${TouchSession.mode}, enabled $enabled")
             stickDropLogged = true
@@ -142,6 +150,41 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
     private var lastStickX = 0f
     private var lastStickY = 0f
     private var stickDropLogged = false
+    private var wasdLogged = false
+    private val wasdHeld = mutableSetOf<XKeycode>()
+
+    private fun updateWasd(x: Float, y: Float) {
+        if (!wasdLogged && (x != 0f || y != 0f)) {
+            wasdLogged = true
+            android.util.Log.i(TouchSession.TAG, "stick mapped to WASD for 1.12.1 client")
+        }
+        val want = mutableSetOf<XKeycode>()
+        // In leftStick(x, y), +y is forward/up and +x is right.
+        if (y > STICK_WASD_DEADZONE) want.add(XKeycode.KEY_W)
+        else if (y < -STICK_WASD_DEADZONE) want.add(XKeycode.KEY_S)
+        if (x > STICK_WASD_DEADZONE) want.add(XKeycode.KEY_D)
+        else if (x < -STICK_WASD_DEADZONE) want.add(XKeycode.KEY_A)
+        val release = wasdHeld.filter { it !in want }
+        val press = want.filter { it !in wasdHeld }
+        release.forEach { key ->
+            wasdHeld.remove(key)
+            if (held.remove(key)) xServer.injectKeyRelease(key)
+        }
+        press.forEach { key ->
+            if (held.add(key)) {
+                wasdHeld.add(key)
+                xServer.injectKeyPress(key)
+            }
+        }
+    }
+
+    private fun releaseWasd() {
+        if (wasdHeld.isEmpty()) return
+        wasdHeld.toList().forEach { key ->
+            wasdHeld.remove(key)
+            if (held.remove(key)) xServer.injectKeyRelease(key)
+        }
+    }
 
     override fun replugPad(reason: String) = xServer.winHandler?.replugTouchPad(reason) == true
 
@@ -247,6 +290,7 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
     }
 
     override fun releaseAll() {
+        releaseWasd()
         leftStick(0f, 0f)
         flushPending()
         latchRelease?.let { handler.removeCallbacks(it) }
@@ -265,5 +309,6 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
         const val CLICK_MS = 40L
         const val STICK_STEPS = 128f
         const val STICK_HYSTERESIS = 1.5f / STICK_STEPS
+        const val STICK_WASD_DEADZONE = 0.25f
     }
 }

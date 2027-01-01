@@ -840,6 +840,7 @@ end
 
 local function _fg_dummy_mask()
 	return {
+		__fg_dummy_mask = true,
 		GetObjectType = function() return "MaskTexture" end,
 		CreateAnimationGroup = _fg_dummy_animgroup,
 		SetTexture = function() end, SetPoint = function() end, ClearAllPoints = function() end,
@@ -1036,11 +1037,44 @@ local function _fg_apply_frame_shims(frame)
 	end
 end
 
+local function _fg_wrap_anchors(obj)
+	local origSetPoint = obj.SetPoint
+	if type(origSetPoint) == "function" and not obj.__fg_sp_wrapped then
+		obj.__fg_sp_wrapped = 1
+		obj.SetPoint = function(self, point, rel, relPoint, x, y)
+			if point == nil then return end
+			local parent = (self.GetParent and self:GetParent()) or UIParent
+			if type(rel) == "number" then
+				-- Modern 3-arg SetPoint(point, x, y)
+				return pcall(origSetPoint, self, point, parent, point, rel, relPoint or 0)
+			end
+			if rel == nil or (type(rel) == "table" and rel.__fg_dummy_mask) then
+				if type(relPoint) == "string" then
+					return pcall(origSetPoint, self, point, parent, relPoint, x or 0, y or 0)
+				end
+				return pcall(origSetPoint, self, point, parent, point, x or 0, y or 0)
+			end
+			return pcall(origSetPoint, self, point, rel, relPoint or point, x or 0, y or 0)
+		end
+	end
+	local origSetAllPoints = obj.SetAllPoints
+	if type(origSetAllPoints) == "function" and not obj.__fg_sap_wrapped then
+		obj.__fg_sap_wrapped = 1
+		obj.SetAllPoints = function(self, rel)
+			if rel == nil or (type(rel) == "table" and rel.__fg_dummy_mask) then
+				rel = (self.GetParent and self:GetParent()) or UIParent
+			end
+			return pcall(origSetAllPoints, self, rel)
+		end
+	end
+end
+
 function _fg_wrap_region(obj)
 	if not obj or type(obj) ~= "table" then return obj end
 	if obj.__fg_wrapped_region then return obj end
 	obj.__fg_wrapped_region = 1
 	_fg_apply_region_shims(obj)
+	_fg_wrap_anchors(obj)
 	return obj
 end
 
@@ -1079,6 +1113,7 @@ function _fg_wrap_frame(frame, isSecureBtn)
 	if not frame.SetPoint then frame.SetPoint = function() end end
 	if not frame.SetScale then frame.SetScale = function() end end
 	_fg_apply_frame_shims(frame)
+	_fg_wrap_anchors(frame)
 
 	-- Wrap SetScript so modern (self, event, ...) / (self, elapsed) / (self, button) handlers receive Lua 5.0 globals,
 	-- and virtualize PreClick / PostClick (absent in WoW 1.12.1) around OnClick.
