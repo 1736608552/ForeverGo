@@ -652,6 +652,7 @@ end)'''
             '\t\treturn x / s, y / s\n'
             '\tend\n'
             '\tlocal function handleGesture(self, sx, sy)\n'
+            '\t\tif GetCursorInfo and GetCursorInfo() then return false end\n'
             '\t\tlocal x, y = cursorPos()\n'
             '\t\tif not (x and sx) then return false end\n'
             '\t\tlocal mx, my = x - sx, y - sy\n'
@@ -749,6 +750,67 @@ end)'''
             '\tfor p, dot in ipairs(dots) do RegisterStateDriver(dot, "visibility", (geo.pages > 1 and p <= geo.pages) and "show" or "hide") end\n\tfor _, kind in ipairs({ "enemy", "friend", "clear" }) do\n\t\tlocal tb, tp = targets[kind], ns.Place("target:" .. kind)\n\t\tif tb then\n\t\t\ttb:SetFrameStrata("MEDIUM"); tb:SetFrameLevel(header:GetFrameLevel() + 6)\n\t\t\tif tb.EnableMouse then tb:EnableMouse(true) end\n\t\t\ttb:SetAttribute("type", "macro")\n\t\t\ttb:SetAttribute("macrotext", TARGET_MACRO[kind])\n\t\t\tif tp then applyTarget(tb, tp, "target:" .. kind) end\n\t\t\ttb:SetShown(wheelOn() and (not tp or tp.visible ~= false))\n\t\tend\n\tend',
             1,
         )
+        old_entry_show = (
+            '\t\tlocal entry = own and Wheel.Entry(ap, i) or nil\n'
+            '\t\tif not entry and slot and HasAction and HasAction(slot) then entry = { kind = "action", id = slot } end'
+        )
+        new_entry_show = (
+            '\t\tlocal entry = own and Wheel.Entry(ap, i) or nil\n'
+            '\t\tif entry and entry.kind == "action" and entry.id and HasAction and not HasAction(entry.id) then entry = nil end\n'
+            '\t\tif not entry and slot and HasAction and HasAction(slot) then entry = { kind = "action", id = slot } end'
+        )
+        if old_entry_show in text:
+            text = text.replace(old_entry_show, new_entry_show, 1)
+    # 10a2. In Slotless.lua on 1.12.1, handle kind=="action" cursor drags and drop directly into real WoW action bar slots via PlaceAction().
+    if addon_name == "ForeverGo_Touch" and "function S.FromCursor()" in text:
+        text = text.replace(
+            '\tif kind == "mount" then return mountEntry(a) end\nend',
+            '\tif kind == "mount" then return mountEntry(a) end\n\tif kind == "action" and a then return { kind = "action", id = a } end\nend',
+            1,
+        )
+        old_recv = (
+            'local function receive(button)\n'
+            '\tlocal book = ns.Book and ns.Book.DragEntry and ns.Book.DragEntry()\n'
+            '\tlocal entry = GetCursorInfo() and (book and S.FromBook(book) or S.FromCursor())\n'
+            '\tif not entry then return false end\n'
+            '\tif InCombatLockdown() then return UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT or "", 1, 0.1, 0.1) end\n'
+            '\n'
+            '\tClearCursor()\n'
+            '\tif button.fgOnSet then button.fgOnSet(button, entry) else S.Set(button, entry) end\n'
+            '\n'
+            '\treturn true\n'
+            'end'
+        )
+        new_recv = (
+            'local function receive(button)\n'
+            '\tlocal ckind, csrc = GetCursorInfo and GetCursorInfo()\n'
+            '\tlocal book = ns.Book and ns.Book.DragEntry and ns.Book.DragEntry()\n'
+            '\tlocal entry = ckind and (book and S.FromBook(book) or S.FromCursor())\n'
+            '\tif not entry and not ckind then return false end\n'
+            '\tif InCombatLockdown() then return UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT or "", 1, 0.1, 0.1) end\n'
+            '\tif button.fwtIndex and PlaceAction and ns.Wheel then\n'
+            '\t\tlocal ap = ns.Wheel.Ap() or (ns.Wheel.PageSet and ns.Wheel.PageSet(ns.Wheel.page or 1)) or 1\n'
+            '\t\tlocal actionSlot = (ap - 1) * 12 + button.fwtIndex\n'
+            '\t\tlocal ok = pcall(PlaceAction, actionSlot)\n'
+            '\t\tif ok and HasAction and HasAction(actionSlot) then\n'
+            '\t\t\tif ckind == "action" and csrc and csrc ~= actionSlot and GetCursorInfo and GetCursorInfo() then\n'
+            '\t\t\t\tpcall(PlaceAction, csrc)\n'
+            '\t\t\tend\n'
+            '\t\t\tif ClearCursor then ClearCursor() end\n'
+            '\t\t\tif button.fgOnSet then button.fgOnSet(button, { kind = "action", id = actionSlot }) end\n'
+            '\t\t\tif ns.Wheel.ShowSet then ns.Wheel.ShowSet() end\n'
+            '\t\t\treturn true\n'
+            '\t\tend\n'
+            '\tend\n'
+            '\tif not entry then return false end\n'
+            '\tClearCursor()\n'
+            '\tif button.fgOnSet then button.fgOnSet(button, entry) else S.Set(button, entry) end\n'
+            '\n'
+            '\treturn true\n'
+            'end'
+        )
+        if old_recv in text:
+            text = text.replace(old_recv, new_recv, 1)
     # 10a. In Context.lua on 1.12.1, show equipped Main Hand / Ranged weapon icon on the main button
     #      (C_Spell.GetSpellTexture(6603) returns nil in 1.12.1, which wiped main.icon to black!).
     if addon_name == "ForeverGo_Touch" and "attackIcon = C_Spell.GetSpellTexture(autoShot() and AUTO_SHOT or AUTO_ATTACK)," in text:

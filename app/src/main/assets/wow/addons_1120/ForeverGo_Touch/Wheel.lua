@@ -1327,6 +1327,7 @@ local function showSet()
 	for i, button in ipairs(buttons) do
 		local slot = (ap - 1) * BAR_SIZE + i
 		local entry = own and Wheel.Entry(ap, i) or nil
+		if entry and entry.kind == "action" and entry.id and HasAction and not HasAction(entry.id) then entry = nil end
 		if not entry and slot and HasAction and HasAction(slot) then entry = { kind = "action", id = slot } end
 		if entry and entry.kind == "action" and entry.id then
 			button:SetAttribute("type", "action")
@@ -1430,6 +1431,7 @@ end
 		return x / s, y / s
 	end
 	local function handleGesture(self, sx, sy)
+		if GetCursorInfo and GetCursorInfo() then return false end
 		local x, y = cursorPos()
 		if not (x and sx) then return false end
 		local mx, my = x - sx, y - sy

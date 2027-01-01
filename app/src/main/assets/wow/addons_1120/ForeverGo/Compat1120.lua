@@ -168,7 +168,107 @@ if not GetMouseFoci then
 		return {}
 	end
 end
-if not GetCursorInfo then GetCursorInfo = function() return nil end end
+if not GetCursorInfo then
+	-- WoW 1.12.1 lacks GetCursorInfo(); track real native pickups/drops so Spellbook/Bag/ActionBar drags onto the Wheel work.
+	local _fg_cursor = nil
+	local function _fg_item_id(link)
+		if type(link) ~= "string" then return nil end
+		local _, _, id = string.find(link, "item:(%d+)")
+		return id and tonumber(id) or nil
+	end
+	if type(PickupSpell) == "function" then
+		local _orig = PickupSpell
+		PickupSpell = function(slot, bookType)
+			local r = { _orig(slot, bookType) }
+			if slot and (not CursorHasSpell or CursorHasSpell()) then
+				_fg_cursor = { "spell", slot, bookType or (BOOKTYPE_SPELL or "spell"), slot }
+			end
+			return _fg_unpack(r)
+		end
+	end
+	if type(PickupContainerItem) == "function" then
+		local _orig = PickupContainerItem
+		PickupContainerItem = function(bag, slot)
+			local link = GetContainerItemLink and GetContainerItemLink(bag, slot)
+			local r = { _orig(bag, slot) }
+			if bag and slot and (not CursorHasItem or CursorHasItem()) then
+				_fg_cursor = { "item", _fg_item_id(link) or 0, link, bag, slot }
+			end
+			return _fg_unpack(r)
+		end
+	end
+	if type(PickupInventoryItem) == "function" then
+		local _orig = PickupInventoryItem
+		PickupInventoryItem = function(slot)
+			local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+			local r = { _orig(slot) }
+			if slot and (not CursorHasItem or CursorHasItem()) then
+				_fg_cursor = { "item", _fg_item_id(link) or 0, link }
+			end
+			return _fg_unpack(r)
+		end
+	end
+	if type(PickupMacro) == "function" then
+		local _orig = PickupMacro
+		PickupMacro = function(idx)
+			local r = { _orig(idx) }
+			if idx then _fg_cursor = { "macro", idx } end
+			return _fg_unpack(r)
+		end
+	end
+	if type(PickupAction) == "function" then
+		local _orig = PickupAction
+		PickupAction = function(slot)
+			local r = { _orig(slot) }
+			if slot then _fg_cursor = { "action", slot } end
+			return _fg_unpack(r)
+		end
+	end
+	if type(ClearCursor) == "function" then
+		local _orig = ClearCursor
+		ClearCursor = function()
+			_fg_cursor = nil
+			return _orig()
+		end
+	end
+	if type(PlaceAction) == "function" then
+		local _orig = PlaceAction
+		PlaceAction = function(slot)
+			local r = { _orig(slot) }
+			if not (CursorHasSpell and CursorHasSpell()) and not (CursorHasItem and CursorHasItem()) and not (CursorHasMacro and CursorHasMacro()) then
+				_fg_cursor = nil
+			end
+			return _fg_unpack(r)
+		end
+	end
+	if type(DropItemOnUnit) == "function" then
+		local _orig = DropItemOnUnit
+		DropItemOnUnit = function(unit)
+			_fg_cursor = nil
+			return _orig(unit)
+		end
+	end
+	GetCursorInfo = function()
+		if not _fg_cursor then return nil end
+		local kind = _fg_cursor[1]
+		if kind == "spell" and CursorHasSpell and not CursorHasSpell() then
+			_fg_cursor = nil
+			return nil
+		elseif kind == "item" and CursorHasItem and not CursorHasItem() then
+			_fg_cursor = nil
+			return nil
+		elseif kind == "macro" and CursorHasMacro and not CursorHasMacro() then
+			_fg_cursor = nil
+			return nil
+		elseif kind == "action" and CursorHasSpell and CursorHasItem and CursorHasMacro then
+			if not CursorHasSpell() and not CursorHasItem() and not CursorHasMacro() then
+				_fg_cursor = nil
+				return nil
+			end
+		end
+		return _fg_cursor[1], _fg_cursor[2], _fg_cursor[3], _fg_cursor[4]
+	end
+end
 if not GetCurrentKeyBoardFocus then
 	GetCurrentKeyBoardFocus = function()
 		if ChatEdit_GetActiveWindow then

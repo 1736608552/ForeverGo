@@ -399,6 +399,7 @@ function S.FromCursor()
 		return name and S.MacroEntry(name, a) or nil
 	end
 	if kind == "mount" then return mountEntry(a) end
+	if kind == "action" and a then return { kind = "action", id = a } end
 end
 
 -- One-time migration read (the wheel's and quick buttons' old slots): what an action slot holds, as an entry. maxName: the slot
@@ -613,11 +614,26 @@ function S.Get(button) return button.fgEntry end
 -- A native cursor drop (OnReceiveDrag, or a click while holding something): the button takes it, the cursor is let go. The
 -- owner's onSet(button, entry) stores it. In combat, refused with the client's own message.
 local function receive(button)
+	local ckind, csrc = GetCursorInfo and GetCursorInfo()
 	local book = ns.Book and ns.Book.DragEntry and ns.Book.DragEntry()
-	local entry = GetCursorInfo() and (book and S.FromBook(book) or S.FromCursor())
-	if not entry then return false end
+	local entry = ckind and (book and S.FromBook(book) or S.FromCursor())
+	if not entry and not ckind then return false end
 	if InCombatLockdown() then return UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT or "", 1, 0.1, 0.1) end
-
+	if button.fwtIndex and PlaceAction and ns.Wheel then
+		local ap = ns.Wheel.Ap() or (ns.Wheel.PageSet and ns.Wheel.PageSet(ns.Wheel.page or 1)) or 1
+		local actionSlot = (ap - 1) * 12 + button.fwtIndex
+		local ok = pcall(PlaceAction, actionSlot)
+		if ok and HasAction and HasAction(actionSlot) then
+			if ckind == "action" and csrc and csrc ~= actionSlot and GetCursorInfo and GetCursorInfo() then
+				pcall(PlaceAction, csrc)
+			end
+			if ClearCursor then ClearCursor() end
+			if button.fgOnSet then button.fgOnSet(button, { kind = "action", id = actionSlot }) end
+			if ns.Wheel.ShowSet then ns.Wheel.ShowSet() end
+			return true
+		end
+	end
+	if not entry then return false end
 	ClearCursor()
 	if button.fgOnSet then button.fgOnSet(button, entry) else S.Set(button, entry) end
 
