@@ -905,7 +905,12 @@ local function _fg_exec_secure(btn)
 		if txt then
 			local function _fg_call(label, fn, a1)
 				if not fn then return end
-				local ok, err = pcall(fn, a1)
+				local ok, err
+				if a1 ~= nil then
+					ok, err = pcall(fn, a1)
+				else
+					ok, err = pcall(fn)
+				end
 				if not ok and DEFAULT_CHAT_FRAME then
 					DEFAULT_CHAT_FRAME:AddMessage("|cffff4040FG Action (" .. label .. "):|r " .. tostring(err))
 				end
@@ -930,9 +935,15 @@ local function _fg_exec_secure(btn)
 					if string.find(line, "noexists", 1, true) then
 						if not (UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") and not (UnitIsDead and UnitIsDead("target"))) then
 							_fg_call("/targetenemy", TargetNearestEnemy)
+							if UnitExists and not UnitExists("target") then _fg_call("/targetenemy", TargetNearestEnemy, 1) end
 						end
 					else
+						local hadTarget = UnitExists and UnitExists("target")
 						_fg_call("/targetenemy", TargetNearestEnemy)
+						-- If no target was selected before and front cone found nothing, scan reverse once.
+						if not hadTarget and UnitExists and not UnitExists("target") then
+							_fg_call("/targetenemy", TargetNearestEnemy, 1)
+						end
 					end
 				elseif string.find(line, "^/targetfriend") and TargetNearestFriend then
 					_fg_call("/targetfriend", TargetNearestFriend)

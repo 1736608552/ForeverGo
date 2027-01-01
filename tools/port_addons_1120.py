@@ -874,7 +874,9 @@ end)'''
 \t\telseif id == "quickoptions" then ns.BeaconMenu()
 \t\telseif id == "fishing" then ns.BeaconFishing()
 \t\telseif id == "spellbook" then
-\t\t\tif ns.Book and ns.Book.Open then
+\t\t\tif IsAddOnLoaded and IsAddOnLoaded("ModernSpellBook") and ToggleSpellBook then
+\t\t\t\tToggleSpellBook(BOOKTYPE_SPELL or "spell")
+\t\t\telseif ns.Book and ns.Book.Open then
 \t\t\t\tlocal ok, err = pcall(ns.Book.Open)
 \t\t\t\tif not ok and ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell") end
 \t\t\telseif ToggleSpellBook then
@@ -1077,23 +1079,26 @@ end)'''
 			qRefreshed = true
 			ns.Quests.Schedule()
 		end
-		updateUnitBars("player", _G.PlayerFrameHealthBar, _G.PlayerFrameManaBar, 9)
-		updateUnitBars("target", _G.TargetFrameHealthBar, _G.TargetFrameManaBar, 9)
-		updateUnitBars("pet", _G.PetFrameHealthBar, _G.PetFrameManaBar, 7)
-		ensureMinimapPills()
-		if clockPill and GetGameTime then
-			local h, m = GetGameTime()
-			if h and m then clockPill.text:SetText(string.format("%d:%02d", h, m)) end
-		end
-		if fpsPill and GetFramerate then
-			fpsPill.text:SetText(string.format("%d fps", math.floor((GetFramerate() or 0) + 0.5)))
-		end
-		if coordPill and GetPlayerMapPosition then
-			local px, py = GetPlayerMapPosition("player")
-			if px and py and (px > 0 or py > 0) then
-				coordPill.text:SetText(string.format("%.1f, %.1f", px * 100, py * 100))
-			else
-				coordPill.text:SetText("")
+		local _fg_ext_df = (IsAddOnLoaded and (IsAddOnLoaded("DragonflightUI-Reforged") or IsAddOnLoaded("DragonflightReloaded")))
+		if not _fg_ext_df then
+			updateUnitBars("player", _G.PlayerFrameHealthBar, _G.PlayerFrameManaBar, 9)
+			updateUnitBars("target", _G.TargetFrameHealthBar, _G.TargetFrameManaBar, 9)
+			updateUnitBars("pet", _G.PetFrameHealthBar, _G.PetFrameManaBar, 7)
+			ensureMinimapPills()
+			if clockPill and GetGameTime then
+				local h, m = GetGameTime()
+				if h and m then clockPill.text:SetText(string.format("%d:%02d", h, m)) end
+			end
+			if fpsPill and GetFramerate then
+				fpsPill.text:SetText(string.format("%d fps", math.floor((GetFramerate() or 0) + 0.5)))
+			end
+			if coordPill and GetPlayerMapPosition then
+				local px, py = GetPlayerMapPosition("player")
+				if px and py and (px > 0 or py > 0) then
+					coordPill.text:SetText(string.format("%.1f, %.1f", px * 100, py * 100))
+				else
+					coordPill.text:SetText("")
+				end
 			end
 		end
 	end)
@@ -1609,6 +1614,26 @@ end'''
         )
     # 10d. In Slotless.lua on 1.12.1, also listen to native power/page events (UNIT_POWER_FREQUENT does not exist in 1.12.1).
     if addon_name == "ForeverGo_Touch" and 'ns.Listen("UNIT_POWER_FREQUENT"' in text:
+        text = text.replace(
+            'local RANGE_POLL, REPAINT_POLL, MASK_INSET, ALERT_SCALE = 0.2, 1, 3, 1.4',
+            'local RANGE_POLL, REPAINT_POLL, MASK_INSET, ALERT_SCALE = 0.15, 0.8, 3, 1.4',
+            1,
+        )
+        text = text.replace(
+            'local NO_MANA, UNUSABLE, OUT = { 0.5, 0.5, 1 }, { 0.4, 0.4, 0.4 }, { 0.8, 0.1, 0.1 }',
+            'local NO_MANA, UNUSABLE, OUT = { 0.45, 0.58, 1.0 }, { 0.45, 0.45, 0.45 }, { 0.90, 0.22, 0.22 }',
+            1,
+        )
+        text = text.replace(
+            'local function paintUsable(button, usable, noMana)\n\tif not secret(usable, noMana) then button.fgTint = noMana and NO_MANA or not usable and UNUSABLE or nil end\n\ttint(button, button.fgTint)\nend',
+            'local function paintUsable(button, usable, noMana)\n\tif not secret(usable, noMana) then button.fgTint = noMana and NO_MANA or not usable and UNUSABLE or nil end\n\ttint(button, button.fgOutOfRange and OUT or button.fgTint)\nend',
+            1,
+        )
+        text = text.replace(
+            'function S.Range(button)\n\tlocal range = inRange(button.fgEntry)\n\tlocal dot = button.fgAction and button.HotKey\n\tif dot and ActionButton_UpdateRangeIndicator then\n\t\tif RANGE_INDICATOR and dot:GetText() ~= RANGE_INDICATOR then dot:SetText(RANGE_INDICATOR) end\n\t\treturn ActionButton_UpdateRangeIndicator(button, range == false, false)\n\tend\n\tif range == false then',
+            'function S.Range(button)\n\tlocal range = inRange(button.fgEntry)\n\tif range == false then',
+            1,
+        )
         text = text.replace(
             'ns.Listen("UNIT_POWER_FREQUENT", function(unit) if unit == "player" then queueUpdateAll() end end)',
             'ns.Listen("UNIT_POWER_FREQUENT", function(unit) if unit == "player" then queueUpdateAll() end end)\n'

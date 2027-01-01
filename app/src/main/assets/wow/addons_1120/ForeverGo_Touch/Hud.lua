@@ -1897,23 +1897,26 @@ end
 			qRefreshed = true
 			ns.Quests.Schedule()
 		end
-		updateUnitBars("player", _G.PlayerFrameHealthBar, _G.PlayerFrameManaBar, 9)
-		updateUnitBars("target", _G.TargetFrameHealthBar, _G.TargetFrameManaBar, 9)
-		updateUnitBars("pet", _G.PetFrameHealthBar, _G.PetFrameManaBar, 7)
-		ensureMinimapPills()
-		if clockPill and GetGameTime then
-			local h, m = GetGameTime()
-			if h and m then clockPill.text:SetText(string.format("%d:%02d", h, m)) end
-		end
-		if fpsPill and GetFramerate then
-			fpsPill.text:SetText(string.format("%d fps", math.floor((GetFramerate() or 0) + 0.5)))
-		end
-		if coordPill and GetPlayerMapPosition then
-			local px, py = GetPlayerMapPosition("player")
-			if px and py and (px > 0 or py > 0) then
-				coordPill.text:SetText(string.format("%.1f, %.1f", px * 100, py * 100))
-			else
-				coordPill.text:SetText("")
+		local _fg_ext_df = (IsAddOnLoaded and (IsAddOnLoaded("DragonflightUI-Reforged") or IsAddOnLoaded("DragonflightReloaded")))
+		if not _fg_ext_df then
+			updateUnitBars("player", _G.PlayerFrameHealthBar, _G.PlayerFrameManaBar, 9)
+			updateUnitBars("target", _G.TargetFrameHealthBar, _G.TargetFrameManaBar, 9)
+			updateUnitBars("pet", _G.PetFrameHealthBar, _G.PetFrameManaBar, 7)
+			ensureMinimapPills()
+			if clockPill and GetGameTime then
+				local h, m = GetGameTime()
+				if h and m then clockPill.text:SetText(string.format("%d:%02d", h, m)) end
+			end
+			if fpsPill and GetFramerate then
+				fpsPill.text:SetText(string.format("%d fps", math.floor((GetFramerate() or 0) + 0.5)))
+			end
+			if coordPill and GetPlayerMapPosition then
+				local px, py = GetPlayerMapPosition("player")
+				if px and py and (px > 0 or py > 0) then
+					coordPill.text:SetText(string.format("%.1f, %.1f", px * 100, py * 100))
+				else
+					coordPill.text:SetText("")
+				end
 			end
 		end
 	end)

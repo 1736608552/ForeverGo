@@ -1053,7 +1053,9 @@ local function makeEntry(spec)
 		elseif id == "quickoptions" then ns.BeaconMenu()
 		elseif id == "fishing" then ns.BeaconFishing()
 		elseif id == "spellbook" then
-			if ns.Book and ns.Book.Open then
+			if IsAddOnLoaded and IsAddOnLoaded("ModernSpellBook") and ToggleSpellBook then
+				ToggleSpellBook(BOOKTYPE_SPELL or "spell")
+			elseif ns.Book and ns.Book.Open then
 				local ok, err = pcall(ns.Book.Open)
 				if not ok and ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell") end
 			elseif ToggleSpellBook then

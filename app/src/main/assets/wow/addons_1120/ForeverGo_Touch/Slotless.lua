@@ -20,9 +20,9 @@ if not (ns and ns.app) then return end
 local S = { buttons = {} }
 ns.Slotless = S
 
-local RANGE_POLL, REPAINT_POLL, MASK_INSET, ALERT_SCALE = 0.2, 1, 3, 1.4
+local RANGE_POLL, REPAINT_POLL, MASK_INSET, ALERT_SCALE = 0.15, 0.8, 3, 1.4
 local KEYS = { "type", "spell", "item", "macro", "action" }
-local NO_MANA, UNUSABLE, OUT = { 0.5, 0.5, 1 }, { 0.4, 0.4, 0.4 }, { 0.8, 0.1, 0.1 }
+local NO_MANA, UNUSABLE, OUT = { 0.45, 0.58, 1.0 }, { 0.45, 0.45, 0.45 }, { 0.90, 0.22, 0.22 }
 -- The retail-style alert (ActionButtonSpellAlertManager's) first, then the classic overlay glow (ActionButton_ShowOverlayGlow's).
 local ALERT_TEMPLATES = { "ActionButtonSpellAlertTemplate", "ActionBarButtonSpellActivationAlert" }
 -- The mouse handler must come last: ActionButtonTemplate inherits FlyoutButtonTemplate's OnMouseDown.
@@ -452,7 +452,7 @@ end
 -- Usable / no mana: a secret answer keeps the last plain one's tint.
 local function paintUsable(button, usable, noMana)
 	if not secret(usable, noMana) then button.fgTint = noMana and NO_MANA or not usable and UNUSABLE or nil end
-	tint(button, button.fgTint)
+	tint(button, button.fgOutOfRange and OUT or button.fgTint)
 end
 
 -- A count over 1 shows; a secret one keeps the last text.
@@ -574,11 +574,6 @@ end
 -- indicator only shows it while its text is RANGE_INDICATOR, which an action slot used to set.
 function S.Range(button)
 	local range = inRange(button.fgEntry)
-	local dot = button.fgAction and button.HotKey
-	if dot and ActionButton_UpdateRangeIndicator then
-		if RANGE_INDICATOR and dot:GetText() ~= RANGE_INDICATOR then dot:SetText(RANGE_INDICATOR) end
-		return ActionButton_UpdateRangeIndicator(button, range == false, false)
-	end
 	if range == false then
 		button.fgOutOfRange = true
 		tint(button, OUT)
