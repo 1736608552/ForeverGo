@@ -1820,6 +1820,8 @@ ns.Listen("FWT_READY", function()
 	ns.AfterCombat("wheel:page", function()
 		loadSets()
 		header:SetAttribute("state-page", 1)
+		if _fg_apply_page_1120 then _fg_apply_page_1120(1) end
+		showSet()
 		paintDots(1)
 		restored = true
 	end)
@@ -1834,8 +1836,15 @@ local function migrate()
 	end)
 end
 ns.Listen("PLAYER_ENTERING_WORLD", migrate)
-ns.Listen("ACTIONBAR_PAGE_CHANGED", function() showSet(); paintAll() end)
-ns.Listen("UPDATE_BONUS_ACTIONBAR", function() showSet(); paintAll() end)
+local function _fg_wheelSyncPage()
+	if _fg_apply_page_1120 then _fg_apply_page_1120(Wheel.page or 1) end
+	showSet()
+	paintAll()
+end
+ns.Listen("ACTIONBAR_PAGE_CHANGED", _fg_wheelSyncPage)
+ns.Listen("UPDATE_BONUS_ACTIONBAR", _fg_wheelSyncPage)
+ns.Listen("UPDATE_SHAPESHIFT_FORM", _fg_wheelSyncPage)
+ns.Listen("UPDATE_SHAPESHIFT_FORMS", _fg_wheelSyncPage)
 -- Refresh wheel icons unconditionally on 1.12.1 (Wheel.Own() is always true without SecureHandlerStateTemplate).
 ns.Listen("ACTIONBAR_SLOT_CHANGED", function()
 	if ns.char and not sets().migrated and not InCombatLockdown() then Wheel.Migrate() end

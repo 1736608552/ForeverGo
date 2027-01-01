@@ -39,6 +39,7 @@ root:HookScript("OnAttributeChanged", function(_, name, line)
 	if name ~= "state-line" then return end
 
 	feel(line)
+	if SetBinding then pcall(SetBinding, KEY, line == "fish" and "CLICK ForeverGoFishingKey" or "INTERACTTARGET") end
 	ns.Context.Paint()
 	ns.BeaconRefresh()
 end)

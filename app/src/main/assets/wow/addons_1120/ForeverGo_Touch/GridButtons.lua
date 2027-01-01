@@ -239,13 +239,26 @@ local function showSet()
 		elseif ap and HasAction((ap - 1) * DOZEN + i) then
 			entry = { kind = "action", id = (ap - 1) * DOZEN + i }
 		end
+		if entry and entry.kind == "action" and entry.id then
+			button:SetAttribute("spell", nil)
+			button:SetAttribute("item", nil)
+			button:SetAttribute("macro", nil)
+			button:SetAttribute("type", "action")
+			button:SetAttribute("action", entry.id)
+		elseif entry then
+			local attrs = ns.Slotless.Attributes(entry)
+			for _, key in ipairs(KEYS) do button:SetAttribute(key, attrs[key]) end
+		else
+			button:SetAttribute("type", nil)
+			button:SetAttribute("action", nil)
+		end
 		ns.Slotless.Show(button, entry)
 	end
 end
 Bar.ShowSet = showSet
 
 local function reapply()
-	header:Execute(Bar.PAGE_SNIPPET)
+	if Bar.ApplyPage then Bar.ApplyPage() end
 	showSet()
 end
 
@@ -332,6 +345,7 @@ header:HookScript("OnAttributeChanged", function(_, name, value)
 	Bar.PaintPager()
 	if not Grid.On() or last == page then return end
 
+	if Bar.ApplyPage then Bar.ApplyPage() end
 	showSet()
 	ns.Fire("FWT_PAGE", page)
 	if ns.HapticTap then ns.HapticTap() end
@@ -356,7 +370,7 @@ local function syncOpen()
 		header:SetAttribute("lock", ns.Get("lockButtons") and 1 or 0)
 		header:SetAttribute("holdMove", ns.Get("wheelHoldMove") and 1 or 0)
 		header:SetAttribute("open", open and 1 or 0)
-		header:Execute(Bar.PAGE_SNIPPET)
+		if Bar.ApplyPage then Bar.ApplyPage() end
 	end)
 end
 Bar.SyncOpen = syncOpen
@@ -459,3 +473,82 @@ function Grid.Frame(id)
 	i = tonumber(i)
 	return kind == "s" and Bar.buttons[i] or kind == "q" and ns.Buttons.quick[i] or nil
 end
+
+
+-- ===== 1.12.1 adapter: grid sets, attributes and page button without SecureHandlerStateTemplate =====
+function Bar.ApplyPage()
+	local view = tonumber(header:GetAttribute("state-page")) or Bar.page or 1
+	Bar.page = view
+	local open = header:GetAttribute("open") == 1 and header:GetAttribute("state-combat") ~= "1"
+	local first, mine = 1, true
+	local dozen
+	for dozen = 1, 3 do
+		local page = (view == 1 and dozen == 1) and 1 or 0
+		local ap, own = nil, true
+		if page == 1 then
+			if HasVehicleActionBar and HasVehicleActionBar() then
+				ap, own = (GetVehicleBarIndex and GetVehicleBarIndex() or 1), false
+			elseif HasOverrideActionBar and HasOverrideActionBar() then
+				ap, own = (GetOverrideBarIndex and GetOverrideBarIndex() or 1), false
+			elseif HasTempShapeshiftActionBar and HasTempShapeshiftActionBar() then
+				ap, own = (GetTempShapeshiftBarIndex and GetTempShapeshiftBarIndex() or 1), false
+			elseif HasBonusActionBar and HasBonusActionBar() and GetActionBarPage and GetActionBarPage() == 1 then
+				ap = (GetBonusBarIndex and GetBonusBarIndex()) or 1
+			else
+				ap = (GetActionBarPage and GetActionBarPage()) or 1
+			end
+			if ap > OWN_SETS then own = false end
+		else
+			ap = tonumber(header:GetAttribute("set" .. view .. "-" .. dozen))
+		end
+		if not ap then ap = 1 end
+		local i
+		for i = 1, DOZEN do
+			local at = (dozen - 1) * DOZEN + i
+			local b = Bar.buttons[at]
+			if b then
+				local kind = "action"
+				local h = header:GetAttribute("home" .. at) or ap
+				local key = "s" .. h .. "-" .. i .. "-"
+				if own then
+					kind = header:GetAttribute(key .. "type")
+					b:SetAttribute("action", nil)
+					b:SetAttribute("type", kind)
+					b:SetAttribute("spell", header:GetAttribute(key .. "spell"))
+					b:SetAttribute("item", header:GetAttribute(key .. "item"))
+					b:SetAttribute("macro", header:GetAttribute(key .. "macro"))
+				else
+					b:SetAttribute("spell", nil)
+					b:SetAttribute("item", nil)
+					b:SetAttribute("macro", nil)
+					b:SetAttribute("type", "action")
+					b:SetAttribute("action", (ap - 1) * DOZEN + i)
+				end
+				if b.EnableMouse then b:EnableMouse(open or kind ~= nil) end
+			end
+		end
+		if dozen == 1 then first, mine = ap, own end
+	end
+	header:SetAttribute("ap", first)
+	header:SetAttribute("own", mine and 1 or 0)
+end
+
+local function _fg_gridRefresh()
+	if Grid.On() then
+		Bar.ApplyPage()
+		if Bar.ShowSet then Bar.ShowSet() end
+	end
+end
+ns.Listen("ACTIONBAR_PAGE_CHANGED", _fg_gridRefresh)
+ns.Listen("UPDATE_BONUS_ACTIONBAR", _fg_gridRefresh)
+ns.Listen("UPDATE_SHAPESHIFT_FORM", _fg_gridRefresh)
+ns.Listen("UPDATE_SHAPESHIFT_FORMS", _fg_gridRefresh)
+header:HookScript("OnAttributeChanged", function(_, name)
+	if name == "state-main" or name == "state-combat" then _fg_gridRefresh() end
+end)
+pager:SetScript("OnClick", function()
+	local n = Grid.Pages()
+	if not n or n < 1 then n = 1 end
+	local page = tonumber(header:GetAttribute("state-page")) or 1
+	header:SetAttribute("state-page", math.mod(page, n) + 1)
+end)

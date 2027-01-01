@@ -86,6 +86,16 @@
   - Slotless 悬停 tooltip 在 1.12.1 用 `GameTooltip:SetSpell`（按名字找法术书槽）/`SetHyperlink`/`SetText` 回退，修复白板提示。
   - 验证：真实 Lua 5.0.3 `luac -p` 全插件通过；模拟 WoW 环境跑通 Context 状态/图标、状态驱动、物品与法术垫片；真机待验证项见第 4 节。
 
+### addon-v21（继续补齐 1.12.1 其余失效功能）
+  - **Grid（网格）模式复活**：`GridButtons.lua` 原依赖 `SecureHandlerStateTemplate` 片段与 `Frame:Execute`（1.12.1 均 no-op），`ap/own` 属性从未写入导致 36 个网格技能槽空白。现追加 `Bar.ApplyPage()`（镜像 `Bar.PAGE_SNIPPET`，按主条页/姿态/奖励条算 set，写 `ap/own` 与每按钮 `type/spell/item/macro/action`、空的槽位 `EnableMouse`），`showSet()` 补齐安全属性；监听 `ACTIONBAR_PAGE_CHANGED`/`UPDATE_BONUS_ACTIONBAR`/`UPDATE_SHAPESHIFT_FORM(S)` 与 `state-main/state-combat`；分页按钮 `OnClick` 直接翻页。
+  - **轮盘跟随动作条页/姿态**：`FWT_READY` 初始化 `ap/own`；`ACTIONBAR_PAGE_CHANGED`/`UPDATE_BONUS_ACTIONBAR`/姿态事件重新 `_fg_apply_page_1120(Wheel.page)` 再 `showSet()`（此前翻动作条页后轮盘仍显示旧页）。
+  - **任务步进（Gossip 对话）**：`C_GossipInfo.GetAvailableQuests/GetActiveQuests` 改从 1.12 原生 `GetGossipAvailableQuests/GetGossipActiveQuests`（title, level 交替）构造，`SelectAvailableQuest/SelectActiveQuest` 传索引；`Context.questFrameStep` 兼容无 ID 的 `GetAvailableQuestInfo`（以序号/标题兜底）；按钮点击在 `Button:Click` 缺失时回退 `OnClick`。
+  - **状态驱动条件扩展**：`RegisterStateDriver` 求值器新增 `channeling:<法术名>`（`IsAutoRepeatSpell`）、`bar:<N>`、`shapeshift`；钓鱼行 `state-line`（Fish/Reel in）、Again 浮标提示、钓鱼时 F8 绑定（`state-line` 钩子里直接 `SetBinding` → `CLICK ForeverGoFishingKey` / `INTERACTTARGET`）生效。
+  - **绑定覆盖真实化**：`SetOverrideBindingClick` 用 `SetBinding(key,"CLICK …")` + 隐藏代理按钮转发第 5 参数（`Control.lua` 的 `CTRL-SHIFT-*` 命令、`BindEscape`、FISHING_KEYS）；`ClearOverrideBindings` 记录并还原原绑定；`SetOverrideBinding` 仍走 `SetBinding`。
+  - **背包**：`secureWindow` 的 `ns.Secure:Execute` 改直接 `Show()/Hide()`（附魔/装备快捷、窗口自动关闭）。
+  - **任务追踪**：`C_QuestLog.AddQuestWatch/RemoveQuestWatch/GetQuestWatchType` 映射到经典 `GetQuestLogIndexByID` + 原生 API。
+  - 验证：`luac5.0 -p` 全插件通过；模拟环境新增 gossip 解析、`channeling`/`bar:N`/`shapeshift` 驱动、绑定代理转发与还原、网格 `ApplyPage` 单元测试全部通过。
+
 ---
 
 ## 3. 1.12.1 / Lua 5.0 必知坑位（接手必看）
@@ -101,10 +111,10 @@
 
 ## 4. 待验证 / 待接手事项
 
-1. **真机验证 `addon-v20`（优先）**：
+1. **真机验证 `addon-v21`（优先）**：
    - 走到可拾取尸体前：轮盘主按钮应变成 `LootAll` 图标，且应用层 Use 键出现在主按钮位置，点按能打开拾取框；对着友善/中立 NPC 应变成 `Interact` 并可用 Use 键对话/交易。
    - 游戏内 `/fwtouch` 查看 `CTRL-SHIFT-F1 = INTERACTTARGET`；若为空，说明 1.12.1 的 `SetBinding` 不接受该键位/命令，需要改走键位设置或其它触发方式。
-   - 无目标时技能圈内外弧应折叠（`wheelFold` 开启时）；战斗中背包/菜单栏/姿态/图腾应隐藏；召唤/解散宠物时宠物环应显隐；钓鱼模式主按钮文字应显示 `Fish`（`Reel in` 仍需 channeling 条件，未做）。
+   - 无目标时技能圈内外弧应折叠（`wheelFold` 开启时）；战斗中背包/菜单栏/姿态/图腾应隐藏；召唤/解散宠物时宠物环应显隐；钓鱼模式主按钮文字应显示 `Fish`，抛竿后显示 `Reel in`（v21 起 channeling 条件生效）；`CTRL-SHIFT-F8` 应随状态绑定抛竿/收竿。
    - 轮盘上的法术应能显示缺蓝蓝 / 不可用灰 / 超程红（超程按动作条槽 `IsActionInRange` 图标匹配）；物品应显示数量与冷却；长按技能应弹出 tooltip。
    - 地面目标为友善 NPC 时点主按钮不再误选最近敌人。
 2. **真机验证 `addon-v18`**：

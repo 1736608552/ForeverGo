@@ -264,8 +264,11 @@ end
 
 -- Out of combat only. The snippet runs in Blizzard's secure execution, so the window's own OnShow and OnHide do too.
 local function secureWindow(frame, snippet)
-	ns.Secure:SetFrameRef("window", frame)
-	ns.Secure:Execute(snippet)
+	if type(snippet) == "string" and string.find(snippet, ":Hide", 1, true) then
+		if frame and frame.Hide then frame:Hide() end
+	elseif type(snippet) == "string" and string.find(snippet, ":Show", 1, true) then
+		if frame and frame.Show then frame:Show() end
+	end
 end
 
 local function closeBags() for _, frame in ipairs(ns.BagsShown()) do secureWindow(frame, HIDE) end end

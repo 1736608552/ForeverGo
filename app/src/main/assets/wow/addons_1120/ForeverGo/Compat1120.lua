@@ -31,6 +31,11 @@ function _fg_unpack(t, i, j)
 	return t[start], _fg_unpack(t, start + 1, finish)
 end
 
+-- Capture a vararg call's results (Lua 5.0 populates `arg` with `arg.n`).
+function _fg_args(...)
+	return arg or {}
+end
+
 -- Safe string method helpers emitted by port_addons_1120.py when needed.
 if not string.match then
 	string.match = function(s, pattern, init)
@@ -430,6 +435,17 @@ if not RegisterStateDriver then
 		elseif token == "help" then return (UnitExists and UnitExists(unit) and UnitIsFriend and UnitIsFriend("player", unit)) and true or false
 		elseif token == "dead" then return (UnitExists and UnitExists(unit) and UnitIsDead and UnitIsDead(unit)) and true or false
 		elseif token == "alive" then return (UnitExists and UnitExists(unit) and not (UnitIsDead and UnitIsDead(unit))) and true or false
+		elseif string.find(token, "^channeling:") then
+			local name = string.sub(token, 12)
+			if name == "" or not IsAutoRepeatSpell then return false end
+			local ok, r = pcall(IsAutoRepeatSpell, name)
+			return (ok and r) and true or false
+		elseif string.find(token, "^bar:") then
+			local n = tonumber(string.sub(token, 5))
+			return (n ~= nil and GetActionBarPage and GetActionBarPage() == n) and true or false
+		elseif token == "shapeshift" then
+			local f = GetShapeshiftForm and GetShapeshiftForm()
+			return (f and f > 0) and true or false
 		end
 		return false
 	end
@@ -624,16 +640,71 @@ if not hooksecurefunc then
 	end
 end
 
--- Override binding shims (1.12.1 lacks SetOverrideBinding)
-if not SetOverrideBinding then
-	SetOverrideBinding = function(owner, isPriority, key, command)
-		if SetBinding and key and command then
-			pcall(SetBinding, key, command)
+-- Override binding shims (1.12.1 lacks SetOverrideBinding; map them onto SetBinding + proxy buttons).
+-- Original SetOverrideBindingClick(owner, prio, key, buttonName, arg) passes arg as the click's button
+-- (e.g. ForeverGo Control.lua passes the command name); vanilla CLICK bindings cannot carry it, so a
+-- hidden proxy button forwards arg to the target's OnClick.
+local _fg_bindings, _fg_bindSeq = {}, 0
+local function _fg_getBindingAction(key)
+	if GetBindingAction then
+		local ok, action = pcall(GetBindingAction, key)
+		if ok then return action end
+	end
+	return nil
+end
+local function _fg_setBinding(owner, key, action)
+	if not (SetBinding and key) then return end
+	if _fg_bindings[key] == nil then
+		_fg_bindings[key] = { owner = owner, prev = _fg_getBindingAction(key) }
+	elseif owner ~= nil then
+		_fg_bindings[key].owner = owner
+	end
+	pcall(SetBinding, key, action)
+end
+local function _fg_clearBindings(owner)
+	local key
+	for key, rec in pairs(_fg_bindings) do
+		if rec.owner == owner or owner == nil then
+			local prev = rec.prev
+			if prev and prev ~= "" then pcall(SetBinding, key, prev) else pcall(SetBinding, key, nil) end
+			_fg_bindings[key] = nil
 		end
 	end
 end
-if not ClearOverrideBindings then ClearOverrideBindings = function() end end
-if not SetOverrideBindingClick then SetOverrideBindingClick = function() end end
+local function _fg_bindProxy(buttonName, arg)
+	if arg == nil then return buttonName end
+	_fg_bindSeq = _fg_bindSeq + 1
+	local pid = "ForeverGoBindProxy" .. tostring(_fg_bindSeq)
+	local creator = _orig_CreateFrame or CreateFrame
+	local ok, proxy = pcall(creator, "Button", pid, UIParent)
+	if not (ok and proxy) then return buttonName end
+	proxy:SetScript("OnClick", function()
+		local target = type(buttonName) == "string" and getglobal(buttonName) or buttonName
+		if not target then return end
+		if target.__fg_scripts and target.__fg_scripts["OnClick"] then
+			pcall(target.__fg_scripts["OnClick"], target, arg)
+		elseif target.Click then
+			pcall(target.Click, target, arg)
+		elseif target.OnClick then
+			pcall(target.OnClick, target, arg)
+		end
+	end)
+	return pid
+end
+if not SetOverrideBinding then
+	SetOverrideBinding = function(owner, isPriority, key, command)
+		if key and command then _fg_setBinding(owner, key, command) end
+	end
+end
+if not ClearOverrideBindings then
+	ClearOverrideBindings = function(owner) _fg_clearBindings(owner) end
+end
+if not SetOverrideBindingClick then
+	SetOverrideBindingClick = function(owner, isPriority, key, buttonName, mouseButton)
+		if not (key and buttonName) then return end
+		_fg_setBinding(owner, key, "CLICK " .. tostring(_fg_bindProxy(buttonName, mouseButton)))
+	end
+end
 if not SetOverrideBindingSpell then SetOverrideBindingSpell = function() end end
 if not SetOverrideBindingItem then SetOverrideBindingItem = function() end end
 if not SetOverrideBindingMacro then SetOverrideBindingMacro = function() end end
@@ -1132,11 +1203,40 @@ if not C_UnitAuras then
 		GetPlayerAuraBySpellID = function() return nil end,
 	}
 end
+-- Vanilla 1.12.1 gossip quest lists: interleaved title, level pairs; select takes the index.
+local function _fg_gossipPairs(getter)
+	local out = {}
+	if not getter then return out end
+	local r = _fg_args(pcall(getter))
+	if not r[1] then return out end
+	local total = (r.n or 1) - 1
+	local k = 1
+	while k * 2 + 1 <= total + 1 do
+		local title, level = r[k * 2], r[k * 2 + 1]
+		if title and title ~= "" then out[k] = { questID = k, title = title, level = level, isComplete = true } end
+		k = k + 1
+	end
+	return out
+end
+local function _fg_gossipOptions()
+	local out = {}
+	if not GetGossipOptions then return out end
+	local r = _fg_args(pcall(GetGossipOptions))
+	if not r[1] then return out end
+	local total = (r.n or 1) - 1
+	local k = 1
+	while k * 2 + 1 <= total + 1 do
+		local text, icon = r[k * 2], r[k * 2 + 1]
+		if text then out[k] = { name = text, icon = icon, index = k } end
+		k = k + 1
+	end
+	return out
+end
 if not C_GossipInfo then
 	C_GossipInfo = {
-		GetOptions = function() return {} end,
-		GetAvailableQuests = function() return {} end,
-		GetActiveQuests = function() return {} end,
+		GetOptions = _fg_gossipOptions,
+		GetAvailableQuests = function() return _fg_gossipPairs(GetGossipAvailableQuests) end,
+		GetActiveQuests = function() return _fg_gossipPairs(GetGossipActiveQuests) end,
 		SelectOption = function(id) if SelectGossipOption then return SelectGossipOption(id) end end,
 		SelectAvailableQuest = function(id) if SelectGossipAvailableQuest then return SelectGossipAvailableQuest(id) end end,
 		SelectActiveQuest = function(id) if SelectGossipActiveQuest then return SelectGossipActiveQuest(id) end end,
@@ -1153,12 +1253,22 @@ if not C_QuestLog then
 		GetSelectedQuest = function() return 0 end,
 		SetSelectedQuest = function() end,
 		GetNumQuestWatches = function() return 0 end,
-		AddQuestWatch = function() end,
-		RemoveQuestWatch = function() end,
+		AddQuestWatch = function(id)
+			local i = GetQuestLogIndexByID and GetQuestLogIndexByID(id)
+			if i and type(AddQuestWatch) == "function" then return AddQuestWatch(i) end
+		end,
+		RemoveQuestWatch = function(id)
+			local i = GetQuestLogIndexByID and GetQuestLogIndexByID(id)
+			if i and type(RemoveQuestWatch) == "function" then return RemoveQuestWatch(i) end
+		end,
 		IsComplete = function() return false end,
 		IsOnQuest = function() return false end,
 		GetQuestObjectives = function() return {} end,
-		GetQuestWatchType = function() return nil end,
+		GetQuestWatchType = function(id)
+			local i = GetQuestLogIndexByID and GetQuestLogIndexByID(id)
+			if i and IsQuestWatched and IsQuestWatched(i) then return 1 end
+			return nil
+		end,
 	}
 end
 if not C_Map then

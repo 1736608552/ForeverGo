@@ -98,12 +98,14 @@ local function questFrameStep()
 	if not shown(QuestFrameGreetingPanel) then return step("wait", ACTIVE) end
 
 	for i = 1, GetNumAvailableQuests() do
-		local id = select(5, GetAvailableQuestInfo(i))
+		local id = select(5, GetAvailableQuestInfo(i)) or i
 		if not (id and handled[id]) then return step("quest", AVAILABLE, { select = SelectAvailableQuest, value = i }) end
 	end
 	for i = 1, GetNumActiveQuests() do
-		local _, complete = GetActiveTitle(i)
-		if complete and handled[GetActiveQuestID(i)] ~= "turned" then return step("quest", ACTIVE, { select = SelectActiveQuest, value = i }) end
+		local title, complete = GetActiveTitle(i)
+		local aid = GetActiveQuestID and GetActiveQuestID(i)
+		if not aid or aid == 0 then aid = title or i end
+		if complete and handled[aid] ~= "turned" then return step("quest", ACTIVE, { select = SelectActiveQuest, value = i }) end
 	end
 end
 
@@ -251,7 +253,12 @@ if main.HookScript then
 		if not s then return end
 
 		if s.select then s.select(s.value)
-		elseif ready(s.button) then s.button:Click("LeftButton")
+		elseif ready(s.button) then
+			local okc = s.button.Click and pcall(s.button.Click, s.button, "LeftButton")
+			if not okc then
+				local fn = s.button.__fg_scripts and s.button.__fg_scripts["OnClick"]
+				if fn then pcall(fn, s.button, "LeftButton") end
+			end
 		elseif s.pick then ns.Print("Choose a reward, then tap again to turn the quest in.") end
 		paintNext()
 	end)

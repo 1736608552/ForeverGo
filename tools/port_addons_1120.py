@@ -2185,6 +2185,199 @@ end'''
             body = re.sub(rf'(?<![.\w:]){k}\b', f'_HC.{k}', body)
         body = body.replace("function ns.HudRects()", table_decl, 1)
         text = text[:idx_start] + body + text[idx_end:]
+    # 15. addon-v21: restore remaining 1.12.1 features (Grid mode, wheel page sync, gossip quest steps, bags, fishing, bindings).
+    if addon_name == "ForeverGo_Touch" and "Bar.PAGE_SNIPPET = [[" in text:
+        # 15a. Grid mode (GridButtons.lua). SecureHandler snippets and Frame:Execute are no-ops on 1.12.1:
+        # mirror Bar.PAGE_SNIPPET + secure attributes in Lua, refresh on page/action-bar/stance changes, wire the page button.
+        old_show = (
+            '\t\t\tentry = { kind = "action", id = (ap - 1) * DOZEN + i }\n'
+            '\t\tend\n'
+            '\t\tns.Slotless.Show(button, entry)\n'
+        )
+        new_show = (
+            '\t\t\tentry = { kind = "action", id = (ap - 1) * DOZEN + i }\n'
+            '\t\tend\n'
+            '\t\tif entry and entry.kind == "action" and entry.id then\n'
+            '\t\t\tbutton:SetAttribute("spell", nil)\n'
+            '\t\t\tbutton:SetAttribute("item", nil)\n'
+            '\t\t\tbutton:SetAttribute("macro", nil)\n'
+            '\t\t\tbutton:SetAttribute("type", "action")\n'
+            '\t\t\tbutton:SetAttribute("action", entry.id)\n'
+            '\t\telseif entry then\n'
+            '\t\t\tlocal attrs = ns.Slotless.Attributes(entry)\n'
+            '\t\t\tfor _, key in ipairs(KEYS) do button:SetAttribute(key, attrs[key]) end\n'
+            '\t\telse\n'
+            '\t\t\tbutton:SetAttribute("type", nil)\n'
+            '\t\t\tbutton:SetAttribute("action", nil)\n'
+            '\t\tend\n'
+            '\t\tns.Slotless.Show(button, entry)\n'
+        )
+        if old_show in text:
+            text = text.replace(old_show, new_show, 1)
+        text = text.replace('header:Execute(Bar.PAGE_SNIPPET)', 'if Bar.ApplyPage then Bar.ApplyPage() end')
+        old_page = '\tif not Grid.On() or last == page then return end\n\n\tshowSet()\n'
+        new_page = '\tif not Grid.On() or last == page then return end\n\n\tif Bar.ApplyPage then Bar.ApplyPage() end\n\tshowSet()\n'
+        if old_page in text:
+            text = text.replace(old_page, new_page, 1)
+        text += r'''
+
+-- ===== 1.12.1 adapter: grid sets, attributes and page button without SecureHandlerStateTemplate =====
+function Bar.ApplyPage()
+	local view = tonumber(header:GetAttribute("state-page")) or Bar.page or 1
+	Bar.page = view
+	local open = header:GetAttribute("open") == 1 and header:GetAttribute("state-combat") ~= "1"
+	local first, mine = 1, true
+	local dozen
+	for dozen = 1, 3 do
+		local page = (view == 1 and dozen == 1) and 1 or 0
+		local ap, own = nil, true
+		if page == 1 then
+			if HasVehicleActionBar and HasVehicleActionBar() then
+				ap, own = (GetVehicleBarIndex and GetVehicleBarIndex() or 1), false
+			elseif HasOverrideActionBar and HasOverrideActionBar() then
+				ap, own = (GetOverrideBarIndex and GetOverrideBarIndex() or 1), false
+			elseif HasTempShapeshiftActionBar and HasTempShapeshiftActionBar() then
+				ap, own = (GetTempShapeshiftBarIndex and GetTempShapeshiftBarIndex() or 1), false
+			elseif HasBonusActionBar and HasBonusActionBar() and GetActionBarPage and GetActionBarPage() == 1 then
+				ap = (GetBonusBarIndex and GetBonusBarIndex()) or 1
+			else
+				ap = (GetActionBarPage and GetActionBarPage()) or 1
+			end
+			if ap > OWN_SETS then own = false end
+		else
+			ap = tonumber(header:GetAttribute("set" .. view .. "-" .. dozen))
+		end
+		if not ap then ap = 1 end
+		local i
+		for i = 1, DOZEN do
+			local at = (dozen - 1) * DOZEN + i
+			local b = Bar.buttons[at]
+			if b then
+				local kind = "action"
+				local h = header:GetAttribute("home" .. at) or ap
+				local key = "s" .. h .. "-" .. i .. "-"
+				if own then
+					kind = header:GetAttribute(key .. "type")
+					b:SetAttribute("action", nil)
+					b:SetAttribute("type", kind)
+					b:SetAttribute("spell", header:GetAttribute(key .. "spell"))
+					b:SetAttribute("item", header:GetAttribute(key .. "item"))
+					b:SetAttribute("macro", header:GetAttribute(key .. "macro"))
+				else
+					b:SetAttribute("spell", nil)
+					b:SetAttribute("item", nil)
+					b:SetAttribute("macro", nil)
+					b:SetAttribute("type", "action")
+					b:SetAttribute("action", (ap - 1) * DOZEN + i)
+				end
+				if b.EnableMouse then b:EnableMouse(open or kind ~= nil) end
+			end
+		end
+		if dozen == 1 then first, mine = ap, own end
+	end
+	header:SetAttribute("ap", first)
+	header:SetAttribute("own", mine and 1 or 0)
+end
+
+local function _fg_gridRefresh()
+	if Grid.On() then
+		Bar.ApplyPage()
+		if Bar.ShowSet then Bar.ShowSet() end
+	end
+end
+ns.Listen("ACTIONBAR_PAGE_CHANGED", _fg_gridRefresh)
+ns.Listen("UPDATE_BONUS_ACTIONBAR", _fg_gridRefresh)
+ns.Listen("UPDATE_SHAPESHIFT_FORM", _fg_gridRefresh)
+ns.Listen("UPDATE_SHAPESHIFT_FORMS", _fg_gridRefresh)
+header:HookScript("OnAttributeChanged", function(_, name)
+	if name == "state-main" or name == "state-combat" then _fg_gridRefresh() end
+end)
+pager:SetScript("OnClick", function()
+	local n = Grid.Pages()
+	if not n or n < 1 then n = 1 end
+	local page = tonumber(header:GetAttribute("state-page")) or 1
+	header:SetAttribute("state-page", math.mod(page, n) + 1)
+end)
+'''
+    # 15b. Wheel: follow the main action bar page, bonus bar and shapeshift changes on 1.12.1.
+    if addon_name == "ForeverGo_Touch" and "Wheel.SelectPage" in text and 'ns.Listen("ACTIONBAR_PAGE_CHANGED"' in text:
+        old_ready = '\t\tloadSets()\n\t\theader:SetAttribute("state-page", 1)\n\t\tpaintDots(1)\n\t\trestored = true\n'
+        new_ready = (
+            '\t\tloadSets()\n'
+            '\t\theader:SetAttribute("state-page", 1)\n'
+            '\t\tif _fg_apply_page_1120 then _fg_apply_page_1120(1) end\n'
+            '\t\tshowSet()\n'
+            '\t\tpaintDots(1)\n'
+            '\t\trestored = true\n'
+        )
+        if old_ready in text:
+            text = text.replace(old_ready, new_ready, 1)
+        old_bar = (
+            'ns.Listen("ACTIONBAR_PAGE_CHANGED", function() showSet(); paintAll() end)\n'
+            'ns.Listen("UPDATE_BONUS_ACTIONBAR", function() showSet(); paintAll() end)'
+        )
+        new_bar = (
+            'local function _fg_wheelSyncPage()\n'
+            '\tif _fg_apply_page_1120 then _fg_apply_page_1120(Wheel.page or 1) end\n'
+            '\tshowSet()\n'
+            '\tpaintAll()\n'
+            'end\n'
+            'ns.Listen("ACTIONBAR_PAGE_CHANGED", _fg_wheelSyncPage)\n'
+            'ns.Listen("UPDATE_BONUS_ACTIONBAR", _fg_wheelSyncPage)\n'
+            'ns.Listen("UPDATE_SHAPESHIFT_FORM", _fg_wheelSyncPage)\n'
+            'ns.Listen("UPDATE_SHAPESHIFT_FORMS", _fg_wheelSyncPage)'
+        )
+        if old_bar in text:
+            text = text.replace(old_bar, new_bar, 1)
+    # 15c. Context: quest-greeting fallbacks (vanilla GetAvailableQuestInfo has no questID) and robust button clicking.
+    if addon_name == "ForeverGo_Touch" and "local function gossipStep()" in text:
+        text = text.replace(
+            '\t\tlocal id = select(5, GetAvailableQuestInfo(i))\n',
+            '\t\tlocal id = select(5, GetAvailableQuestInfo(i)) or i\n',
+            1,
+        )
+        old_active = '\t\tlocal _, complete = GetActiveTitle(i)\n\t\tif complete and handled[GetActiveQuestID(i)] ~= "turned" then return step("quest", ACTIVE, { select = SelectActiveQuest, value = i }) end\n'
+        new_active = (
+            '\t\tlocal title, complete = GetActiveTitle(i)\n'
+            '\t\tlocal aid = GetActiveQuestID and GetActiveQuestID(i)\n'
+            '\t\tif not aid or aid == 0 then aid = title or i end\n'
+            '\t\tif complete and handled[aid] ~= "turned" then return step("quest", ACTIVE, { select = SelectActiveQuest, value = i }) end\n'
+        )
+        if old_active in text:
+            text = text.replace(old_active, new_active, 1)
+        old_click = '\t\telseif ready(s.button) then s.button:Click("LeftButton")\n'
+        new_click = (
+            '\t\telseif ready(s.button) then\n'
+            '\t\t\tlocal okc = s.button.Click and pcall(s.button.Click, s.button, "LeftButton")\n'
+            '\t\t\tif not okc then\n'
+            '\t\t\t\tlocal fn = s.button.__fg_scripts and s.button.__fg_scripts["OnClick"]\n'
+            '\t\t\t\tif fn then pcall(fn, s.button, "LeftButton") end\n'
+            '\t\t\tend\n'
+        )
+        if old_click in text:
+            text = text.replace(old_click, new_click, 1)
+    # 15d. Bags: secureWindow ran a SecureHandler snippet (no-op on 1.12.1): Show/Hide the window directly.
+    if addon_name == "ForeverGo_Touch" and 'local function secureWindow(frame, snippet)' in text:
+        old_sw = '\tns.Secure:SetFrameRef("window", frame)\n\tns.Secure:Execute(snippet)\n'
+        new_sw = (
+            '\tif type(snippet) == "string" and string.find(snippet, ":Hide", 1, true) then\n'
+            '\t\tif frame and frame.Hide then frame:Hide() end\n'
+            '\telseif type(snippet) == "string" and string.find(snippet, ":Show", 1, true) then\n'
+            '\t\tif frame and frame.Show then frame:Show() end\n'
+            '\tend\n'
+        )
+        if old_sw in text:
+            text = text.replace(old_sw, new_sw, 1)
+    # 15e. Fishing key: the state-line snippet calls self:SetBinding; bind the key directly from the state-line hook.
+    if addon_name == "ForeverGo_Fishing" and "FishingLine" in text and "local function feel(line)" in text:
+        old_hook = '\tfeel(line)\n\tns.Context.Paint()\n\tns.BeaconRefresh()\nend)\n'
+        new_hook = (
+            '\tfeel(line)\n'
+            '\tif SetBinding then pcall(SetBinding, KEY, line == "fish" and "CLICK ForeverGoFishingKey" or "INTERACTTARGET") end\n'
+            '\tns.Context.Paint()\n\tns.BeaconRefresh()\nend)\n'
+        )
+        if old_hook in text:
+            text = text.replace(old_hook, new_hook, 1)
     return text
 
 
