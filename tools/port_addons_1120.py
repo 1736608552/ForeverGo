@@ -502,11 +502,91 @@ def transpile_lua(code, addon_name):
             "ns.Wheel and ns.Wheel.Shown()",
             "ns.Wheel and ns.Wheel.Shown and ns.Wheel.Shown()",
         )
-    # 12. In Hud.lua on 1.12.1, include classic MainMenuBar / PetActionBarFrame / ShapeshiftBarFrame in MAIN_BARS so stock bars hide like home 1.jpg.
+    # 12. In Hud.lua on 1.12.1:
+    #     - Include classic MainMenuBar / PetActionBarFrame / ShapeshiftBarFrame in MAIN_BARS
+    #     - Actually reparent/hide them without SecureHandler / RegisterStateDriver (no-ops in 1.12.1)
+    #     - Wrap raw MinimapCluster children before calling GetRect()
+    #     - Guard IsMouseOver() / GetRect() / GetEffectiveAlpha() on Blizzard frames
     if addon_name == "ForeverGo_Touch" and 'local MAIN_BARS = { "MainActionBar",' in text:
         text = text.replace(
             'local MAIN_BARS = { "MainActionBar",',
             'local MAIN_BARS = { "MainActionBar", "MainMenuBar", "BonusActionBarFrame", "PetActionBarFrame", "ShapeshiftBarFrame",',
+            1,
+        )
+        old_park = '''local function park(names, hide)
+\tfor _, name in ipairs(hide and names or {}) do
+\t\tlocal bar = _G[name]
+\t\t-- Any other parent: another bar addon has it.
+\t\tif bar and bar.GetParent and bar:GetParent() == UIParent then
+\t\t\tif not holders[names] then
+\t\t\t\t-- Protected by its template: a snippet gives a frame no other kind of parent.
+\t\t\t\tholders[names] = CreateFrame("Frame", nil, UIParent, "SecureFrameTemplate")
+\t\t\t\tholders[names]:SetAllPoints()
+\t\t\t\tholders[names]:SetFrameLevel(UIParent:GetFrameLevel())
+\t\t\tend
+\t\t\tns.Secure:SetFrameRef("bar", bar)
+\t\t\tns.Secure:SetFrameRef("holder", holders[names])
+\t\t\tns.Secure:Execute(TAKE)
+\t\tend
+\tend
+\tif holders[names] then RegisterStateDriver(holders[names], "visibility", hide and "hide" or "show") end
+end'''
+        new_park = '''local function park(names, hide)
+\tif not holders[names] and hide then
+\t\tholders[names] = CreateFrame("Frame", nil, UIParent)
+\t\tholders[names]:SetAllPoints()
+\t\tholders[names]:Hide()
+\tend
+\tif holders[names] then holders[names]:SetShown(not hide) end
+\tfor _, name in ipairs(names or {}) do
+\t\tlocal bar = _G[name]
+\t\tif bar and bar.SetParent and bar.GetParent then
+\t\t\tif hide and bar:GetParent() == UIParent then
+\t\t\t\tbar:SetParent(holders[names])
+\t\t\telseif not hide and holders[names] and bar:GetParent() == holders[names] then
+\t\t\t\tbar:SetParent(UIParent)
+\t\t\tend
+\t\tend
+\tend
+end'''
+        assert old_park in text, "Expected park() block not found in Hud.lua"
+        text = text.replace(old_park, new_park, 1)
+        old_child_rect = 'if child:IsShown() then cl, cb, cw, ch = child:GetRect() end'
+        new_child_rect = (
+            'if child:IsShown() then '
+            'if _fg_wrap_frame then _fg_wrap_frame(child, false) end; '
+            'if child.GetRect then cl, cb, cw, ch = child:GetRect() end '
+            'end'
+        )
+        assert old_child_rect in text, "Expected minimapArt child:GetRect() not found in Hud.lua"
+        text = text.replace(old_child_rect, new_child_rect, 1)
+        text = text.replace(
+            'if button.hasValidInfo and button:IsVisible() and button:IsMouseOver() then return button end',
+            'if button.hasValidInfo and button:IsVisible() and button.IsMouseOver and button:IsMouseOver() then return button end',
+            1,
+        )
+        text = text.replace(
+            'local l, b, w, h = f:GetRect()',
+            'if _fg_wrap_frame then _fg_wrap_frame(f, false) end\n\t\t\tlocal l, b, w, h = f.GetRect and f:GetRect() or nil',
+            1,
+        )
+    # 12b. Guard IsMouseOver() in Bags.lua on raw Blizzard container frames.
+    if addon_name == "ForeverGo_Touch" and 'for _, frame in ipairs(frames) do if frame:IsMouseOver() then gear.bags, gear.char = nil, nil end end' in text:
+        text = text.replace(
+            'for _, frame in ipairs(frames) do if frame:IsMouseOver() then gear.bags, gear.char = nil, nil end end',
+            'for _, frame in ipairs(frames) do if frame.IsMouseOver and frame:IsMouseOver() then gear.bags, gear.char = nil, nil end end',
+            1,
+        )
+        text = text.replace(
+            'local hit = button and button:IsMouseOver()',
+            'local hit = button and button.IsMouseOver and button:IsMouseOver()',
+            1,
+        )
+    # 12c. In Quests.lua, WoW 1.12.1 GetQuestLogTitle returns 6 values (no quest id at index 8).
+    if addon_name == "ForeverGo_Touch" and 'local title, level, _, header, _, complete, _, id = call(GetQuestLogTitle, index)' in text:
+        text = text.replace(
+            'local title, level, _, header, _, complete, _, id = call(GetQuestLogTitle, index)',
+            'local title, level, _, header, _, complete, _, id = call(GetQuestLogTitle, index)\n\tid = id or index',
             1,
         )
     # 13. Lua 5.0 enforces a 32-upvalue limit per function (luac5.4 allows 60).

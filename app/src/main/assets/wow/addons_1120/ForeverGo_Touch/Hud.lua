@@ -226,7 +226,7 @@ local function minimapArt(s)
 	local r, t, l, b
 	for _, child in ipairs({ cluster:GetChildren() }) do
 		local cl, cb, cw, ch
-		if child:IsShown() then cl, cb, cw, ch = child:GetRect() end
+		if child:IsShown() then if _fg_wrap_frame then _fg_wrap_frame(child, false) end; if child.GetRect then cl, cb, cw, ch = child:GetRect() end end
 		if cl and cw > 0 and ch > 0 then
 			local k = child:GetEffectiveScale() / cs
 			r, t, l = math.max(r or -math.huge, (cl + cw) * k), math.max(t or -math.huge, (cb + ch) * k), math.min(l or math.huge, cl * k)
@@ -400,22 +400,22 @@ local OWN_BARS = { "StanceBar", "PetActionBar" }
 local TAKE = [[self:GetFrameRef("bar"):SetParent(self:GetFrameRef("holder"))]]
 local holders = {}
 local function park(names, hide)
-	for _, name in ipairs(hide and names or {}) do
+	if not holders[names] and hide then
+		holders[names] = CreateFrame("Frame", nil, UIParent)
+		holders[names]:SetAllPoints()
+		holders[names]:Hide()
+	end
+	if holders[names] then holders[names]:SetShown(not hide) end
+	for _, name in ipairs(names or {}) do
 		local bar = _G[name]
-		-- Any other parent: another bar addon has it.
-		if bar and bar.GetParent and bar:GetParent() == UIParent then
-			if not holders[names] then
-				-- Protected by its template: a snippet gives a frame no other kind of parent.
-				holders[names] = CreateFrame("Frame", nil, UIParent, "SecureFrameTemplate")
-				holders[names]:SetAllPoints()
-				holders[names]:SetFrameLevel(UIParent:GetFrameLevel())
+		if bar and bar.SetParent and bar.GetParent then
+			if hide and bar:GetParent() == UIParent then
+				bar:SetParent(holders[names])
+			elseif not hide and holders[names] and bar:GetParent() == holders[names] then
+				bar:SetParent(UIParent)
 			end
-			ns.Secure:SetFrameRef("bar", bar)
-			ns.Secure:SetFrameRef("holder", holders[names])
-			ns.Secure:Execute(TAKE)
 		end
 	end
-	if holders[names] then RegisterStateDriver(holders[names], "visibility", hide and "hide" or "show") end
 end
 
 -- With the Action bars switch off the game's own bars are back, or another addon has the place. ForeverGo's stances and pet stay, so the
@@ -1067,7 +1067,7 @@ end
 -- reaches the aura buttons; while the cursor rests on an icon the shield shows that aura's tooltip, right-aligned under it.
 local function auraUnder(frame)
 	for _, button in ipairs(frame.auraFrames or {}) do
-		if button.hasValidInfo and button:IsVisible() and button:IsMouseOver() then return button end
+		if button.hasValidInfo and button:IsVisible() and button.IsMouseOver and button:IsMouseOver() then return button end
 	end
 end
 
@@ -1576,7 +1576,8 @@ function ns.HudPartyLines()
 		if not f then
 			lines[_fg_len(lines) + 1] = key .. ": missing"
 		else
-			local l, b, w, h = f:GetRect()
+			if _fg_wrap_frame then _fg_wrap_frame(f, false) end
+			local l, b, w, h = f.GetRect and f:GetRect() or nil
 			local point, rel, relPoint, x, y = f:GetPoint(1)
 			lines[_fg_len(lines) + 1] = string.format(("%s: shown %s visible %s alpha %s/%s scale %s/%s rect %s,%s %sx%s point %s %s %s %s,%s parent %s"), key, str(f:IsShown()),
 				str(f:IsVisible()), str(f:GetAlpha()), str(f:GetEffectiveAlpha()), str(f:GetScale()), str(f:GetEffectiveScale()), str(l), str(b), str(w), str(h),

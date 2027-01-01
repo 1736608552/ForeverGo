@@ -410,7 +410,7 @@ ns.Listen("GLOBAL_MOUSE_DOWN", function()
 
 	local frames = ns.BagsShown()
 	if shown(_G.CharacterFrame) then frames[_fg_len(frames) + 1] = _G.CharacterFrame end
-	for _, frame in ipairs(frames) do if frame:IsMouseOver() then gear.bags, gear.char = nil, nil end end
+	for _, frame in ipairs(frames) do if frame.IsMouseOver and frame:IsMouseOver() then gear.bags, gear.char = nil, nil end end
 end)
 
 -- Not while "type" is cleared: Edit Mode, or a tap that only fills the slot (Slotless.lua, which runs first).
@@ -480,7 +480,7 @@ enchantCover:HookScript("PreClick", function(self)
 	if InCombatLockdown() then return end
 
 	local button = createButton()
-	local hit = button and button:IsMouseOver()
+	local hit = button and button.IsMouseOver and button:IsMouseOver()
 	local bags = hit and enchantButton()
 	if bags then expectHand(true) end
 	if ns.debugOn then ns.Debug("window", "enchant cover: " .. (bags and "enchant and bags" or hit and "button only" or "moved, nothing")) end

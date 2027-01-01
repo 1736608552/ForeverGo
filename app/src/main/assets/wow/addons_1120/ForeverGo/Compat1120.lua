@@ -1245,7 +1245,12 @@ if _orig_CreateFrame then
 end
 
 -- Explicitly wrap pre-existing Blizzard frames because WoW 1.12.1 protects widget metatables (read-only).
-local _FG_BLIZZ_FRAMES = { "GameTooltip", "UIParent", "WorldFrame", "Minimap", "MinimapCluster", "ChatFrame1", "PlayerFrame", "TargetFrame" }
+local _FG_BLIZZ_FRAMES = {
+	"GameTooltip", "UIParent", "WorldFrame", "Minimap", "MinimapCluster", "ChatFrame1",
+	"PlayerFrame", "TargetFrame", "PetFrame", "BuffFrame", "DebuffFrame", "LootFrame", "CastingBarFrame",
+	"MainMenuBar", "BonusActionBarFrame", "PetActionBarFrame", "ShapeshiftBarFrame",
+	"MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft",
+}
 local _bi
 for _bi = 1, table.getn(_FG_BLIZZ_FRAMES) do
 	local bf = getglobal(_FG_BLIZZ_FRAMES[_bi])

@@ -206,10 +206,11 @@ jobs:
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.32` — 双包 + 修复全库仅有的 2 处 Lua 5.0 `too many upvalues (limit=32)`，彻底解锁任务框/隐藏底栏/精简聊天/设置中心）
-            - **已验证 `alpha.31` 巨大突破**：`com.seayoo.ggd` 独立安装运行正常！**宠物环（8 个圆形按钮）+ 1·5·7 深铜色圆形轮盘 + 圆形黑底 + 4 个彩色圆点 + 背包 + 齿轮 + 聊天泡泡 + 语音 + 跳跃 + `Sft`/`Ctl`/`Alt` + 摇杆 `WASD` 已全部上线！**
-            - **根治 `Spellbook.lua:1160: too many upvalues (limit=32)`**（`build()` 原 34 个 upvalue → 降至 28 个）。
-            - **提前根治全库另一处超过 32 的 `Hud.lua:ns.HudRects()`**（原 41 个 upvalue → 打包为 `_HC` 常量表后降至 14 个），确保 `EditMode` / `Windows` / `Bags` / `Hud`（隐藏 1.12.1 原生底栏 `MainMenuBar`）/ `Quests`（左上角任务框）/ `Chat`（精简聊天）/ `Hub` 全部无阻塞加载！
+            ### 本版变更（`turtle-v0.1.0-alpha.33` — 双包 + 修复 `Hud.lua:229 GetRect`、打通 1.12.1 原生底栏隐藏、补齐任务框 `id` 与背包/光环 `IsMouseOver` 保护）
+            - **已验证 `alpha.32`**：`Spellbook.lua` / `EditBar.lua` / `EditMode.lua` / `GridEdit.lua` / `GridChoose.lua` / `Windows.lua` / `Bags.lua` / `BagSlots.lua` 全部无报错通过，实机帧率 **202 FPS / 27°C**！
+            - **修复 `Hud.lua:229: attempt to call method 'GetRect' (a nil value)`**：`MinimapCluster:GetChildren()` 返回的原生子框架未经过 `_fg_wrap_frame`，调用前现自动补包装并做方法存在性保护。
+            - **修复 1.12.1 原生底栏 `MainMenuBar` 未实际隐藏的问题**：`Hud.lua` 原 `park()` 依赖 1.12.1 不存在的 `SecureHandler` 与 `RegisterStateDriver`（均为 no-op），现直接将 `MainMenuBar` 等原生条重挂到隐藏容器上，与原版手机界面（`home 1.jpg`）对齐；退出或关闭开关时可无损还原。
+            - **提前修复 `Quests.lua:105` / `Bags.lua:413,483` / `Hud.lua:1070,1579`**：1.12.1 的 `GetQuestLogTitle` 仅返回 6 个值（`id` 补回退为 `index`），避免任务框匹配异常；补齐 `IsMouseOver` / `GetRect` 保护；扩展 `Compat1120.lua` 预包装原生框架列表（`PetFrame`、`BuffFrame`、`DebuffFrame`、`LootFrame`、`CastingBarFrame`、`MainMenuBar` 等）。
             - **双包同时发布**：默认包名 `app.wowforeverytouch.dev`（可覆盖升级）与定制包名 `com.seayoo.ggd`（独立安装），固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-*.apk

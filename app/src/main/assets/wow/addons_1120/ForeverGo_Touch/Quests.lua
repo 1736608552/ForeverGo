@@ -103,6 +103,7 @@ end
 
 local function classicQuest(index)
 	local title, level, _, header, _, complete, _, id = call(GetQuestLogTitle, index)
+	id = id or index
 	if not title or header then return nil end
 
 	local objectives = {}
