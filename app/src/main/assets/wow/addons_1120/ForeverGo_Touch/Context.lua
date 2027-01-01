@@ -55,7 +55,7 @@ function Context.Read()
 		targetLoot = read(UnitHasLootInteraction, "target"),
 		targetInteract = read(UnitIsInteractable, "target"),
 		targetInRange = read(UnitIsInInteractRange, "target"),
-		attackIcon = C_Spell.GetSpellTexture(autoShot() and AUTO_SHOT or AUTO_ATTACK),
+		attackIcon = C_Spell.GetSpellTexture(autoShot() and AUTO_SHOT or AUTO_ATTACK) or (GetInventoryItemTexture and (GetInventoryItemTexture("player", autoShot() and 18 or 16) or GetInventoryItemTexture("player", 18))) or [[Interface\Icons\Ability_SteelMelee]],
 	}
 end
 
@@ -170,7 +170,9 @@ function paint()
 	if blizzard and row.kind == "interact" then row.kind = "blizzard" end
 	local ok, set = false, false
 	if row.cursorUnit and SetUnitCursorTexture then ok, set = pcall(SetUnitCursorTexture, main.icon, row.cursorUnit, nil, nil, false) end
-	if not (ok and set == true) then main.icon:SetTexture(row.icon) end
+	if not (ok and set == true) then
+		if _fg_set_round_icon then _fg_set_round_icon(main.icon, row.icon) else main.icon:SetTexture(row.icon) end
+	end
 	ns.Slot.Flash(main, attacking or autoShot())
 	if row.kind == kind then return end
 
@@ -186,6 +188,7 @@ for _, event in ipairs({ "PLAYER_SOFT_INTERACT_CHANGED", "PLAYER_SOFT_ENEMY_CHAN
 for _, event in ipairs({ "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PET_ORDER_MOVE_TO_PENDING_CHANGED" }) do ns.Listen(event, paint) end
 ns.Listen("PLAYER_ENTER_COMBAT", function() attacking = true; paint() end)
 ns.Listen("PLAYER_LEAVE_COMBAT", function() attacking = false; paint() end)
+ns.Listen("UNIT_INVENTORY_CHANGED", function(unit) if unit == "player" then paintNext() end end)
 
 -- ResyncAttackState.
 local function resync()

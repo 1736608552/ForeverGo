@@ -188,8 +188,17 @@ end
 if not GetCVarDefault then GetCVarDefault = function() return "0" end end
 if not GetActiveQuestID then GetActiveQuestID = function() return 0 end end
 if not GetAvailableQuestInfo then GetAvailableQuestInfo = function() return nil end end
-if not GetBonusBarIndex then GetBonusBarIndex = function() return 0 end end
-if not HasBonusActionBar then HasBonusActionBar = function() return false end end
+if not GetActionBarPage then GetActionBarPage = function() return CURRENT_ACTIONBAR_PAGE or 1 end end
+if not GetBonusBarIndex then
+	GetBonusBarIndex = function()
+		return 6 + (GetBonusBarOffset and GetBonusBarOffset() or 0)
+	end
+end
+if not HasBonusActionBar then
+	HasBonusActionBar = function()
+		return (GetBonusBarOffset and GetBonusBarOffset() > 0) or false
+	end
+end
 if not GetMultiCastTotemSpells then GetMultiCastTotemSpells = function() return nil end end
 if not GetUIPanel then GetUIPanel = function() return nil end end
 if not IsMouseButtonDown then IsMouseButtonDown = function() return false end end
@@ -747,6 +756,24 @@ if not Enum then
 	}
 end
 
+-- Track auto-attack state on WoW 1.12.1 so /startattack and /stopattack don't accidentally toggle off/on.
+local _fg_auto_attacking = false
+if _orig_CreateFrame then
+	local ok, atkFrame = pcall(_orig_CreateFrame, "Frame", "ForeverGoAttackTrackFrame")
+	if ok and atkFrame then
+		atkFrame:RegisterEvent("PLAYER_ENTER_COMBAT")
+		atkFrame:RegisterEvent("PLAYER_LEAVE_COMBAT")
+		atkFrame:RegisterEvent("PLAYER_DEAD")
+		atkFrame:SetScript("OnEvent", function()
+			if event == "PLAYER_ENTER_COMBAT" then
+				_fg_auto_attacking = true
+			else
+				_fg_auto_attacking = false
+			end
+		end)
+	end
+end
+
 -- Helper to run a "secure" action attribute directly on WoW 1.12.1 (no combat lockdown!).
 local function _fg_exec_secure(btn)
 	local attrs = btn.__fg_attrs
@@ -775,13 +802,20 @@ local function _fg_exec_secure(btn)
 		end
 	elseif t == "macro" then
 		local txt = attrs["macrotext"] or attrs["macrotext1"]
-		if txt and RunMacroText then
-			pcall(RunMacroText, tostring(txt))
-		elseif txt then
+		if txt then
+			local function _fg_call(label, fn, a1)
+				if not fn then return end
+				local ok, err = pcall(fn, a1)
+				if not ok and DEFAULT_CHAT_FRAME then
+					DEFAULT_CHAT_FRAME:AddMessage("|cffff4040FG Action (" .. label .. "):|r " .. tostring(err))
+				end
+			end
 			local line
 			for line in string.gfind(tostring(txt), "[^\r\n]+") do
 				line = string.gsub(line, "^%s*(.-)%s*$", "%1")
-				if string.find(line, "^/click%s+") then
+				if line == "" then
+					-- skip blank line
+				elseif string.find(line, "^/click%s+") then
 					local rest = string.gsub(line, "^/click%s+", "")
 					local _, _, fname = string.find(rest, "^([^%s]+)")
 					local f = fname and getglobal(fname)
@@ -790,41 +824,58 @@ local function _fg_exec_secure(btn)
 						elseif f.__fg_scripts and f.__fg_scripts["OnClick"] then pcall(f.__fg_scripts["OnClick"], f, "LeftButton") end
 					end
 				elseif string.find(line, "^/cast%s+") and CastSpellByName then
-					CastSpellByName(string.gsub(line, "^/cast%s+", ""))
+					_fg_call("/cast", CastSpellByName, string.gsub(line, "^/cast%s+", ""))
 				elseif string.find(line, "^/targetenemy") and TargetNearestEnemy then
-					TargetNearestEnemy()
+					-- Support official SOFT_ATTACK "/targetenemy [@softenemy,noexists]" safely on 1.12.1.
+					if string.find(line, "noexists", 1, true) then
+						if not (UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") and not (UnitIsDead and UnitIsDead("target"))) then
+							_fg_call("/targetenemy", TargetNearestEnemy)
+						end
+					else
+						_fg_call("/targetenemy", TargetNearestEnemy)
+					end
 				elseif string.find(line, "^/targetfriend") and TargetNearestFriend then
-					TargetNearestFriend()
+					_fg_call("/targetfriend", TargetNearestFriend)
 				elseif string.find(line, "^/cleartarget") and ClearTarget then
-					ClearTarget()
+					_fg_call("/cleartarget", ClearTarget)
 				elseif string.find(line, "^/target%s+") and TargetByName then
-					TargetByName(string.gsub(line, "^/target%s+", ""))
+					_fg_call("/target", TargetByName, string.gsub(line, "^/target%s+", ""))
 				elseif string.find(line, "^/assist") and AssistUnit then
-					AssistUnit("target")
+					_fg_call("/assist", AssistUnit, "target")
 				elseif string.find(line, "^/startattack") and AttackTarget then
-					AttackTarget()
-				elseif string.find(line, "^/stopattack") and ClearTarget then
-					-- no StopAttack in 1.12.1; leave target intact
+					-- In 1.12.1 AttackTarget() toggles auto-attack; only start if not already attacking.
+					if not _fg_auto_attacking then
+						if UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") and not (UnitIsDead and UnitIsDead("target")) then
+							_fg_call("/startattack", AttackTarget)
+						end
+					end
+				elseif string.find(line, "^/stopattack") then
+					-- In 1.12.1 AttackTarget() toggles off only if currently attacking.
+					if _fg_auto_attacking and AttackTarget then _fg_call("/stopattack", AttackTarget) end
 				elseif string.find(line, "^/stopcasting") and SpellStopCasting then
-					SpellStopCasting()
+					_fg_call("/stopcasting", SpellStopCasting)
+				elseif string.find(line, "^/stopspelltarget") and SpellStopTargeting then
+					_fg_call("/stopspelltarget", SpellStopTargeting)
 				elseif string.find(line, "^/petattack") and PetAttack then
-					PetAttack()
+					_fg_call("/petattack", PetAttack)
 				elseif string.find(line, "^/petfollow") and PetFollow then
-					PetFollow()
+					_fg_call("/petfollow", PetFollow)
 				elseif string.find(line, "^/petstay") and PetWait then
-					PetWait()
+					_fg_call("/petstay", PetWait)
 				elseif string.find(line, "^/petpassive") and PetPassiveMode then
-					PetPassiveMode()
+					_fg_call("/petpassive", PetPassiveMode)
 				elseif string.find(line, "^/petdefensive") and PetDefensiveMode then
-					PetDefensiveMode()
+					_fg_call("/petdefensive", PetDefensiveMode)
 				elseif string.find(line, "^/petaggressive") and PetAggressiveMode then
-					PetAggressiveMode()
+					_fg_call("/petaggressive", PetAggressiveMode)
 				elseif string.find(line, "^/sit") and SitOrStand then
-					SitOrStand()
+					_fg_call("/sit", SitOrStand)
 				elseif string.find(line, "^/stand") and SitOrStand then
-					SitOrStand()
+					_fg_call("/stand", SitOrStand)
 				elseif string.find(line, "^/dismount") and CancelPlayerBuff then
 					pcall(CancelPlayerBuff, 0)
+				elseif RunMacroText then
+					_fg_call("macro", RunMacroText, line)
 				end
 			end
 		end

@@ -1350,16 +1350,157 @@ local function showSet()
 end
 Wheel.ShowSet = showSet
 
+local function _fg_apply_page_1120(p)
+	local page = tonumber(p) or tonumber(header:GetAttribute("state-page")) or 1
+	local ap = Wheel.PageSet(page) or 1
+	header:SetAttribute("ap", ap)
+	header:SetAttribute("own", (ap <= OWN_SETS) and 1 or 0)
+	return page, ap
+end
 local function reapply()
+	_fg_apply_page_1120(Wheel.page or 1)
 	header:Execute(Wheel.PAGE_SNIPPET)
 	showSet()
+	paintAll()
 end
 function Wheel.SelectPage(p)
+	local n = Wheel.GEO.pages or 1
+	p = tonumber(p) or 1
+	if p < 1 then p = n elseif p > n then p = 1 end
+	local last = Wheel.page or 1
 	Wheel.page = p
 	header:SetAttribute("state-page", p)
 	paintDots(p)
 	reapply()
+	if last ~= p then
+		ns.Fire("FWT_PAGE", p)
+		if ns.HapticTap then ns.HapticTap() end
+		local prev = last == math.mod(p, n) + 1
+		Wheel.Turn((p == math.mod(last, n) + 1 or (p > last and not prev)) and 1 or -1)
+	end
 end
+-- 1.12.1 real rotation animation (CreateAnimationGroup is a no-op on 1.12.1) + official swipe/drag gesture.
+(function()
+	local turnState
+	local turnFrame = CreateFrame("Frame", nil, header)
+	turnFrame:Hide()
+	local function resetSlots()
+		for _, button in ipairs(buttons) do
+			local slot = rawget(button, "fwtArc")
+			if slot then
+				button:ClearAllPoints()
+				button:SetPoint("CENTER", header, "BOTTOMLEFT", slot.x, slot.y)
+				paint(button)
+			end
+		end
+	end
+	turnFrame:SetScript("OnUpdate", function(_, elapsed)
+		if not turnState then turnFrame:Hide(); return end
+		turnState.t = turnState.t + (elapsed or 0)
+		local p = turnState.t / turnState.dur
+		if p >= 1 then
+			turnState = nil
+			turnFrame:Hide()
+			resetSlots()
+			return
+		end
+		local ease = 1 - (1 - p) * (1 - p)
+		local degOff = turnState.dir * GEO.turnDeg * (1 - ease)
+		for _, button in ipairs(buttons) do
+			local slot = rawget(button, "fwtArc")
+			if slot then
+				local a = math.rad(slot.deg + degOff)
+				local x = slot.x + slot.r * (math.cos(a) - math.cos(math.rad(slot.deg)))
+				local y = slot.y - slot.r * (math.sin(a) - math.sin(math.rad(slot.deg)))
+				button:ClearAllPoints()
+				button:SetPoint("CENTER", header, "BOTTOMLEFT", x, y)
+				if button.fgEntry ~= nil then button:SetAlpha(0.25 + 0.75 * ease) end
+			end
+		end
+	end)
+	Wheel.Turn = function(dir)
+		turnState = { dir = dir or 1, t = 0, dur = GEO.turn or 0.10 }
+		turnFrame:Show()
+	end
+	local function cursorPos()
+		if not GetCursorPosition then return nil, nil end
+		local x, y = GetCursorPosition()
+		local s = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+		if s == 0 then s = 1 end
+		return x / s, y / s
+	end
+	local function handleGesture(self, sx, sy)
+		local x, y = cursorPos()
+		if not (x and sx) then return false end
+		local mx, my = x - sx, y - sy
+		local dist = math.sqrt(mx * mx + my * my)
+		if dist < ns.Dp(12) then return false end
+		local ax = tonumber(self:GetAttribute("axisX")) or 0
+		local ay = tonumber(self:GetAttribute("axisY")) or 0
+		local along, across = ax * my - ay * mx, ax * mx + ay * my
+		local n = Wheel.GEO.pages or 1
+		local lock = ns.Get("lockButtons") and not editing
+		local requireHold = ns.Get("wheelHoldMove") and not editing
+		if math.abs(along) * (n > 1 and 1.6 or 1) <= math.abs(across) then
+			if not lock and not requireHold and across > 0 and self.fgEntry ~= nil and not InCombatLockdown() then
+				ns.Fire("FWT_LIFT", self.fwtIndex)
+				return true
+			end
+			return false
+		end
+		if n < 2 or editing then return false end
+		local page = Wheel.page or 1
+		local nextPage = along > 0 and (math.mod(page, n) + 1) or (math.mod(page + n - 2, n) + 1)
+		Wheel.SelectPage(nextPage)
+		return true
+	end
+	for _, button in ipairs(buttons) do
+		button:HookScript("OnMouseDown", function(self, btn)
+			if btn == "LeftButton" then
+				local x, y = cursorPos()
+				self.__fg_pressX, self.__fg_pressY, self.__fg_swiped = x, y, false
+			end
+		end)
+		button:SetScript("OnDragStart", function(self)
+			if self.__fg_pressX and handleGesture(self, self.__fg_pressX, self.__fg_pressY) then
+				self.__fg_swiped = true
+			end
+			self.__fg_pressX, self.__fg_pressY = nil, nil
+		end)
+		button:HookScript("OnMouseUp", function(self, btn)
+			if btn == "LeftButton" and self.__fg_pressX and not self.__fg_swiped then
+				if handleGesture(self, self.__fg_pressX, self.__fg_pressY) then
+					self.__fg_swiped = true
+				end
+			end
+			self.__fg_pressX, self.__fg_pressY = nil, nil
+		end)
+		button:HookScript("PreClick", function(self)
+			if self.__fg_swiped then
+				self.__fg_swiped = false
+				self.fgDropped = true
+				self.__fg_savedType = self:GetAttribute("type")
+				self:SetAttribute("type", nil)
+			end
+		end)
+		button:HookScript("PostClick", function(self)
+			if self.__fg_savedType ~= nil then
+				self:SetAttribute("type", self.__fg_savedType)
+				self.__fg_savedType = nil
+			end
+		end)
+	end
+	-- Keep main button macro synced with target hostility (official CTX_DRIVER/CTX_MACRO).
+	local function syncMainMacro()
+		if UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") then
+			main:SetAttribute("macrotext", CTX_MACRO.harm)
+		else
+			main:SetAttribute("macrotext", CTX_MACRO.none)
+		end
+	end
+	ns.Listen("PLAYER_TARGET_CHANGED", syncMainMacro)
+	ns.Listen("PLAYER_ENTERING_WORLD", syncMainMacro)
+end)()
 
 -- One undo per user action. Both halves of a swap are written before the secure page is refreshed.
 local undo
@@ -1535,6 +1676,9 @@ local function syncDrivers()
 		local tb, tp = targets[kind], ns.Place("target:" .. kind)
 		if tb then
 			tb:SetFrameStrata("MEDIUM"); tb:SetFrameLevel(header:GetFrameLevel() + 6)
+			if tb.EnableMouse then tb:EnableMouse(true) end
+			tb:SetAttribute("type", "macro")
+			tb:SetAttribute("macrotext", TARGET_MACRO[kind])
 			if tp then applyTarget(tb, tp, "target:" .. kind) end
 			tb:SetShown(wheelOn() and (not tp or tp.visible ~= false))
 		end
