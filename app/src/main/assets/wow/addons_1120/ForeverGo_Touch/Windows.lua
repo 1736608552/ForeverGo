@@ -17,7 +17,7 @@ if not (ns and ns.app) then return end
 
 -- POLL 0: every frame. OnUpdate runs before the frame is drawn, so a window Blizzard showed this frame is docked before it is
 -- ever seen in its stock place (at 0.1 s it showed there for several frames, then jumped).
-local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.0, 1.0, 44, 0.75, 0.08, 1.0, 0.05
+local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.0, 1.0, 44, 0.75, 0.08, 1.0, 0.02
 local SHEET_ALPHA, DIM_ALPHA = 0.25, 0.45
 ns.SHEET_ALPHA = SHEET_ALPHA
 -- A loot list is short: scale it so one row is a touch-sized LOOT_ROW_DP tall instead of filling the sheet. The fallback is the stock row height.

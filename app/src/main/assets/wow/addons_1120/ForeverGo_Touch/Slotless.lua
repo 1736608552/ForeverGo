@@ -22,7 +22,7 @@ ns.Slotless = S
 
 local RANGE_POLL, REPAINT_POLL, MASK_INSET, ALERT_SCALE = 0.15, 0.8, 3, 1.4
 local KEYS = { "type", "spell", "item", "macro", "action" }
-local NO_MANA, UNUSABLE, OUT = { 0.45, 0.58, 1.0 }, { 0.45, 0.45, 0.45 }, { 0.90, 0.22, 0.22 }
+local NO_MANA, UNUSABLE, OUT = { 0.45, 0.58, 1.0 }, { 0.72, 0.72, 0.72 }, { 0.92, 0.22, 0.22 }
 -- The retail-style alert (ActionButtonSpellAlertManager's) first, then the classic overlay glow (ActionButton_ShowOverlayGlow's).
 local ALERT_TEMPLATES = { "ActionButtonSpellAlertTemplate", "ActionBarButtonSpellActivationAlert" }
 -- The mouse handler must come last: ActionButtonTemplate inherits FlyoutButtonTemplate's OnMouseDown.

@@ -53,6 +53,8 @@ jobs:
           fetch_addon "ShaguPlates" "https://codeload.github.com/shagu/ShaguPlates/zip/refs/heads/master"
           fetch_addon "SUCC-bag" "https://codeload.github.com/Otari98/SUCC-bag/zip/refs/heads/master"
           fetch_addon "SortBags" "https://codeload.github.com/shirsig/SortBags-vanilla/zip/refs/heads/master"
+          fetch_addon "pfQuest" "https://codeload.github.com/shagu/pfQuest/zip/refs/heads/master"
+          fetch_addon "pfQuest-turtle" "https://codeload.github.com/shagu/pfQuest-turtle/zip/refs/heads/master"
           (cd bundle && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-FULL-UI-$TAG.zip" .)
           ls -lh dist/
 

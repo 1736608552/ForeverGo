@@ -704,12 +704,11 @@ local PANELS = {
 	{ id = "character", frame = "Character", name = "Character", icon = [[Interface\Icons\INV_Misc_Head_Human_01]], names = { "CharacterMicroButton" } },
 	{ id = "spellbook", frame = "Spellbook", name = "Spellbook", icon = [[Interface\Icons\INV_Misc_Book_09]], names = { "SpellbookMicroButton", "PlayerSpellsMicroButton" } },
 	{ id = "professions", frame = "Professions", name = "Professions", icon = [[Interface\Icons\Trade_BlackSmithing]], names = { "ProfessionMicroButton", "ForeverGoToggleProfessions" } },
-	{ id = "talents", frame = "Talents", name = "Talents", icon = [[Interface\Icons\Ability_Marksmanship]], names = { "TalentMicroButton" } },
-	{ id = "map", frame = "Map", name = "Map", icon = [[Interface\Icons\INV_Misc_Map_01]], names = { "WorldMapMicroButton", "MiniMapWorldMapButton", "ForeverGoToggleWorldMap" } },
-	{ id = "quest", frame = "Quest", name = "Quest Log", icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
-	{ id = "social", frame = "Social", name = "Social", icon = [[Interface\Icons\INV_Misc_GroupLooking]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
-	{ id = "lfg", frame = "LFG", name = "副本 (LFT)", icon = [[Interface\Icons\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton", "DFRLLFTMicroButton" } },
-	{ id = "pvp", frame = "PvP", name = "战场 (PvP)", icon = [[Interface\Icons\INV_BannerPVP_02]], names = { "PVPMicroButton", "DFRLPvPMicroButton" } },
+	{ id = "talents", frame = "Talents", name = "天赋", icon = [[Interface\Icons\INV_Misc_Book_07]], names = { "TalentMicroButton" } },
+	{ id = "map", frame = "Map", name = "世界地图", icon = [[Interface\Icons\INV_Scroll_03]], names = { "WorldMapMicroButton", "MiniMapWorldMapButton", "ForeverGoToggleWorldMap" } },
+	{ id = "quest", frame = "Quest", name = "任务日志", icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
+	{ id = "social", frame = "Social", name = "社交", icon = [[Interface\Icons\INV_Letter_05]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
+-- LFT & PvP buttons live directly underneath the Minimap (Hud.lua) for 1-tap access.
 	{ id = "gamemenu", frame = "GameMenu", name = "Game Menu", icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
 }
 
@@ -774,7 +773,7 @@ local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, fishing = n
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
 local NO_BINDING = { forevergo = true, quickoptions = true, fishing = true, spellbook = true }
 for i = 1, _fg_len(PANELS) do specs[PANELS[i].id] = PANELS[i] end
-local LABELS = { map = "World Map", lfg = "Group Finder" }
+local LABELS = { forevergo = "触控设置", quickoptions = "快捷选项", fishing = "钓鱼", character = "角色", spellbook = "法术书", professions = "专业技能", talents = "天赋", map = "世界地图", quest = "任务日志", social = "社交", gamemenu = "系统菜单" }
 -- dp. top = distance under the top safe edge, bottom = distance over the cog, label = room for the names left of the slot,
 -- slop = drag distance that turns a tap into a scroll, bar = scrollbar width, minThumb = its shortest thumb, edge = how near the
 -- column's ends a dragged entry scrolls it, speed = dp a second right at the end.
@@ -1075,6 +1074,20 @@ scroll:SetScript("OnUpdate", function(_, elapsed)
 	local x, y = cursor()
 	if lift then return trackLift(_fg_railDown, x, y, elapsed) end
 	api.RailTrack(_fg_railDown, scroll:IsMouseOver(), y)
+	-- Dock-style magnification while rail is open: items near vertical center scale smoothly up to 1.24x.
+	if _fg_slideT >= 1 and rail:IsShown() then
+		local midY = ((scroll.GetTop and scroll:GetTop()) or 0) - ((scroll.GetHeight and scroll:GetHeight()) or 0) * 0.5
+		local reach = ns.Dp(105)
+		for _, id in ipairs(shownIds) do
+			local b = railEntries[id]
+			if b and b.GetTop and b.GetHeight and b.SetScale then
+				local by = b:GetTop() - b:GetHeight() * 0.5
+				local dist = math.abs(by - midY)
+				local sc = 1.0 + 0.24 * math.max(0, 1 - dist / reach)
+				if math.abs((b:GetScale() or 1) - sc) > 0.01 then b:SetScale(sc) end
+			end
+		end
+	end
 end)
 
 -- Mirrors the rail's state: ns.railOpen/menuOpen and FWT_MENU for the HUD.
@@ -1153,6 +1166,7 @@ local function makeEntry(spec)
 		rail:Hide()
 		mirror(false)
 		local id = spec.id
+		if moved then return end
 		if id == "forevergo" and ns.Hub then ns.Hub.Open()
 		elseif id == "quickoptions" then ns.BeaconMenu()
 		elseif id == "fishing" then ns.BeaconFishing()
@@ -1252,7 +1266,7 @@ local function layoutRail()
 	api.RailScrollTo(0)
 	local width = g.w * RAIL.scrim
 	scrimFrame:SetWidth(width)
-	scrim:SetWidth(width / RAIL.fade)
+	scrim:SetWidth(width)
 end
 
 -- /fwtouch rail: why the scrim and the rail show or not (strata, level, size, shown, alpha, parents).

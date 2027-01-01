@@ -1944,21 +1944,41 @@ end
 				end
 			end
 		end
-		if _G.Minimap and not _G.ForeverGoMiniMapBtn then
-			local mb = CreateFrame("Button", "ForeverGoMiniMapBtn", _G.Minimap)
-			mb:SetWidth(22); mb:SetHeight(22)
-			mb:SetFrameStrata("MEDIUM"); mb:SetFrameLevel(_G.Minimap:GetFrameLevel() + 10)
-			mb:SetPoint("BOTTOMLEFT", _G.Minimap, "BOTTOMLEFT", -4, -4)
-			local mbg = mb:CreateTexture(nil, "BACKGROUND")
-			mbg:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]])
-			mbg:SetVertexColor(0.08, 0.06, 0.05, 0.90)
-			mbg:SetAllPoints(mb)
-			local mic = mb:CreateTexture(nil, "ARTWORK")
-			mic:SetPoint("TOPLEFT", mb, "TOPLEFT", 2, -2)
-			mic:SetPoint("BOTTOMRIGHT", mb, "BOTTOMRIGHT", -2, 2)
-			if _fg_set_round_icon then _fg_set_round_icon(mic, [[Interface\Icons\INV_Misc_Map_01]]) else mic:SetTexture([[Interface\Icons\INV_Misc_Map_01]]) end
-			mb:SetScript("OnClick", function()
+		if _G.Minimap and not _G.ForeverGoMiniMapBar then
+			local bar = CreateFrame("Frame", "ForeverGoMiniMapBar", UIParent)
+			bar:SetWidth(86); bar:SetHeight(24)
+			bar:SetFrameStrata("MEDIUM"); bar:SetFrameLevel(_G.Minimap:GetFrameLevel() + 10)
+			bar:SetPoint("TOP", _G.Minimap, "BOTTOM", 0, -2)
+			local function mkMiniBtn(name, icon, ox, fn)
+				local mb = CreateFrame("Button", name, bar)
+				mb:SetWidth(24); mb:SetHeight(24)
+				mb:SetPoint("CENTER", bar, "CENTER", ox, 0)
+				local mbg = mb:CreateTexture(nil, "BACKGROUND")
+				mbg:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]])
+				mbg:SetVertexColor(0.08, 0.06, 0.05, 0.92)
+				mbg:SetAllPoints(mb)
+				local mring = mb:CreateTexture(nil, "OVERLAY")
+				mring:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_ring]])
+				mring:SetAllPoints(mb)
+				local mic = mb:CreateTexture(nil, "ARTWORK")
+				mic:SetPoint("TOPLEFT", mb, "TOPLEFT", 2, -2)
+				mic:SetPoint("BOTTOMRIGHT", mb, "BOTTOMRIGHT", -2, 2)
+				if _fg_set_round_icon then _fg_set_round_icon(mic, icon) else mic:SetTexture(icon) end
+				mb:SetScript("OnClick", fn)
+				return mb
+			end
+			mkMiniBtn("ForeverGoMiniMapBtn", [[Interface\Icons\INV_Scroll_03]], -28, function()
 				if ToggleWorldMap then ToggleWorldMap() end
+			end)
+			mkMiniBtn("ForeverGoMiniLFTBtn", [[Interface\Icons\INV_Helmet_03]], 0, function()
+				if LFT_Toggle then pcall(LFT_Toggle)
+				elseif _G.DFRLLFTMicroButton and _G.DFRLLFTMicroButton.Click then pcall(_G.DFRLLFTMicroButton.Click, _G.DFRLLFTMicroButton)
+				elseif ToggleLFGParentFrame then ToggleLFGParentFrame() end
+			end)
+			mkMiniBtn("ForeverGoMiniPvPBtn", [[Interface\Icons\INV_BannerPVP_02]], 28, function()
+				if ShowTWBGQueueMenu then pcall(ShowTWBGQueueMenu)
+				elseif _G.DFRLPvPMicroButton and _G.DFRLPvPMicroButton.Click then pcall(_G.DFRLPvPMicroButton.Click, _G.DFRLPvPMicroButton)
+				elseif ToggleCharacter then ToggleCharacter("HonorFrame") end
 			end)
 			if _G.MinimapZoneTextButton and _G.MinimapZoneTextButton.HookScript then
 				_G.MinimapZoneTextButton:HookScript("OnClick", function()

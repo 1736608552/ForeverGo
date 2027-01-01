@@ -910,9 +910,34 @@ end)'''
             1,
         )
         text = text.replace(
+            'local LABELS = { map = "World Map", lfg = "Group Finder" }',
+            'local LABELS = { forevergo = "触控设置", quickoptions = "快捷选项", fishing = "钓鱼", character = "角色", spellbook = "法术书", professions = "专业技能", talents = "天赋", map = "世界地图", quest = "任务日志", social = "社交", gamemenu = "系统菜单" }',
+            1,
+        )
+        text = text.replace(
+            '\t{ id = "talents", frame = "Talents", name = "Talents", icon = [[Interface\\Icons\\Ability_Marksmanship]], names = { "TalentMicroButton" } },\n'
+            '\t{ id = "map", frame = "Map", name = "Map", icon = [[Interface\\Icons\\INV_Misc_Map_01]], names = { "WorldMapMicroButton", "MiniMapWorldMapButton", "ForeverGoToggleWorldMap" } },\n'
+            '\t{ id = "quest", frame = "Quest", name = "Quest Log", icon = [[Interface\\Icons\\INV_Letter_15]], names = { "QuestLogMicroButton" } },\n'
+            '\t{ id = "social", frame = "Social", name = "Social", icon = [[Interface\\Icons\\INV_Misc_GroupLooking]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },',
+            '\t{ id = "talents", frame = "Talents", name = "天赋", icon = [[Interface\\Icons\\INV_Misc_Book_07]], names = { "TalentMicroButton" } },\n'
+            '\t{ id = "map", frame = "Map", name = "世界地图", icon = [[Interface\\Icons\\INV_Scroll_03]], names = { "WorldMapMicroButton", "MiniMapWorldMapButton", "ForeverGoToggleWorldMap" } },\n'
+            '\t{ id = "quest", frame = "Quest", name = "任务日志", icon = [[Interface\\Icons\\INV_Letter_15]], names = { "QuestLogMicroButton" } },\n'
+            '\t{ id = "social", frame = "Social", name = "社交", icon = [[Interface\\Icons\\INV_Letter_05]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },',
+            1,
+        )
+        text = text.replace(
             '\t{ id = "lfg", frame = "LFG", name = "LFG", icon = [[Interface\\Icons\\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton" } },',
-            '\t{ id = "lfg", frame = "LFG", name = "副本 (LFT)", icon = [[Interface\\Icons\\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton", "DFRLLFTMicroButton" } },\n'
-            '\t{ id = "pvp", frame = "PvP", name = "战场 (PvP)", icon = [[Interface\\Icons\\INV_BannerPVP_02]], names = { "PVPMicroButton", "DFRLPvPMicroButton" } },',
+            '-- LFT & PvP buttons live directly underneath the Minimap (Hud.lua) for 1-tap access.',
+            1,
+        )
+        text = text.replace(
+            'scrim:SetWidth(width / RAIL.fade)',
+            'scrim:SetWidth(width)',
+            1,
+        )
+        text = text.replace(
+            '\t\tif id == "forevergo" and ns.Hub then ns.Hub.Open()',
+            '\t\tif moved then return end\n\t\tif id == "forevergo" and ns.Hub then ns.Hub.Open()',
             1,
         )
         text = text.replace(
@@ -982,6 +1007,20 @@ end)'''
             '\tlocal x, y = cursor()\n'
             '\tif lift then return trackLift(_fg_railDown, x, y, elapsed) end\n'
             '\tapi.RailTrack(_fg_railDown, scroll:IsMouseOver(), y)\n'
+            '\t-- Dock-style magnification while rail is open: items near vertical center scale smoothly up to 1.24x.\n'
+            '\tif _fg_slideT >= 1 and rail:IsShown() then\n'
+            '\t\tlocal midY = ((scroll.GetTop and scroll:GetTop()) or 0) - ((scroll.GetHeight and scroll:GetHeight()) or 0) * 0.5\n'
+            '\t\tlocal reach = ns.Dp(105)\n'
+            '\t\tfor _, id in ipairs(shownIds) do\n'
+            '\t\t\tlocal b = railEntries[id]\n'
+            '\t\t\tif b and b.GetTop and b.GetHeight and b.SetScale then\n'
+            '\t\t\t\tlocal by = b:GetTop() - b:GetHeight() * 0.5\n'
+            '\t\t\t\tlocal dist = math.abs(by - midY)\n'
+            '\t\t\t\tlocal sc = 1.0 + 0.24 * math.max(0, 1 - dist / reach)\n'
+            '\t\t\t\tif math.abs((b:GetScale() or 1) - sc) > 0.01 then b:SetScale(sc) end\n'
+            '\t\t\tend\n'
+            '\t\tend\n'
+            '\tend\n'
             'end)',
             1,
         )
@@ -1277,21 +1316,41 @@ end)'''
 				end
 			end
 		end
-		if _G.Minimap and not _G.ForeverGoMiniMapBtn then
-			local mb = CreateFrame("Button", "ForeverGoMiniMapBtn", _G.Minimap)
-			mb:SetWidth(22); mb:SetHeight(22)
-			mb:SetFrameStrata("MEDIUM"); mb:SetFrameLevel(_G.Minimap:GetFrameLevel() + 10)
-			mb:SetPoint("BOTTOMLEFT", _G.Minimap, "BOTTOMLEFT", -4, -4)
-			local mbg = mb:CreateTexture(nil, "BACKGROUND")
-			mbg:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]])
-			mbg:SetVertexColor(0.08, 0.06, 0.05, 0.90)
-			mbg:SetAllPoints(mb)
-			local mic = mb:CreateTexture(nil, "ARTWORK")
-			mic:SetPoint("TOPLEFT", mb, "TOPLEFT", 2, -2)
-			mic:SetPoint("BOTTOMRIGHT", mb, "BOTTOMRIGHT", -2, 2)
-			if _fg_set_round_icon then _fg_set_round_icon(mic, [[Interface\Icons\INV_Misc_Map_01]]) else mic:SetTexture([[Interface\Icons\INV_Misc_Map_01]]) end
-			mb:SetScript("OnClick", function()
+		if _G.Minimap and not _G.ForeverGoMiniMapBar then
+			local bar = CreateFrame("Frame", "ForeverGoMiniMapBar", UIParent)
+			bar:SetWidth(86); bar:SetHeight(24)
+			bar:SetFrameStrata("MEDIUM"); bar:SetFrameLevel(_G.Minimap:GetFrameLevel() + 10)
+			bar:SetPoint("TOP", _G.Minimap, "BOTTOM", 0, -2)
+			local function mkMiniBtn(name, icon, ox, fn)
+				local mb = CreateFrame("Button", name, bar)
+				mb:SetWidth(24); mb:SetHeight(24)
+				mb:SetPoint("CENTER", bar, "CENTER", ox, 0)
+				local mbg = mb:CreateTexture(nil, "BACKGROUND")
+				mbg:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]])
+				mbg:SetVertexColor(0.08, 0.06, 0.05, 0.92)
+				mbg:SetAllPoints(mb)
+				local mring = mb:CreateTexture(nil, "OVERLAY")
+				mring:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_ring]])
+				mring:SetAllPoints(mb)
+				local mic = mb:CreateTexture(nil, "ARTWORK")
+				mic:SetPoint("TOPLEFT", mb, "TOPLEFT", 2, -2)
+				mic:SetPoint("BOTTOMRIGHT", mb, "BOTTOMRIGHT", -2, 2)
+				if _fg_set_round_icon then _fg_set_round_icon(mic, icon) else mic:SetTexture(icon) end
+				mb:SetScript("OnClick", fn)
+				return mb
+			end
+			mkMiniBtn("ForeverGoMiniMapBtn", [[Interface\Icons\INV_Scroll_03]], -28, function()
 				if ToggleWorldMap then ToggleWorldMap() end
+			end)
+			mkMiniBtn("ForeverGoMiniLFTBtn", [[Interface\Icons\INV_Helmet_03]], 0, function()
+				if LFT_Toggle then pcall(LFT_Toggle)
+				elseif _G.DFRLLFTMicroButton and _G.DFRLLFTMicroButton.Click then pcall(_G.DFRLLFTMicroButton.Click, _G.DFRLLFTMicroButton)
+				elseif ToggleLFGParentFrame then ToggleLFGParentFrame() end
+			end)
+			mkMiniBtn("ForeverGoMiniPvPBtn", [[Interface\Icons\INV_BannerPVP_02]], 28, function()
+				if ShowTWBGQueueMenu then pcall(ShowTWBGQueueMenu)
+				elseif _G.DFRLPvPMicroButton and _G.DFRLPvPMicroButton.Click then pcall(_G.DFRLPvPMicroButton.Click, _G.DFRLPvPMicroButton)
+				elseif ToggleCharacter then ToggleCharacter("HonorFrame") end
 			end)
 			if _G.MinimapZoneTextButton and _G.MinimapZoneTextButton.HookScript then
 				_G.MinimapZoneTextButton:HookScript("OnClick", function()
@@ -1709,6 +1768,22 @@ end'''
             1,
         )
         text = text.replace(
+            'local down = IsMouseButtonDown and IsMouseButtonDown("LeftButton")',
+            'local down = _fg_qDown',
+            1,
+        )
+        text = text.replace(
+            'scroll:SetScript("OnMouseWheel", function(_, delta) api.ScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * dp(WHEEL_DP)) end)',
+            'local _fg_qDown = false\n'
+            'if scroll.EnableMouse then scroll:EnableMouse(true) end\n'
+            'scroll:SetScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_qDown = true end end)\n'
+            'scroll:SetScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then _fg_qDown = false end end)\n'
+            'box:HookScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_qDown = true end end)\n'
+            'box:HookScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then _fg_qDown = false end end)\n'
+            'scroll:SetScript("OnMouseWheel", function(_, delta) api.ScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * dp(WHEEL_DP)) end)',
+            1,
+        )
+        text = text.replace(
             'QUEST_WATCH_QUEST_READY or "Ready for turn-in"',
             'QUEST_WATCH_QUEST_READY or "可交任务"',
             1,
@@ -1836,7 +1911,7 @@ end'''
     if addon_name == "ForeverGo_Touch" and "local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.3, 1.5, 44, 0.75, 0, 1.0, 0.05" in text:
         text = text.replace(
             "local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.3, 1.5, 44, 0.75, 0, 1.0, 0.05",
-            "local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.0, 1.0, 44, 0.75, 0.08, 1.0, 0.05",
+            "local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.0, 1.0, 44, 0.75, 0.08, 1.0, 0.02",
             1,
         )
         text = text.replace(
@@ -1888,7 +1963,7 @@ end'''
         )
         text = text.replace(
             'local NO_MANA, UNUSABLE, OUT = { 0.5, 0.5, 1 }, { 0.4, 0.4, 0.4 }, { 0.8, 0.1, 0.1 }',
-            'local NO_MANA, UNUSABLE, OUT = { 0.45, 0.58, 1.0 }, { 0.45, 0.45, 0.45 }, { 0.90, 0.22, 0.22 }',
+            'local NO_MANA, UNUSABLE, OUT = { 0.45, 0.58, 1.0 }, { 0.72, 0.72, 0.72 }, { 0.92, 0.22, 0.22 }',
             1,
         )
         text = text.replace(

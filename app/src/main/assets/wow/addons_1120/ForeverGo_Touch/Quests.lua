@@ -670,6 +670,12 @@ header:SetScript("OnClick", function()
 	api.Build()
 end)
 
+local _fg_qDown = false
+if scroll.EnableMouse then scroll:EnableMouse(true) end
+scroll:SetScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_qDown = true end end)
+scroll:SetScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then _fg_qDown = false end end)
+box:HookScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_qDown = true end end)
+box:HookScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then _fg_qDown = false end end)
 scroll:SetScript("OnMouseWheel", function(_, delta) api.ScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * dp(WHEEL_DP)) end)
 
 local function cursorY()
@@ -685,7 +691,7 @@ function api.OnUpdate()
 	-- In our Edit Mode the finger moves the box, not the list.
 	if ns.EditMode and ns.EditMode.IsOpen() then drag = nil return end
 
-	local down = IsMouseButtonDown and IsMouseButtonDown("LeftButton")
+	local down = _fg_qDown
 	if not (down and (drag or scroll:IsMouseOver())) then drag = nil return end
 
 	local y = cursorY()

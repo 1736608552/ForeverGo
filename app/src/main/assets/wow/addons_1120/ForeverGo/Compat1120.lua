@@ -387,7 +387,44 @@ if not CreateColor then
 		}
 	end
 end
+-- WoW 1.12.1 caps Lua addon memory at 48 MB by default, which causes pfQuest/pfQuest-turtle to trigger an out-of-memory dialog.
+if SetCVar then pcall(SetCVar, "scriptMemory", "0") end
+
 if not SOUNDKIT then SOUNDKIT = {} end
+-- Populate common Retail SOUNDKIT constants with WoW 1.12.1 sound strings (fixes ModernSpellBook PlaySound(nil) abort).
+do
+	local _sk = {
+		IG_SPELLBOOK_OPEN = "igSpellBookOpen",
+		IG_SPELLBOOK_CLOSE = "igSpellBookClose",
+		IG_ABILITY_PAGE_TURN = "igAbilityPageTurn",
+		IG_MAINMENU_OPEN = "igMainMenuOpen",
+		IG_MAINMENU_CLOSE = "igMainMenuClose",
+		IG_MAINMENU_OPTION = "igMainMenuOption",
+		IG_MAINMENU_OPTION_CHECKBOX_ON = "igMainMenuOptionCheckBoxOn",
+		IG_MAINMENU_OPTION_CHECKBOX_OFF = "igMainMenuOptionCheckBoxOff",
+		IG_CHARACTER_INFO_OPEN = "igCharacterInfoOpen",
+		IG_CHARACTER_INFO_CLOSE = "igCharacterInfoClose",
+		IG_CHARACTER_INFO_TAB = "igCharacterInfoTab",
+		IG_QUEST_LIST_OPEN = "igQuestListOpen",
+		IG_QUEST_LIST_CLOSE = "igQuestListClose",
+		IG_MINIMAP_OPEN = "igMiniMapOpen",
+		IG_MINIMAP_CLOSE = "igMiniMapClose",
+		IG_MINIMAP_ZOOM_IN = "igMiniMapZoomIn",
+		IG_MINIMAP_ZOOM_OUT = "igMiniMapZoomOut",
+		U_CHAT_SCROLL_BUTTON = "uChatScrollButton",
+		GS_TITLE_OPTION_OK = "gsTitleOptionOK",
+	}
+	for k, v in pairs(_sk) do
+		if SOUNDKIT[k] == nil then SOUNDKIT[k] = v end
+	end
+end
+if type(PlaySound) == "function" then
+	local _origPlaySound = PlaySound
+	PlaySound = function(sound, ...)
+		if sound == nil or sound == "" or type(sound) == "number" then return end
+		return pcall(_origPlaySound, sound, _fg_unpack(arg or {}))
+	end
+end
 if not securecall then
 	securecall = function(fn, ...)
 		if type(fn) == "string" then fn = getglobal(fn) end
