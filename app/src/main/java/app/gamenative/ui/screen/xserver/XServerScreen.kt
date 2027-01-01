@@ -3010,7 +3010,8 @@ private fun getWineStartCommand(
         if (isArm64) {
             if (executablePath.contains(" ")) "\"$executablePath\"" else executablePath
         } else {
-            "winhandler.exe \"$executablePath\""
+            // Line below wraps non-ARM64 commands in winhandler.exe once; avoid double winhandler.exe.
+            "\"$executablePath\""
         }
     } else {
         if (gameFolderPath == null) {

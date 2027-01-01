@@ -184,11 +184,10 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版重点修复（`turtle-v0.1.0-alpha.8` — 修复 850 MB 下载完仍显示「未安装」并跳回安装界面）
-            - **根治下载完仍显示「未安装 / 安装」**：`LauncherController.filesMissing` 原先硬编码检查 `.build.info`，但水豚服 1.18.1（MPQ / `WoW.exe`）没有 `.build.info`，导致下载完且 `files.isReady == true` 时主页仍判为 `filesMissing = true`，点「安装」又跳回安装页。现改为统一复用 `GamePath.Status.hasRequiredFiles`（有 `Data/` + `WoW.exe` 即视为已安装）。
-            - **修复主页「更新」按钮走错通道**：`LauncherController.performUpdate()` 原先固定调用暴雪 CASC `GameInstaller`，现对 `TURTLE` 走 `TurtlePatchSync.sync()` 增量同步并保留正确版本号 `1.18.1`。
-            - **修复目录切换与迁移时的版本登记键**：`LauncherController.useGameRoot()` 与 `GameTransferService` 现按 `GameVersion.of(product)` 正确写入 `active_turtle`；`GameFilesScreen` 文案正确显示 `水豚服 1.18.1`。
-            - **保留 `alpha.7` 全部能力**：解决 `Data/patch-9.mpq` 无限重下循环（三重完整性校验 + 缓存实际大小）、短文件名进度文案、全部 4 个 Lua 5.0（`11200`）原版移植插件 `addons_1120/` + `Compat1120.lua`、`ARM64EC + FEXCore 2609-0 (PERFORMANCE) + dxvk-2.4.1-x64 (d3d9.dll)`、固定签名（`306862f7...`）。
+            ### 本版重点修复（`turtle-v0.1.0-alpha.9` — 修复 `dlls.txt` 无限误报「有更新」与双重 `winhandler.exe` 启动 bug）
+            - **根治「显示有更新 → 点更新秒变可运行 → 回来又显示有更新」**：水豚服 1.18.1 清单中的 `dlls.txt` 是 **`0` 字节合法空文件**（SHA-256 `e3b0c44298fc...`）。原先 `TurtlePatchSync` 无条件把 `file.length() == 0L` 判为缺失，导致每次检测都报「有 1 个文件待更新」，点更新秒下完 0 字节后回来又误报。现仅在 `entry.size > 0L` 时把 0 字节视为缺失。
+            - **修复非 ARM64 可执行文件双重 `winhandler.exe`**：`XServerScreen.kt` 对 `G:\WoW.exe` 原先同时在分支和返回行各拼了一次 `winhandler.exe`，生成了 `winhandler.exe winhandler.exe "G:\WoW.exe"`。现去掉重复前缀，生成标准 `winhandler.exe "G:\WoW.exe"`。
+            - **保留 `alpha.8` 全部能力**：无需 `.build.info` 直接识别已安装 1.18.1、`TURTLE` 专属更新通道、解决 `patch-9.mpq` 无限重下、全部 4 个 Lua 5.0（`11200`）原版移植插件 `addons_1120/` + `Compat1120.lua`、`ARM64EC + FEXCore 2609-0 (PERFORMANCE) + dxvk-2.4.1-x64 (d3d9.dll)`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256

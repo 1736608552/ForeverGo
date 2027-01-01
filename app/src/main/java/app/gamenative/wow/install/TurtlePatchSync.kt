@@ -100,7 +100,7 @@ object TurtlePatchSync {
         val cache = if (forceHash) emptyMap() else readHashCache(gameRoot)
         return entries.filter { entry ->
             val file = File(gameRoot, entry.name)
-            if (!file.isFile || file.length() == 0L) return@filter true
+            if (!file.isFile || (entry.size > 0L && file.length() == 0L)) return@filter true
             val cached = cache[entry.name]
             if (!forceHash && cached != null && cached.hash == entry.hash && cached.size == file.length() && cached.mtime == file.lastModified()) {
                 return@filter false
@@ -139,7 +139,7 @@ object TurtlePatchSync {
         val outdated = ArrayList<FileEntry>()
         for (entry in entries) {
             val file = File(gameRoot, entry.name)
-            if (!file.isFile || file.length() == 0L) {
+            if (!file.isFile || (entry.size > 0L && file.length() == 0L)) {
                 outdated.add(entry)
                 continue
             }
@@ -210,7 +210,7 @@ object TurtlePatchSync {
                 val url = TurtleConfig.blobUrl(entry.hash, mirror)
                 try {
                     // Check already-complete .part by SHA-256 or valid MPQ header matching full archive size.
-                    if (part.isFile && part.length() > 0L && sha256Of(part) == entry.hash) {
+                    if (part.isFile && (part.length() > 0L || entry.size == 0L) && sha256Of(part) == entry.hash) {
                         if (target.exists()) target.delete()
                         check(part.renameTo(target)) { "Failed to rename ${part.path}" }
                         onFileProgress(target.length())

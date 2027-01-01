@@ -107,6 +107,16 @@ class TurtlePatchSyncTest {
     }
 
     @Test
+    fun zeroByteFileMatchesManifestAndIsNotOutdated() {
+        val root = Files.createTempDirectory("turtle-empty").toFile()
+        val emptyFile = File(root, "dlls.txt")
+        emptyFile.writeBytes(ByteArray(0))
+        val emptySha = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        val entry = TurtleConfig.FileEntry("dlls.txt", emptySha, 0L)
+        assertTrue(TurtlePatchSync.findOutdated(root, listOf(entry)).isEmpty())
+    }
+
+    @Test
     fun vanillaAddonUsesPureLua50Syntax() {
         val code = File("src/main/assets/wow/addons/ForeverGo_Vanilla/ForeverGo_Vanilla.lua")
             .readLines()
