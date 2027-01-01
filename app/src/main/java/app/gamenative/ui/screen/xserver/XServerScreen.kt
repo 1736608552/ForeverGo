@@ -1174,7 +1174,7 @@ fun XServerScreen(
                 if (saved == null) {
                     app.gamenative.ui.util.SnackbarManager.show("请先在主页「水豚服账号」保存账号密码")
                 } else {
-                    val gameRoot = app.gamenative.wow.product.InstallRegistry(context).active()?.root?.let(::java.io.File)
+                    val gameRoot = app.gamenative.wow.product.InstallRegistry(context).active()?.root?.let { File(it) }
                     val prefilled = gameRoot != null && app.gamenative.ui.screen.wow.BattleNetSignIn.hasMatchingTurtleAccountName(gameRoot, saved.email)
                     if (prefilled) {
                         app.gamenative.ui.util.SnackbarManager.show("即将自动填入密码并登录...")
@@ -2018,7 +2018,7 @@ fun XServerScreen(
                                     val saved = app.gamenative.ui.screen.wow.BattleNetSignIn.load(context)
                                     if (saved != null) {
                                         turtleAutoLoginFired = true
-                                        val gameRoot = app.gamenative.wow.product.InstallRegistry(context).active()?.root?.let(::java.io.File)
+                                        val gameRoot = app.gamenative.wow.product.InstallRegistry(context).active()?.root?.let { File(it) }
                                         val prefilled = gameRoot != null && app.gamenative.ui.screen.wow.BattleNetSignIn.hasMatchingTurtleAccountName(gameRoot, saved.email)
                                         Handler(Looper.getMainLooper()).postDelayed({
                                             if (PluviaApp.xEnvironment == null) return@postDelayed
