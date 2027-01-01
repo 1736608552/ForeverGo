@@ -1341,8 +1341,7 @@ local function showSet()
 		if entry and entry.kind == "action" and entry.id and GetActionTexture and button.icon then
 			local tex = GetActionTexture(entry.id)
 			if tex then
-				button.icon:SetTexture(tex)
-				button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+				if _fg_set_round_icon then _fg_set_round_icon(button.icon, tex) else button.icon:SetTexture(tex); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 				button:SetAlpha(1)
 			end
 		end

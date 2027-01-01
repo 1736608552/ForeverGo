@@ -522,8 +522,7 @@ end'''
 \t\tif entry and entry.kind == "action" and entry.id and GetActionTexture and button.icon then
 \t\t\tlocal tex = GetActionTexture(entry.id)
 \t\t\tif tex then
-\t\t\t\tbutton.icon:SetTexture(tex)
-\t\t\t\tbutton.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+\t\t\t\tif _fg_set_round_icon then _fg_set_round_icon(button.icon, tex) else button.icon:SetTexture(tex); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 \t\t\t\tbutton:SetAlpha(1)
 \t\t\tend
 \t\tend
@@ -683,16 +682,33 @@ end)'''
 \tend'''
         new_pet_upd = '''\tfor i, button in pairs(pet) do
 \t\tpcall(button.UpdateButtonState, button)
-\t\tlocal name, _, texture = GetPetActionInfo(i)
+\t\tlocal name, _, texture, isToken = GetPetActionInfo(i)
+\t\tif isToken and texture and _G[texture] then texture = _G[texture] end
 \t\tif texture and button.icon then
-\t\t\tbutton.icon:SetTexture(texture)
-\t\t\tbutton.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+\t\t\tif _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 \t\tend
 \t\tif not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
 \t\tSlot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
 \tend'''
         if old_pet_upd in text:
             text = text.replace(old_pet_upd, new_pet_upd, 1)
+        # Position PetRing cleanly to the LEFT of the Minimap (matching home 1.jpg), zero overlap with Minimap or Spellwheel.
+        text = text.replace(
+            'default = { point = "TOPRIGHT", x = 8, y = 120, scale = 1, visible = true },',
+            'default = { point = "TOPRIGHT", x = 148, y = 26, scale = 0.88, visible = true },',
+            1,
+        )
+        # Clip Bags/Cog/Menu/Jump icons to crisp circles on WoW 1.12.1.
+        text = text.replace(
+            '\tbutton.icon:SetTexture(file)\n\tcrop(button.icon)',
+            '\tif _fg_set_round_icon then _fg_set_round_icon(button.icon, file) else button.icon:SetTexture(file); crop(button.icon) end',
+            1,
+        )
+        text = text.replace(
+            '\ticon:SetTexture(spec.icon)\n\t-- A white glyph, gold on the black disc.\n\tif spec.glyph then return icon:SetVertexColor(1, 0.82, 0) end\n\tcrop(icon)',
+            '\tif spec.glyph then icon:SetTexture(spec.icon); return icon:SetVertexColor(1, 0.82, 0) end\n\tif _fg_set_round_icon then _fg_set_round_icon(icon, spec.icon) else icon:SetTexture(spec.icon); crop(icon) end',
+            1,
+        )
     # 10c. In Hud.lua on 1.12.1, overlay home-1.jpg-style HP/MP % + values on PlayerFrame/TargetFrame/PetFrame,
     #      plus Minimap clock + FPS + player coordinates pills (absent from stock 1.12.1 Blizzard UI).
     if addon_name == "ForeverGo_Touch" and 'local MAIN_BARS = { "MainActionBar",' in text and "_fg_polish_1120" not in text:
@@ -703,11 +719,11 @@ end)'''
 		if not bar or bar._fgTxt then return end
 		local pct = bar:CreateFontString(nil, "OVERLAY")
 		pct:SetFont(STANDARD_TEXT_FONT or "Fonts\\\\FRIZQT__.TTF", size or 9, "OUTLINE")
-		pct:SetPoint("LEFT", bar, "LEFT", 3, 0)
+		pct:SetPoint("LEFT", bar, "LEFT", 4, 0)
 		pct:SetTextColor(1, 1, 1)
 		local val = bar:CreateFontString(nil, "OVERLAY")
 		val:SetFont(STANDARD_TEXT_FONT or "Fonts\\\\FRIZQT__.TTF", size or 9, "OUTLINE")
-		val:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+		val:SetPoint("RIGHT", bar, "RIGHT", -5, 0)
 		val:SetTextColor(1, 1, 1)
 		bar._fgTxt = { pct = pct, val = val }
 	end
@@ -755,19 +771,25 @@ end)'''
 	local function ensureMinimapPills()
 		local mm = _G.Minimap
 		if not mm or coordPill then return end
-		clockPill = makePill(mm, 38, 14, "TOPRIGHT", mm, "TOPRIGHT", 4, 18)
-		fpsPill = makePill(mm, 44, 14, "TOPLEFT", mm, "TOPLEFT", -4, 18)
-		coordPill = makePill(mm, 64, 14, "TOP", mm, "BOTTOM", 0, -2)
+		-- Keep zone title, close X, PetRing (left of minimap), and Spellwheel completely clear:
+		-- compact 2-row readout block centered directly beneath the round minimap.
+		fpsPill = makePill(mm, 44, 14, "TOPLEFT", mm, "BOTTOMLEFT", -2, -2)
+		clockPill = makePill(mm, 38, 14, "TOPRIGHT", mm, "BOTTOMRIGHT", 2, -2)
+		coordPill = makePill(mm, 64, 14, "TOP", mm, "BOTTOM", 0, -18)
 	end
-	local acc = 0
+	local acc, qRefreshed = 0, false
 	polishFrame:SetScript("OnUpdate", function(_, dt)
 		acc = acc + (dt or 0)
 		if acc < 0.25 then return end
 		acc = 0
 		if not ns.On("hud") then return end
+		if not qRefreshed and ns.Quests and ns.Quests.Schedule then
+			qRefreshed = true
+			ns.Quests.Schedule()
+		end
 		updateUnitBars("player", _G.PlayerFrameHealthBar, _G.PlayerFrameManaBar, 9)
 		updateUnitBars("target", _G.TargetFrameHealthBar, _G.TargetFrameManaBar, 9)
-		updateUnitBars("pet", _G.PetFrameHealthBar, _G.PetFrameManaBar, 8)
+		updateUnitBars("pet", _G.PetFrameHealthBar, _G.PetFrameManaBar, 7)
 		ensureMinimapPills()
 		if clockPill and GetGameTime then
 			local h, m = GetGameTime()
@@ -944,6 +966,11 @@ end'''
         text = text.replace(
             '\tif kind == "summonmount" then return mountEntry(id) end',
             '\tif kind == "summonmount" then return mountEntry(id) end\n\tif kind == "action" and id then return { kind = "action", id = id } end',
+            1,
+        )
+        text = text.replace(
+            '\tbutton.icon:SetTexture(S.Icon(entry))',
+            '\tlocal _fg_ic = S.Icon(entry)\n\tif _fg_ic and _fg_set_round_icon then _fg_set_round_icon(button.icon, _fg_ic) else button.icon:SetTexture(_fg_ic) end',
             1,
         )
     if addon_name == "ForeverGo_Touch" and "local function build()\n\tif book then return end" in text and "FOREVERGO_BOOK" not in text:

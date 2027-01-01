@@ -1826,11 +1826,11 @@ end
 		if not bar or bar._fgTxt then return end
 		local pct = bar:CreateFontString(nil, "OVERLAY")
 		pct:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size or 9, "OUTLINE")
-		pct:SetPoint("LEFT", bar, "LEFT", 3, 0)
+		pct:SetPoint("LEFT", bar, "LEFT", 4, 0)
 		pct:SetTextColor(1, 1, 1)
 		local val = bar:CreateFontString(nil, "OVERLAY")
 		val:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size or 9, "OUTLINE")
-		val:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+		val:SetPoint("RIGHT", bar, "RIGHT", -5, 0)
 		val:SetTextColor(1, 1, 1)
 		bar._fgTxt = { pct = pct, val = val }
 	end
@@ -1878,19 +1878,25 @@ end
 	local function ensureMinimapPills()
 		local mm = _G.Minimap
 		if not mm or coordPill then return end
-		clockPill = makePill(mm, 38, 14, "TOPRIGHT", mm, "TOPRIGHT", 4, 18)
-		fpsPill = makePill(mm, 44, 14, "TOPLEFT", mm, "TOPLEFT", -4, 18)
-		coordPill = makePill(mm, 64, 14, "TOP", mm, "BOTTOM", 0, -2)
+		-- Keep zone title, close X, PetRing (left of minimap), and Spellwheel completely clear:
+		-- compact 2-row readout block centered directly beneath the round minimap.
+		fpsPill = makePill(mm, 44, 14, "TOPLEFT", mm, "BOTTOMLEFT", -2, -2)
+		clockPill = makePill(mm, 38, 14, "TOPRIGHT", mm, "BOTTOMRIGHT", 2, -2)
+		coordPill = makePill(mm, 64, 14, "TOP", mm, "BOTTOM", 0, -18)
 	end
-	local acc = 0
+	local acc, qRefreshed = 0, false
 	polishFrame:SetScript("OnUpdate", function(_, dt)
 		acc = acc + (dt or 0)
 		if acc < 0.25 then return end
 		acc = 0
 		if not ns.On("hud") then return end
+		if not qRefreshed and ns.Quests and ns.Quests.Schedule then
+			qRefreshed = true
+			ns.Quests.Schedule()
+		end
 		updateUnitBars("player", _G.PlayerFrameHealthBar, _G.PlayerFrameManaBar, 9)
 		updateUnitBars("target", _G.TargetFrameHealthBar, _G.TargetFrameManaBar, 9)
-		updateUnitBars("pet", _G.PetFrameHealthBar, _G.PetFrameManaBar, 8)
+		updateUnitBars("pet", _G.PetFrameHealthBar, _G.PetFrameManaBar, 7)
 		ensureMinimapPills()
 		if clockPill and GetGameTime then
 			local h, m = GetGameTime()

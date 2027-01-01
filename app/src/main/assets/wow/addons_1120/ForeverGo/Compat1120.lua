@@ -980,6 +980,26 @@ local function _fg_get_size(self)
 	return (self.GetWidth and self:GetWidth() or 0), (self.GetHeight and self:GetHeight() or 0)
 end
 
+-- Clip any icon texture into a true hardware-masked circle on WoW 1.12.1 (which lacks MaskTexture/AddMaskTexture).
+function _fg_set_round_icon(tex, path)
+	if not tex then return end
+	if not path then
+		if tex.SetTexture then tex:SetTexture(nil) end
+		return
+	end
+	if SetPortraitToTexture then
+		local ok = pcall(SetPortraitToTexture, tex, path)
+		if ok then
+			if tex.SetTexCoord then tex:SetTexCoord(0, 1, 0, 1) end
+			return
+		end
+	end
+	if tex.SetTexture then
+		tex:SetTexture(path)
+		if tex.SetTexCoord then tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+	end
+end
+
 local function _fg_get_line_height(self)
 	local fh = 12
 	if self.GetFont then

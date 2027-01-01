@@ -501,7 +501,8 @@ end
 -- Everything but range, from the entry. button.fgAfter(button) runs last (the wheel's empty-slot fade).
 function S.Update(button)
 	local entry = button.fgEntry
-	button.icon:SetTexture(S.Icon(entry))
+	local _fg_ic = S.Icon(entry)
+	if _fg_ic and _fg_set_round_icon then _fg_set_round_icon(button.icon, _fg_ic) else button.icon:SetTexture(_fg_ic) end
 	ns.Slot.Empty(button, S.Bare(entry))
 	if button.fgName then button.fgName:SetText(entry and entry.kind == "macro" and entry.id or "") end
 	local kind, id = entry and entry.kind, entry and entry.id

@@ -455,10 +455,10 @@ local function updatePet()
 	SetPortraitTexture(petFace.icon, "pet", petFace.square)
 	for i, button in pairs(pet) do
 		pcall(button.UpdateButtonState, button)
-		local name, _, texture = GetPetActionInfo(i)
+		local name, _, texture, isToken = GetPetActionInfo(i)
+		if isToken and texture and _G[texture] then texture = _G[texture] end
 		if texture and button.icon then
-			button.icon:SetTexture(texture)
-			button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			if _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 		end
 		if not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
 		Slot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
@@ -518,7 +518,7 @@ end
 
 ns.Element({
 	id = "pet", name = "Pet", frame = petRoot, shape = true, minScale = 0.6, maxScale = 1.4, apply = applyPet,
-	default = { point = "TOPRIGHT", x = 8, y = 120, scale = 1, visible = true },
+	default = { point = "TOPRIGHT", x = 148, y = 26, scale = 0.88, visible = true },
 })
 
 -- Shared round-button helpers -----------------------------------------------------------------------------------------
@@ -540,8 +540,7 @@ local function paintGlyph(button, atlas, file, share)
 		return
 	end
 
-	button.icon:SetTexture(file)
-	crop(button.icon)
+	if _fg_set_round_icon then _fg_set_round_icon(button.icon, file) else button.icon:SetTexture(file); crop(button.icon) end
 	button.iconInset = 0
 	Slot.Empty(button, false)
 end
@@ -1007,10 +1006,8 @@ end)
 local function paintIcon(icon, spec)
 	if spec.id == "character" and SetPortraitTexture and pcall(SetPortraitTexture, icon, "player") then return icon:SetTexCoord(0, 1, 0, 1) end
 
-	icon:SetTexture(spec.icon)
-	-- A white glyph, gold on the black disc.
-	if spec.glyph then return icon:SetVertexColor(1, 0.82, 0) end
-	crop(icon)
+	if spec.glyph then icon:SetTexture(spec.icon); return icon:SetVertexColor(1, 0.82, 0) end
+	if _fg_set_round_icon then _fg_set_round_icon(icon, spec.icon) else icon:SetTexture(spec.icon); crop(icon) end
 end
 
 -- A round button: the entry's icon on the slot look, its name to the left. It acts on release (see onRelease); the post-click wrap
