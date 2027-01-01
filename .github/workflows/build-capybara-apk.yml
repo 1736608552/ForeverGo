@@ -206,10 +206,13 @@ jobs:
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.37` — 双包 + 修复技能轮盘与法术书显示黑色：补齐 `C_ActionBar`、无条件刷新轮盘动作条图标、修复 `S.FromSlot` 与法术书背景/关闭按钮）
-            - **根因 1（轮盘图标未同步）**：`Wheel.lua:1666` 原逻辑为 `if not Wheel.Own() then showSet() end`，在 1.12.1 下 `Wheel.Own()` 恒为 `true`，导致 `ACTIONBAR_SLOT_CHANGED` / `PLAYER_ENTERING_WORLD` / `apply()` 均未刷新轮盘；且 `Compat1120.lua` 的 `C_ActionBar` 缺少 `GetActionTexture` / `HasAction` / `GetActionCooldown` 等 8 个接口，`Slotless.lua:S.FromSlot` 也未处理 `kind == "action"`。
-            - **修复**：补全 `C_ActionBar` 8 个方法；`Wheel.lua` 在进游戏、动作条变化、翻页及布局更新时无条件刷新图标/冷却/`alpha=1` 并直读 `GetActionTexture(slot)`；`S.FromSlot` 兼容 `kind == "action"`。
-            - **根因 2（法术书黑框无关闭按钮）**：1.12.1 剥离 `SettingsFrameTemplate` 后 `Spellbook.lua` 仅剩纯黑 `underlay` 且 `ClosePanelButton` 为 `nil`；现改为深灰蓝半透明底（`0.06,0.06,0.09,0.94`）并补上原生 `UIPanelCloseButton` 关闭按钮。
+            ### 本版变更（`turtle-v0.1.0-alpha.38` — 双包 + **`.dev` 插件热更新（以后改 UI 10 秒出 zip + `/reload` 3 秒生效！）** + 对齐官方 `home 1.jpg` 头像百分比/数值、小地图时钟/FPS/坐标、宠物环图标、轮盘动作条直显）
+            - **提速神器（`.dev` 热更开关）**：在 `/sdcard/Capybara 1.18.1/Interface/AddOns/ForeverGo/` 下新建空文件 `.dev`，以后 App 启动不再覆盖你的 `AddOns`，我只需 push `addon-*` 标签（**10 秒**打出 380 KB 插件 zip），你解压覆盖 + 游戏内 `/reload` **3 秒生效**，彻底告别 15 分钟重编 APK！
+            - **包含 `alpha.37` 全部修复**：补齐 `C_ActionBar` 8 个方法、`Wheel.lua` 无条件刷新动作条图标/冷却/`alpha=1`、`S.FromSlot` 兼容 `kind == "action"`、`Spellbook` 深灰蓝底 + 原生关闭按钮。
+            - **对齐官方 `home 1.jpg` 视觉精修**：
+              - 玩家 / 目标 / 宠物血条与蓝条叠加 **白色描边百分比 + 数值**（`100%   493`）；
+              - 小地图新增 **时钟（`HH:MM`）、FPS（`XX fps`）、玩家坐标（`45.2, 41.3`）** 半透明暗金角标；
+              - 宠物环显式同步 `GetPetActionInfo` 图标并隐藏空槽，消除空黑方块。
             - **双包同时发布**：默认包名 `app.wowforeverytouch.dev`（可覆盖升级）与定制包名 `com.seayoo.ggd`（独立安装），固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-*.apk

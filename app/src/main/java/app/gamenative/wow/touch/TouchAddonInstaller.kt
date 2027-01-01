@@ -42,8 +42,13 @@ object TouchAddonInstaller {
             // Remove standalone starter addon if present from alpha.3 so only the 4 ported addons load.
             if (product.isLegacyVanilla) FileUtils.delete(File(addOns, VanillaAddonInstaller.ADDON_FOLDER))
             if (BuildConfig.DEV) DevLog.session("addon sync: ${product.name} touch=$touch from $assetRoot into ${addOns.path}")
-            installFolders(context, addOns, assetRoot)
-            if (BuildConfig.DEV) DevLog.session("addon sync: folders ${TouchSpec.ADDON_FOLDERS} copied")
+            val devMarker = File(target, ".dev")
+            if (devMarker.exists()) {
+                if (BuildConfig.DEV) DevLog.session("addon sync: .dev marker present, keeping local AddOns")
+            } else {
+                installFolders(context, addOns, assetRoot)
+                if (BuildConfig.DEV) DevLog.session("addon sync: folders ${TouchSpec.ADDON_FOLDERS} copied")
+            }
             // Key moves and hub settings saved in game first, so Settings.lua carries them and newer in-game changes win.
             val wtf = File(flavorDir, "WTF")
             renameSavedVariables(File(wtf, "Account"))

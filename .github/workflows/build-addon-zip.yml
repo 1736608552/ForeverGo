@@ -1,0 +1,44 @@
+name: Build Addon 1120 Zip
+
+on:
+  push:
+    tags:
+      - "addon-*"
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.4 and zip
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.4 zip > /dev/null
+
+      - name: Parse-check and package addons_1120
+        run: |
+          find app/src/main/assets/wow/addons_1120 -name '*.lua' -print0 | xargs -0 -n1 luac5.4 -p
+          mkdir -p dist
+          (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing)
+          ls -lh dist/
+
+      - name: Publish addon release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: ForeverGo 1.18.1 插件热更包 (${{ env.TAG }})
+          prerelease: true
+          files: dist/ForeverGo-addon-${{ env.TAG }}.zip
+          body: |
+            仅包含 **380 KB 移植插件（`addons_1120`）**，用于快速热更（无需重装 230 MB APK）：
+            1. 在手机 `/sdcard/Capybara 1.18.1/Interface/AddOns/ForeverGo/` 下新建空文件 **`.dev`**（存在该文件时 App 启动不会覆盖你的插件目录）。
+            2. 将 `ForeverGo-addon-${{ env.TAG }}.zip` 解压覆盖到 `/sdcard/Capybara 1.18.1/Interface/AddOns/`。
+            3. 游戏内聊天框输入 **`/reload`**，3 秒生效！
+            （删除 `.dev` 文件即可恢复使用 APK 内置版本。）

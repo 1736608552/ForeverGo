@@ -455,8 +455,12 @@ local function updatePet()
 	SetPortraitTexture(petFace.icon, "pet", petFace.square)
 	for i, button in pairs(pet) do
 		pcall(button.UpdateButtonState, button)
-		local name = GetPetActionInfo(i)
-		if not Slot.Secret(name) then button:SetAlpha(name ~= nil and 1 or 0) end
+		local name, _, texture = GetPetActionInfo(i)
+		if texture and button.icon then
+			button.icon:SetTexture(texture)
+			button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		end
+		if not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
 		Slot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
 	end
 	ns.AfterCombat("pet:slots", showPetSlots)

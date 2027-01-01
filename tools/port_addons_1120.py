@@ -675,6 +675,119 @@ end)'''
 end)'''
         if old_menu_post in text:
             text = text.replace(old_menu_post, new_menu_post, 1)
+        old_pet_upd = '''\tfor i, button in pairs(pet) do
+\t\tpcall(button.UpdateButtonState, button)
+\t\tlocal name = GetPetActionInfo(i)
+\t\tif not Slot.Secret(name) then button:SetAlpha(name ~= nil and 1 or 0) end
+\t\tSlot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
+\tend'''
+        new_pet_upd = '''\tfor i, button in pairs(pet) do
+\t\tpcall(button.UpdateButtonState, button)
+\t\tlocal name, _, texture = GetPetActionInfo(i)
+\t\tif texture and button.icon then
+\t\t\tbutton.icon:SetTexture(texture)
+\t\t\tbutton.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+\t\tend
+\t\tif not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
+\t\tSlot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
+\tend'''
+        if old_pet_upd in text:
+            text = text.replace(old_pet_upd, new_pet_upd, 1)
+    # 10c. In Hud.lua on 1.12.1, overlay home-1.jpg-style HP/MP % + values on PlayerFrame/TargetFrame/PetFrame,
+    #      plus Minimap clock + FPS + player coordinates pills (absent from stock 1.12.1 Blizzard UI).
+    if addon_name == "ForeverGo_Touch" and 'local MAIN_BARS = { "MainActionBar",' in text and "_fg_polish_1120" not in text:
+        polish = '''
+-- _fg_polish_1120: Bring stock 1.12.1 Player/Target/Pet bars & Minimap closer to official home 1.jpg.
+do
+	local function addBarText(bar, size)
+		if not bar or bar._fgTxt then return end
+		local pct = bar:CreateFontString(nil, "OVERLAY")
+		pct:SetFont(STANDARD_TEXT_FONT or "Fonts\\\\FRIZQT__.TTF", size or 9, "OUTLINE")
+		pct:SetPoint("LEFT", bar, "LEFT", 3, 0)
+		pct:SetTextColor(1, 1, 1)
+		local val = bar:CreateFontString(nil, "OVERLAY")
+		val:SetFont(STANDARD_TEXT_FONT or "Fonts\\\\FRIZQT__.TTF", size or 9, "OUTLINE")
+		val:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+		val:SetTextColor(1, 1, 1)
+		bar._fgTxt = { pct = pct, val = val }
+	end
+	local function updateUnitBars(unit, hpBar, mpBar, size)
+		if not (UnitExists and UnitExists(unit)) then return end
+		if hpBar then
+			addBarText(hpBar, size)
+			local cur, max = UnitHealth(unit) or 0, UnitHealthMax(unit) or 0
+			if max > 0 then
+				hpBar._fgTxt.pct:SetText(math.floor(cur * 100 / max + 0.5) .. "%")
+				hpBar._fgTxt.val:SetText(tostring(cur))
+			else
+				hpBar._fgTxt.pct:SetText("")
+				hpBar._fgTxt.val:SetText("")
+			end
+		end
+		if mpBar then
+			addBarText(mpBar, size)
+			local cur, max = UnitMana(unit) or 0, UnitManaMax(unit) or 0
+			if max > 0 then
+				mpBar._fgTxt.pct:SetText(math.floor(cur * 100 / max + 0.5) .. "%")
+				mpBar._fgTxt.val:SetText(tostring(cur))
+			else
+				mpBar._fgTxt.pct:SetText("")
+				mpBar._fgTxt.val:SetText("")
+			end
+		end
+	end
+	local polishFrame = CreateFrame("Frame", "ForeverGoClassicPolish", UIParent)
+	local clockPill, fpsPill, coordPill
+	local function makePill(parent, w, h, point, rel, relPoint, x, y)
+		local f = CreateFrame("Frame", nil, parent)
+		f:SetSize(w, h)
+		f:SetPoint(point, rel, relPoint, x, y)
+		local bg = f:CreateTexture(nil, "BACKGROUND")
+		bg:SetAllPoints()
+		bg:SetTexture(0.06, 0.06, 0.08, 0.72)
+		local fs = f:CreateFontString(nil, "OVERLAY")
+		fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\\\FRIZQT__.TTF", 9, "OUTLINE")
+		fs:SetPoint("CENTER", 0, 0)
+		fs:SetTextColor(1, 0.90, 0.65)
+		f.text = fs
+		return f
+	end
+	local function ensureMinimapPills()
+		local mm = _G.Minimap
+		if not mm or coordPill then return end
+		clockPill = makePill(mm, 38, 14, "TOPRIGHT", mm, "TOPRIGHT", 4, 18)
+		fpsPill = makePill(mm, 44, 14, "TOPLEFT", mm, "TOPLEFT", -4, 18)
+		coordPill = makePill(mm, 64, 14, "TOP", mm, "BOTTOM", 0, -2)
+	end
+	local acc = 0
+	polishFrame:SetScript("OnUpdate", function(_, dt)
+		acc = acc + (dt or 0)
+		if acc < 0.25 then return end
+		acc = 0
+		if not ns.On("hud") then return end
+		updateUnitBars("player", _G.PlayerFrameHealthBar, _G.PlayerFrameManaBar, 9)
+		updateUnitBars("target", _G.TargetFrameHealthBar, _G.TargetFrameManaBar, 9)
+		updateUnitBars("pet", _G.PetFrameHealthBar, _G.PetFrameManaBar, 8)
+		ensureMinimapPills()
+		if clockPill and GetGameTime then
+			local h, m = GetGameTime()
+			if h and m then clockPill.text:SetText(string.format("%d:%02d", h, m)) end
+		end
+		if fpsPill and GetFramerate then
+			fpsPill.text:SetText(string.format("%d fps", math.floor((GetFramerate() or 0) + 0.5)))
+		end
+		if coordPill and GetPlayerMapPosition then
+			local px, py = GetPlayerMapPosition("player")
+			if px and py and (px > 0 or py > 0) then
+				coordPill.text:SetText(string.format("%.1f, %.1f", px * 100, py * 100))
+			else
+				coordPill.text:SetText("")
+			end
+		end
+	end)
+end
+'''
+        text = text + polish
     # 11. In Beacon.lua, guard `ns.Wheel.Shown` so Beacon keeps painting even if Wheel load is interrupted.
     if addon_name == "ForeverGo" and "ns.BeaconCells, ns.BeaconPayload = lineCells, payload" in text:
         text = text.replace(
