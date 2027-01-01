@@ -1928,6 +1928,44 @@ end
 			ns.Quests.Schedule()
 		end
 		local _fg_ext_df = (IsAddOnLoaded and (IsAddOnLoaded("DragonflightUI-Reforged") or IsAddOnLoaded("DragonflightReloaded")))
+		if _fg_ext_df then
+			local _dfHide = {
+				"DFRL_MainBar", "DFRL_ActionBar", "DFRL_PetBar", "DFRL_ShapeshiftBar",
+				"DFRL_PagingContainer", "DFRL_GryphonContainer", "DFRLMicroMenuContainer",
+				"DFRL_NetStatsFrame", "DFRL_LatencyIndicator", "DFRL_XPBar", "DFRL_RepBar",
+				"DFRLBagToggleButton",
+			}
+			for _, _dfn in ipairs(_dfHide) do
+				local _df = _G[_dfn]
+				if _df then
+					if _df.Hide then pcall(_df.Hide, _df) end
+					if _df.SetAlpha then pcall(_df.SetAlpha, _df, 0) end
+					if _df.EnableMouse then pcall(_df.EnableMouse, _df, false) end
+				end
+			end
+		end
+		if _G.Minimap and not _G.ForeverGoMiniMapBtn then
+			local mb = CreateFrame("Button", "ForeverGoMiniMapBtn", _G.Minimap)
+			mb:SetWidth(22); mb:SetHeight(22)
+			mb:SetFrameStrata("MEDIUM"); mb:SetFrameLevel(_G.Minimap:GetFrameLevel() + 10)
+			mb:SetPoint("BOTTOMLEFT", _G.Minimap, "BOTTOMLEFT", -4, -4)
+			local mbg = mb:CreateTexture(nil, "BACKGROUND")
+			mbg:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]])
+			mbg:SetVertexColor(0.08, 0.06, 0.05, 0.90)
+			mbg:SetAllPoints(mb)
+			local mic = mb:CreateTexture(nil, "ARTWORK")
+			mic:SetPoint("TOPLEFT", mb, "TOPLEFT", 2, -2)
+			mic:SetPoint("BOTTOMRIGHT", mb, "BOTTOMRIGHT", -2, 2)
+			if _fg_set_round_icon then _fg_set_round_icon(mic, [[Interface\Icons\INV_Misc_Map_01]]) else mic:SetTexture([[Interface\Icons\INV_Misc_Map_01]]) end
+			mb:SetScript("OnClick", function()
+				if ToggleWorldMap then ToggleWorldMap() end
+			end)
+			if _G.MinimapZoneTextButton and _G.MinimapZoneTextButton.HookScript then
+				_G.MinimapZoneTextButton:HookScript("OnClick", function()
+					if ToggleWorldMap then ToggleWorldMap() end
+				end)
+			end
+		end
 		if not _fg_ext_df then
 			updateUnitBars("player", _G.PlayerFrameHealthBar, _G.PlayerFrameManaBar, 9)
 			updateUnitBars("target", _G.TargetFrameHealthBar, _G.TargetFrameManaBar, 9)

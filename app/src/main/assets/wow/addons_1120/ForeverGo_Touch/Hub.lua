@@ -562,7 +562,8 @@ local function showPage(page)
 		page.content = CreateFrame("Frame", nil, scroll)
 		page.content:SetWidth(ROW_W)
 		page.y, page.rows = 0, {}
-		page.spec.build(page, newUi(page))
+		local _ok, _err = pcall(page.spec.build, page, newUi(page))
+		if not _ok and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffff4040FG Hub (" .. tostring(page.id) .. "):|r " .. tostring(_err)) end
 	end
 	current = page
 	ns.db.hub.page = page.id
