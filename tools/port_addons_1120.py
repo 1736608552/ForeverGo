@@ -1283,6 +1283,115 @@ end'''
             'local close = hub.ClosePanelButton or CreateFrame("Button", nil, hub, "UIPanelCloseButton")\n\tclose:SetScript("OnClick", function() Hub.Close() end)',
             1,
         )
+        old_arrow = (
+            'local function arrow(row, atlas, size)\n'
+            '\tlocal b = CreateFrame("Button", nil, row)\n'
+            '\tb:SetSize(BTN, BTN)\n'
+            '\tfor _, state in ipairs({ "Normal", "Pushed", "Disabled" }) do\n'
+            '\t\tb["Set" .. state .. "Atlas"](b, atlas)\n'
+            '\t\tlocal tex = b["Get" .. state .. "Texture"](b)\n'
+            '\t\tif tex then\n'
+            '\t\t\ttex:ClearAllPoints()\n'
+            '\t\t\ttex:SetSize(size[1], size[2])\n'
+            '\t\t\ttex:SetPoint("CENTER")\n'
+            '\t\tend\n'
+            '\tend\n'
+            '\tlocal pushed, disabled = b:GetPushedTexture(), b:GetDisabledTexture()\n'
+            '\tif pushed then pushed:SetVertexColor(0.75, 0.75, 0.75) end\n'
+            '\tif disabled then\n'
+            '\t\tdisabled:SetDesaturated(true)\n'
+            '\t\tdisabled:SetAlpha(ARROW_OFF)\n'
+            '\tend\n'
+            '\n'
+            '\treturn b\n'
+            'end'
+        )
+        new_arrow = (
+            'local function arrow(row, atlas, size)\n'
+            '\tlocal b = CreateFrame("Button", nil, row)\n'
+            '\tb:SetSize(BTN, BTN)\n'
+            '\tlocal bg = b:CreateTexture(nil, "BACKGROUND")\n'
+            '\tbg:SetColorTexture(0.18, 0.17, 0.16, 0.92)\n'
+            '\tbg:SetSize(BTN - 6, BTN - 6)\n'
+            '\tbg:SetPoint("CENTER")\n'
+            '\tlocal lbl = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")\n'
+            '\tlbl:SetPoint("CENTER", 0, 1)\n'
+            '\tlbl:SetText(string.find(tostring(atlas or ""), "Left") and "<" or ">")\n'
+            '\tlbl:SetTextColor(1, 0.82, 0.25)\n'
+            '\tlocal origSetEnabled = b.SetEnabled\n'
+            '\tb.SetEnabled = function(self, on)\n'
+            '\t\tif origSetEnabled then origSetEnabled(self, on) end\n'
+            '\t\tlbl:SetTextColor(on and 1 or 0.45, on and 0.82 or 0.45, on and 0.25 or 0.45)\n'
+            '\t\tbg:SetColorTexture(0.18, 0.17, 0.16, on and 0.92 or 0.45)\n'
+            '\tend\n'
+            '\treturn b\n'
+            'end'
+        )
+        if old_arrow in text:
+            text = text.replace(old_arrow, new_arrow, 1)
+        text = text.replace(
+            '\t\t\ttab.badge:SetPoint("CENTER", tab.icon, "TOPRIGHT", 0, 0)',
+            '\t\t\ttab.badge:SetPoint("CENTER", tab.icon, "TOPRIGHT", 0, 0)\n\t\t\ttab.badge:Hide()',
+            1,
+        )
+        text = text.replace(
+            '\tlocal check = row:CreateTexture(nil, "ARTWORK")\n\tcheck:SetAtlas("checkmark-minimal")\n\tcheck:SetAllPoints(box)',
+            '\tlocal check = row:CreateTexture(nil, "ARTWORK")\n\tcheck:SetColorTexture(0.95, 0.78, 0.25, 1.0)\n\tcheck:SetSize(CHECK - 8, CHECK - 8)\n\tcheck:SetPoint("CENTER", box, "CENTER", 0, 0)',
+            1,
+        )
+    # 10c. In Windows.lua on 1.12.1: fix giant LootFrame (capped <=1.0x), stop close button overlapping titles (CLOSE_SCALE=1.0, keep 44dp hit rect),
+    #      and eliminate frame-by-frame flickering (POLL 0->0.08, integer rounding + deadband, avoid mixing GetBottom()*scale with GetTop()).
+    if addon_name == "ForeverGo_Touch" and "local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.3, 1.5, 44, 0.75, 0, 1.0, 0.05" in text:
+        text = text.replace(
+            "local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.3, 1.5, 44, 0.75, 0, 1.0, 0.05",
+            "local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.0, 1.0, 44, 0.75, 0.08, 1.0, 0.05",
+            1,
+        )
+        text = text.replace(
+            'if name == "LootFrame" then\n\t\ts = math.min(s, ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK))',
+            'if name == "LootFrame" then\n\t\ts = math.min(1.0, s, ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK))',
+            1,
+        )
+        text = text.replace(
+            'return (kind == "Button" or kind == "CheckButton") and child:IsShown() and num(child:GetBottom()) * num(child:GetScale())',
+            'return (kind == "Button" or kind == "CheckButton") and child:IsShown() and num(child:GetBottom())',
+            1,
+        )
+        text = text.replace(
+            '\tif math.abs(frame:GetScale() - s) > 0.001 then frame:SetScale(s) end\n\tsetChildScale(name, s)\n\tframe:ClearAllPoints()\n\tlocal beside = name == BESIDE_BAGS and ns.bagsLeft\n\t-- Off the screen, not hidden: hiding it closes the trade skill, and its enchant may still wait for an item.\n\tlocal away = name == BESIDE_BAGS and ns.gearOpen\n\tlocal x = away and W or beside and math.max(left, W - ns.Grid().R - union * s) or left\n\tframe:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x / s, -top / s)',
+            '\tlocal beside = name == BESIDE_BAGS and ns.bagsLeft\n\tlocal away = name == BESIDE_BAGS and ns.gearOpen\n\tlocal x = away and W or beside and math.max(left, W - ns.Grid().R - union * s) or left\n\tlocal nx, ny = x / s, -top / s\n\tif math.abs(frame:GetScale() - s) > 0.005 then frame:SetScale(s) end\n\tsetChildScale(name, s)\n\tlocal _pt, _rel, _rp, _px, _py = frame:GetPoint(1)\n\tif not entry.applied or _pt ~= "TOPLEFT" or _rp ~= "TOPLEFT" or not _px or not _py or math.abs(_px - nx) > 1.5 or math.abs(_py - ny) > 1.5 then\n\t\tframe:ClearAllPoints()\n\t\tframe:SetPoint("TOPLEFT", UIParent, "TOPLEFT", nx, ny)\n\tend',
+            1,
+        )
+        text = text.replace(
+            '\tif math.abs(frame:GetScale() - s) > 0.001 then frame:SetScale(s) end\n\tsetChildScale(name, s)\n\tframe:ClearAllPoints()\n\tframe:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x / s, -H * MAP_EDGE / s)',
+            '\tlocal nx, ny = x / s, -H * MAP_EDGE / s\n\tif math.abs(frame:GetScale() - s) > 0.005 then frame:SetScale(s) end\n\tsetChildScale(name, s)\n\tlocal _pt, _rel, _rp, _px, _py = frame:GetPoint(1)\n\tif not entry.applied or _pt ~= "TOPLEFT" or _rp ~= "TOPLEFT" or not _px or not _py or math.abs(_px - nx) > 1.5 or math.abs(_py - ny) > 1.5 then\n\t\tframe:ClearAllPoints()\n\t\tframe:SetPoint("TOPLEFT", UIParent, "TOPLEFT", nx, ny)\n\tend',
+            1,
+        )
+        text = text.replace(
+            '\tlocal uw = w and unionWidth(name, w)\n\tlocal uh = h and unionHeight(name, h)\n\tlocal lw = letterWidth(name)\n\tlocal pw = popupWidth(name)\n\tif not baseChanged and prev.uw == uw and prev.uh == uh and prev.lw == lw and prev.pw == pw then return false, true end',
+            '\tlocal uw = w and math.floor(unionWidth(name, w) + 0.5)\n\tlocal uh = h and math.floor(unionHeight(name, h) + 0.5)\n\tlocal lw = letterWidth(name) and math.floor(letterWidth(name) + 0.5)\n\tlocal pw = popupWidth(name) and math.floor(popupWidth(name) + 0.5)\n\tlocal function _close(a, b) if a == b then return true end; if not a or not b then return false end; return math.abs(a - b) <= 2 end\n\tif prev and prev.beside == beside and prev.gear == gear and prev.map == map and _close(prev.w, w) and _close(prev.h, h) and _close(prev.x, xi) and _close(prev.y, yi) and (prev.scale and scale and math.abs(prev.scale - scale) < 0.01 or prev.scale == scale) and _close(prev.uw, uw) and _close(prev.uh, uh) and _close(prev.lw, lw) and _close(prev.pw, pw) then return false, true end',
+            1,
+        )
+        text = text.replace(
+            'local sheetOpen = false\n\nlocal function spellbookOpen()',
+            'local sheetOpen, lastBookOpen = false, false\n\nlocal function spellbookOpen()',
+            1,
+        )
+        text = text.replace(
+            'local function syncSheet(open)\n\topen = not not open\n\tfadeHud(open)\n\tif open == sheetOpen then return end\n\n\tsheetOpen = open\n\tif ns.Fire then ns.Fire("FWT_SHEET", open) end\nend',
+            'local function syncSheet(open)\n\topen = not not open\n\tlocal bk = not not spellbookOpen()\n\tif open == sheetOpen and bk == lastBookOpen then return end\n\tlastBookOpen = bk\n\tfadeHud(open)\n\tif open == sheetOpen then return end\n\n\tsheetOpen = open\n\tif ns.Fire then ns.Fire("FWT_SHEET", open) end\nend',
+            1,
+        )
+    # 10d. In Slotless.lua on 1.12.1, also listen to native power/page events (UNIT_POWER_FREQUENT does not exist in 1.12.1).
+    if addon_name == "ForeverGo_Touch" and 'ns.Listen("UNIT_POWER_FREQUENT"' in text:
+        text = text.replace(
+            'ns.Listen("UNIT_POWER_FREQUENT", function(unit) if unit == "player" then queueUpdateAll() end end)',
+            'ns.Listen("UNIT_POWER_FREQUENT", function(unit) if unit == "player" then queueUpdateAll() end end)\n'
+            'for _, ev in ipairs({ "UNIT_MANA", "UNIT_RAGE", "UNIT_ENERGY", "UNIT_HEALTH", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do\n'
+            '\tns.Listen(ev, queueUpdateAll)\n'
+            'end',
+            1,
+        )
     if addon_name == "ForeverGo_Touch" and 'if kind == "summonmount" then return mountEntry(id) end' in text:
         text = text.replace(
             '\tif kind == "summonmount" then return mountEntry(id) end',

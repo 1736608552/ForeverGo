@@ -17,7 +17,7 @@ if not (ns and ns.app) then return end
 
 -- POLL 0: every frame. OnUpdate runs before the frame is drawn, so a window Blizzard showed this frame is docked before it is
 -- ever seen in its stock place (at 0.1 s it showed there for several frames, then jumped).
-local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.3, 1.5, 44, 0.75, 0, 1.0, 0.05
+local POPUP_SCALE, CLOSE_SCALE, CLOSE_DP, FLOOR_SCALE, POLL, SCAN, MAP_EDGE = 1.0, 1.0, 44, 0.75, 0.08, 1.0, 0.05
 local SHEET_ALPHA, DIM_ALPHA = 0.25, 0.45
 ns.SHEET_ALPHA = SHEET_ALPHA
 -- A loot list is short: scale it so one row is a touch-sized LOOT_ROW_DP tall instead of filling the sheet. The fallback is the stock row height.
@@ -296,7 +296,7 @@ local function unionHeight(name, h)
 	for _, child in ipairs({ frame:GetChildren() }) do
 		local ok, bottom = pcall(function()
 			local kind = child:GetObjectType()
-			return (kind == "Button" or kind == "CheckButton") and child:IsShown() and num(child:GetBottom()) * num(child:GetScale())
+			return (kind == "Button" or kind == "CheckButton") and child:IsShown() and num(child:GetBottom())
 		end)
 		if ok and top and bottom then union = math.max(union, top - bottom) end
 	end
@@ -385,10 +385,14 @@ local function dockMap(name, w, h)
 	entry.share = share
 	local x = talent and left or left + math.max(0, (space - union * s) / 2)
 
-	if math.abs(frame:GetScale() - s) > 0.001 then frame:SetScale(s) end
+	local nx, ny = x / s, -H * MAP_EDGE / s
+	if math.abs(frame:GetScale() - s) > 0.005 then frame:SetScale(s) end
 	setChildScale(name, s)
-	frame:ClearAllPoints()
-	frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x / s, -H * MAP_EDGE / s)
+	local _pt, _rel, _rp, _px, _py = frame:GetPoint(1)
+	if not entry.applied or _pt ~= "TOPLEFT" or _rp ~= "TOPLEFT" or not _px or not _py or math.abs(_px - nx) > 1.5 or math.abs(_py - ny) > 1.5 then
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", nx, ny)
+	end
 	entry.applied, rights[name] = true, x + union * s
 	closeTargets(name, ns.On("bigClose"))
 	syncHits(name)
@@ -422,19 +426,22 @@ local function dockPanel(name)
 	-- Same top-left dock: a short list there stays above the move stick zone (bottom-left 42% of the height). Its rows are sized for
 	-- a finger, so Window scale leaves it alone.
 	if name == "LootFrame" then
-		s = math.min(s, ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK))
+		s = math.min(1.0, s, ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK))
 	else
 		s, entry.share = shareOf(s)
 	end
 
-	if math.abs(frame:GetScale() - s) > 0.001 then frame:SetScale(s) end
-	setChildScale(name, s)
-	frame:ClearAllPoints()
 	local beside = name == BESIDE_BAGS and ns.bagsLeft
-	-- Off the screen, not hidden: hiding it closes the trade skill, and its enchant may still wait for an item.
 	local away = name == BESIDE_BAGS and ns.gearOpen
 	local x = away and W or beside and math.max(left, W - ns.Grid().R - union * s) or left
-	frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x / s, -top / s)
+	local nx, ny = x / s, -top / s
+	if math.abs(frame:GetScale() - s) > 0.005 then frame:SetScale(s) end
+	setChildScale(name, s)
+	local _pt, _rel, _rp, _px, _py = frame:GetPoint(1)
+	if not entry.applied or _pt ~= "TOPLEFT" or _rp ~= "TOPLEFT" or not _px or not _py or math.abs(_px - nx) > 1.5 or math.abs(_py - ny) > 1.5 then
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", nx, ny)
+	end
 	entry.applied, rights[name] = true, not away and x + union * s or nil
 	closeTargets(name, ns.On("bigClose"))
 	syncHits(name)
@@ -507,7 +514,7 @@ local function bagsShown() return _fg_len(ns.BagsShown()) > 0 end
 
 -- Spellbook only: the wheel stays solid so a spell can be dragged onto it. Other spell frames still fade the HUD.
 local SPELLBOOKS = { "PlayerSpellsFrame", "SpellBookFrame" }
-local sheetOpen = false
+local sheetOpen, lastBookOpen = false, false
 
 local function spellbookOpen()
 	for i = 1, _fg_len(SPELLBOOKS) do
@@ -534,6 +541,9 @@ end
 
 local function syncSheet(open)
 	open = not not open
+	local bk = not not spellbookOpen()
+	if open == sheetOpen and bk == lastBookOpen then return end
+	lastBookOpen = bk
 	fadeHud(open)
 	if open == sheetOpen then return end
 
@@ -676,11 +686,12 @@ local function checkWindow(name)
 	local baseChanged = not prev or prev.beside ~= beside or prev.gear ~= gear or prev.map ~= map
 		or prev.w ~= w or prev.h ~= h or prev.x ~= xi or prev.y ~= yi or prev.scale ~= scale
 
-	local uw = w and unionWidth(name, w)
-	local uh = h and unionHeight(name, h)
-	local lw = letterWidth(name)
-	local pw = popupWidth(name)
-	if not baseChanged and prev.uw == uw and prev.uh == uh and prev.lw == lw and prev.pw == pw then return false, true end
+	local uw = w and math.floor(unionWidth(name, w) + 0.5)
+	local uh = h and math.floor(unionHeight(name, h) + 0.5)
+	local lw = letterWidth(name) and math.floor(letterWidth(name) + 0.5)
+	local pw = popupWidth(name) and math.floor(popupWidth(name) + 0.5)
+	local function _close(a, b) if a == b then return true end; if not a or not b then return false end; return math.abs(a - b) <= 2 end
+	if prev and prev.beside == beside and prev.gear == gear and prev.map == map and _close(prev.w, w) and _close(prev.h, h) and _close(prev.x, xi) and _close(prev.y, yi) and (prev.scale and scale and math.abs(prev.scale - scale) < 0.01 or prev.scale == scale) and _close(prev.uw, uw) and _close(prev.uh, uh) and _close(prev.lw, lw) and _close(prev.pw, pw) then return false, true end
 
 	if not prev then prev = {}; entry.state = prev end
 	prev.beside, prev.gear, prev.map, prev.w, prev.h, prev.x, prev.y, prev.scale = beside, gear, map, w, h, xi, yi, scale

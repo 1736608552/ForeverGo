@@ -1395,6 +1395,34 @@ local function _fg_apply_frame_shims(frame)
 			if self.Hide then self:Hide() end
 		end
 	end
+	if not frame.SetNormalAtlas then
+		frame.SetNormalAtlas = function(self, atlas)
+			local t = self.GetNormalTexture and self:GetNormalTexture()
+			if t then return _fg_set_atlas(t, atlas) end
+			return false
+		end
+	end
+	if not frame.SetPushedAtlas then
+		frame.SetPushedAtlas = function(self, atlas)
+			local t = self.GetPushedTexture and self:GetPushedTexture()
+			if t then return _fg_set_atlas(t, atlas) end
+			return false
+		end
+	end
+	if not frame.SetDisabledAtlas then
+		frame.SetDisabledAtlas = function(self, atlas)
+			local t = self.GetDisabledTexture and self:GetDisabledTexture()
+			if t then return _fg_set_atlas(t, atlas) end
+			return false
+		end
+	end
+	if not frame.SetHighlightAtlas then
+		frame.SetHighlightAtlas = function(self, atlas)
+			local t = self.GetHighlightTexture and self:GetHighlightTexture()
+			if t then return _fg_set_atlas(t, atlas) end
+			return false
+		end
+	end
 	if not frame.HasScript then
 		frame.HasScript = function(self, kind)
 			if kind == "PreClick" or kind == "PostClick" then return true end

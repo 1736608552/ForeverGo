@@ -169,8 +169,9 @@ local function toggle(page, key, label, opts)
 	box:SetSize(CHECK, CHECK)
 	box:SetPoint("RIGHT", -8, 0)
 	local check = row:CreateTexture(nil, "ARTWORK")
-	check:SetAtlas("checkmark-minimal")
-	check:SetAllPoints(box)
+	check:SetColorTexture(0.95, 0.78, 0.25, 1.0)
+	check:SetSize(CHECK - 8, CHECK - 8)
+	check:SetPoint("CENTER", box, "CENTER", 0, 0)
 	row.check = check
 	function row.refresh()
 		local reason = row.refused or blocked(opts)
@@ -203,22 +204,20 @@ end
 local function arrow(row, atlas, size)
 	local b = CreateFrame("Button", nil, row)
 	b:SetSize(BTN, BTN)
-	for _, state in ipairs({ "Normal", "Pushed", "Disabled" }) do
-		b["Set" .. state .. "Atlas"](b, atlas)
-		local tex = b["Get" .. state .. "Texture"](b)
-		if tex then
-			tex:ClearAllPoints()
-			tex:SetSize(size[1], size[2])
-			tex:SetPoint("CENTER")
-		end
+	local bg = b:CreateTexture(nil, "BACKGROUND")
+	bg:SetColorTexture(0.18, 0.17, 0.16, 0.92)
+	bg:SetSize(BTN - 6, BTN - 6)
+	bg:SetPoint("CENTER")
+	local lbl = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	lbl:SetPoint("CENTER", 0, 1)
+	lbl:SetText(string.find(tostring(atlas or ""), "Left") and "<" or ">")
+	lbl:SetTextColor(1, 0.82, 0.25)
+	local origSetEnabled = b.SetEnabled
+	b.SetEnabled = function(self, on)
+		if origSetEnabled then origSetEnabled(self, on) end
+		lbl:SetTextColor(on and 1 or 0.45, on and 0.82 or 0.45, on and 0.25 or 0.45)
+		bg:SetColorTexture(0.18, 0.17, 0.16, on and 0.92 or 0.45)
 	end
-	local pushed, disabled = b:GetPushedTexture(), b:GetDisabledTexture()
-	if pushed then pushed:SetVertexColor(0.75, 0.75, 0.75) end
-	if disabled then
-		disabled:SetDesaturated(true)
-		disabled:SetAlpha(ARROW_OFF)
-	end
-
 	return b
 end
 
@@ -505,6 +504,7 @@ local function layoutTabs()
 			tab.badge:SetAtlas("communities-icon-notification")
 			tab.badge:SetSize(TAB_BADGE, TAB_BADGE)
 			tab.badge:SetPoint("CENTER", tab.icon, "TOPRIGHT", 0, 0)
+			tab.badge:Hide()
 			tab:SetScript("OnEnter", tip)
 			tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
 			tabs[i] = tab

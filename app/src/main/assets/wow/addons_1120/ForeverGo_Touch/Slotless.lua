@@ -983,6 +983,9 @@ for _, event in ipairs(COALESCED_EVENTS) do
 	ns.Listen(event, queueUpdateAll)
 end
 ns.Listen("UNIT_POWER_FREQUENT", function(unit) if unit == "player" then queueUpdateAll() end end)
+for _, ev in ipairs({ "UNIT_MANA", "UNIT_RAGE", "UNIT_ENERGY", "UNIT_HEALTH", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do
+	ns.Listen(ev, queueUpdateAll)
+end
 
 -- Not every state has an event here (a macro's condition, a cooldown that ends), so everything is painted once a second as well.
 local since, painted = 0, 0
