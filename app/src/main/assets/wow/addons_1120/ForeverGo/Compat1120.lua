@@ -441,13 +441,16 @@ if not C_Spell then
 			return nil
 		end,
 		GetSpellTexture = function(id)
-			if type(id) == "number" and GetSpellTexture then return GetSpellTexture(id, BOOKTYPE_SPELL or "spell") end
+			if type(id) == "number" and GetSpellTexture then
+				local ok, tex = pcall(GetSpellTexture, id, BOOKTYPE_SPELL or "spell")
+				if ok then return tex end
+			end
 			return nil
 		end,
 		GetSpellCooldown = function(id)
 			if type(id) == "number" and GetSpellCooldown then
-				local start, dur, en = GetSpellCooldown(id, BOOKTYPE_SPELL or "spell")
-				return { startTime = start or 0, duration = dur or 0, isEnabled = en or 1, modRate = 1 }
+				local ok, start, dur, en = pcall(GetSpellCooldown, id, BOOKTYPE_SPELL or "spell")
+				if ok then return { startTime = start or 0, duration = dur or 0, isEnabled = en or 1, modRate = 1 } end
 			end
 			return { startTime = 0, duration = 0, isEnabled = 1, modRate = 1 }
 		end,
@@ -459,7 +462,10 @@ if not C_Spell then
 		IsAutoAttackSpell = function() return false end,
 		IsAutoRepeatSpell = function() return false end,
 		GetSpellName = function(id)
-			if type(id) == "number" and GetSpellName then return GetSpellName(id, BOOKTYPE_SPELL or "spell") end
+			if type(id) == "number" and GetSpellName then
+				local ok, name = pcall(GetSpellName, id, BOOKTYPE_SPELL or "spell")
+				if ok and name then return name end
+			end
 			return tostring(id or "")
 		end,
 		GetSpellSubtext = function() return "" end,
@@ -489,13 +495,24 @@ if not C_SpellBook then
 		end,
 		GetSpellBookItemInfo = function(slot, bank)
 			if not GetSpellName then return nil end
-			local name, rank = GetSpellName(slot, BOOKTYPE_SPELL or "spell")
-			if not name then return nil end
-			return { itemType = 1, name = name, subName = rank, iconID = GetSpellTexture and GetSpellTexture(slot, BOOKTYPE_SPELL or "spell"), spellID = slot, actionID = slot, isPassive = false, isOffSpec = false }
+			local ok, name, rank = pcall(GetSpellName, slot, BOOKTYPE_SPELL or "spell")
+			if not (ok and name) then return nil end
+			local tok, icon = pcall(GetSpellTexture, slot, BOOKTYPE_SPELL or "spell")
+			return { itemType = 1, name = name, subName = rank, iconID = tok and icon or nil, spellID = slot, actionID = slot, isPassive = false, isOffSpec = false }
 		end,
-		GetSpellBookItemName = function(slot) if GetSpellName then return GetSpellName(slot, BOOKTYPE_SPELL or "spell") end end,
-		GetSpellBookItemTexture = function(slot) if GetSpellTexture then return GetSpellTexture(slot, BOOKTYPE_SPELL or "spell") end end,
-		PickupSpellBookItem = function(slot) if PickupSpell then return PickupSpell(slot, BOOKTYPE_SPELL or "spell") end end,
+		GetSpellBookItemName = function(slot)
+			if GetSpellName then
+				local ok, name = pcall(GetSpellName, slot, BOOKTYPE_SPELL or "spell")
+				if ok then return name end
+			end
+		end,
+		GetSpellBookItemTexture = function(slot)
+			if GetSpellTexture then
+				local ok, tex = pcall(GetSpellTexture, slot, BOOKTYPE_SPELL or "spell")
+				if ok then return tex end
+			end
+		end,
+		PickupSpellBookItem = function(slot) if PickupSpell then return pcall(PickupSpell, slot, BOOKTYPE_SPELL or "spell") end end,
 	}
 end
 if not C_Container then
@@ -791,12 +808,16 @@ end
 local function _fg_dummy_mask()
 	return {
 		GetObjectType = function() return "MaskTexture" end,
+		CreateAnimationGroup = _fg_dummy_animgroup,
 		SetTexture = function() end, SetPoint = function() end, ClearAllPoints = function() end,
 		SetAllPoints = function() end, SetSize = function() end, SetWidth = function() end,
 		SetHeight = function() end, Show = function() end, Hide = function() end,
 		SetShown = function() end, GetLeft = function() return nil end,
 		GetBottom = function() return nil end, GetWidth = function() return 0 end,
 		GetHeight = function() return 0 end,
+		SetAlpha = function() end, GetAlpha = function() return 1 end,
+		IsShown = function() return false end, IsVisible = function() return false end,
+		GetParent = function() return nil end,
 		SetSnapToPixelGrid = function() end, SetTexelSnappingBias = function() end,
 	}
 end

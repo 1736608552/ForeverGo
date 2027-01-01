@@ -471,6 +471,16 @@ def transpile_lua(code, addon_name):
             'icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)',
             1,
         )
+    # 11. In Beacon.lua, guard `ns.Wheel.Shown` so Beacon keeps painting even if Wheel load is interrupted.
+    if addon_name == "ForeverGo" and "ns.BeaconCells, ns.BeaconPayload = lineCells, payload" in text:
+        text = text.replace(
+            "(not ns.Wheel or ns.Wheel.Shown())",
+            "(not ns.Wheel or not ns.Wheel.Shown or ns.Wheel.Shown())",
+        )
+        text = text.replace(
+            "ns.Wheel and ns.Wheel.Shown()",
+            "ns.Wheel and ns.Wheel.Shown and ns.Wheel.Shown()",
+        )
     return text
 
 

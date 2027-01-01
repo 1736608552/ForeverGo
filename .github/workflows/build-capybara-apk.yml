@@ -188,15 +188,12 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版关键修复（`turtle-v0.1.0-alpha.23` — 按 1.12.1 真实 API 文档补齐冷却转盘、预置框体与原版 UI 质感）
-            - **已确认 `alpha.22` 通过 `luac5.4 -p`**：仅因 Gradle configuration-cache 序列化偶发失败，本版加上 `--no-configuration-cache`。
-            - **对齐 WoW 1.12.1 真实 API 文档（不再依赖无效的 `patchMeta`）**：
-              1. 显式包装 `GameTooltip`/`UIParent`/`WorldFrame`/`Minimap`/`MinimapCluster`/`ChatFrame1`/`PlayerFrame`/`TargetFrame` 与 `GetNormalTexture`/`GetPushedTexture`/`GetHighlightTexture`/`GetCheckedTexture`/`GetDisabledTexture`（因为 1.12.1 会锁定原生控件 metatable）。
-              2. `CreateFrame("Cooldown", ...)` 兼容回退到 `Model` + `CooldownFrameTemplate`，并把 `SetCooldown` / `Clear` 映射到 1.12.1 真实接口 `CooldownFrame_SetTimer(self, start, duration, enable)`。
-              3. **原版 UI 质感**：内置 4 张 128×128 抗锯齿深铜色圆形贴图（`slot_ring.tga` / `slot_ring_pressed.tga` / `slot_ring_selected.tga` / `slot_shadow.tga`）并通过 `SetAtlas` 映射到 ForeverGo 圆形技能轮盘与按钮（替代 1.12.1 小地图黄边）。
-              4. **恢复 Android 虚拟摇杆与按键**：修复 `GetPhysicalScreenSize()` 读取 `gxResolution` 并在 `WoWForeverScreen.kt` 同步水豚服的 `gxResolution`（此前停留在 `1024x768` 与实际 `1472x644` 渲染缓冲不一致，导致 `Line.lua` 像素宽度偏差、`BeaconReader` 解码失败从而隐藏了虚拟摇杆/跳跃/语音/互动键）。
-              5. 包含 `alpha.22` 对 `Wheel.lua:181`（XML 子控件显式 `_fg_wrap_region` 包装）的完整修复。
-            - **保留 `alpha.21` 全部能力**：模板剥离、`PreClick`/`PostClick` 虚拟化、2.0+ 全局 API 补齐、自动登录、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
+            ### 本版关键修复（`turtle-v0.1.0-alpha.24` — 修复 `Wheel.lua:851` 与 `Beacon.lua` 连锁中断 + `GetSpellTexture` 报错）
+            - **已验证 `alpha.23` 重大突破**：`gxResolution = 1432x644` 已同步成功，`Wheel.lua` 一路推进到第 **851 行**（`Slot.Skin` / `Slot.SkinAction` / `AddMaskTexture` / 4 张深铜色 `.tga` 贴图全部通过！）。
+            - **根治 `Wheel.lua:851: attempt to call method 'CreateAnimationGroup' (a nil value)`**：`_fg_dummy_mask()` 此前缺少 `CreateAnimationGroup` 方法（并补齐 `SetAlpha`/`GetAlpha`/`IsShown`/`IsVisible`/`GetParent`）。
+            - **打通 `Beacon.lua` 与 Android 虚拟摇杆/按键**：此前 `Wheel.lua` 在第 851 行中断导致 `ns.Wheel` 已赋值（第 598 行）但 `Wheel.Shown` 未定义（第 984 行），使 `Beacon.lua` 调用 `ns.Wheel.Shown()` 报错、无法绘制底部像素信标（`Last beacon: none`）。本次除修复 `Wheel.lua:851` 外，还在 `Beacon.lua` 中增加 `ns.Wheel.Shown` 空保护。
+            - **修复聊天框 `Compat1120.lua:444: Invalid spell slot in GetSpellTexture`**：为 `C_Spell` / `C_SpellBook` 下所有 `GetSpellTexture` / `GetSpellCooldown` / `GetSpellName` / `PickupSpell` 调用包裹 `pcall`。
+            - **保留 `alpha.23` 全部能力**：4 张 128×128 深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、显式包裹预置框体、`gxResolution` 同步、自动登录、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256
