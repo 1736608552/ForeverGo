@@ -471,6 +471,27 @@ def transpile_lua(code, addon_name):
             'icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)',
             1,
         )
+        # Replace black square backdrop and square page dots with circular slot_disc.tga (no MaskTexture in 1.12.1)
+        text = text.replace(
+            's.backdrop:SetColorTexture(0, 0, 0, 1)',
+            's.backdrop:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\slot_disc]]); s.backdrop:SetVertexColor(0, 0, 0, 0.72)',
+            1,
+        )
+        text = text.replace(
+            'dot.pip:SetColorTexture(color[1], color[2], color[3], 1)',
+            'dot.pip:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\slot_disc]]); dot.pip:SetVertexColor(color[1], color[2], color[3], 1)',
+            1,
+        )
+        text = text.replace(
+            'dot.ring:SetColorTexture(1, 1, 1, 1)',
+            'dot.ring:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\slot_disc]]); dot.ring:SetVertexColor(1, 1, 1, 1)',
+            1,
+        )
+        text = text.replace(
+            'if region then region:SetAlpha(0) end',
+            'if region then if _fg_wrap_region then _fg_wrap_region(region) end; if region.SetAlpha then region:SetAlpha(0) elseif region.Hide then region:Hide() end end',
+            1,
+        )
     # 11. In Beacon.lua, guard `ns.Wheel.Shown` so Beacon keeps painting even if Wheel load is interrupted.
     if addon_name == "ForeverGo" and "ns.BeaconCells, ns.BeaconPayload = lineCells, payload" in text:
         text = text.replace(
@@ -480,6 +501,13 @@ def transpile_lua(code, addon_name):
         text = text.replace(
             "ns.Wheel and ns.Wheel.Shown()",
             "ns.Wheel and ns.Wheel.Shown and ns.Wheel.Shown()",
+        )
+    # 12. In Hud.lua on 1.12.1, include classic MainMenuBar / PetActionBarFrame / ShapeshiftBarFrame in MAIN_BARS so stock bars hide like home 1.jpg.
+    if addon_name == "ForeverGo_Touch" and 'local MAIN_BARS = { "MainActionBar",' in text:
+        text = text.replace(
+            'local MAIN_BARS = { "MainActionBar",',
+            'local MAIN_BARS = { "MainActionBar", "MainMenuBar", "BonusActionBarFrame", "PetActionBarFrame", "ShapeshiftBarFrame",',
+            1,
         )
     return text
 

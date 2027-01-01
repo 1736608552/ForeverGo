@@ -150,7 +150,7 @@ function Slot.Skin(owner, icon)
 	s.mask = owner:CreateMaskTexture()
 	s.shadow = owner:CreateTexture(nil, "BACKGROUND", nil, -7)
 	s.backdrop = owner:CreateTexture(nil, "BACKGROUND", nil, -6)
-	s.backdrop:SetColorTexture(0, 0, 0, 1)
+	s.backdrop:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]]); s.backdrop:SetVertexColor(0, 0, 0, 0.72)
 	s.border = owner:CreateTexture(nil, "OVERLAY", nil, 0)
 	s.selected = owner:CreateTexture(nil, "OVERLAY", nil, 3)
 	s.selected:Hide()
@@ -407,7 +407,7 @@ end
 function Slot.SkinAction(button)
 	for _, key in ipairs({ "NormalTexture", "PushedTexture", "HighlightTexture", "SlotArt", "SlotBackground", "NewActionTexture" }) do
 		local region = button[key]
-		if region then region:SetAlpha(0) end
+		if region then if _fg_wrap_region then _fg_wrap_region(region) end; if region.SetAlpha then region:SetAlpha(0) elseif region.Hide then region:Hide() end end
 	end
 	local overlay = button.TextOverlayContainer
 	local hotkey, count = button.HotKey or (overlay and overlay.HotKey), button.Count or (overlay and overlay.Count)
@@ -1135,9 +1135,9 @@ for p = 1, MAX_PAGES do
 		return tex
 	end
 	dot.pip = disc("ARTWORK")
-	dot.pip:SetColorTexture(color[1], color[2], color[3], 1)
+	dot.pip:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]]); dot.pip:SetVertexColor(color[1], color[2], color[3], 1)
 	dot.ring = disc("BORDER")
-	dot.ring:SetColorTexture(1, 1, 1, 1)
+	dot.ring:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]]); dot.ring:SetVertexColor(1, 1, 1, 1)
 	dot.glow = dot:CreateTexture(nil, "BACKGROUND")
 	dot.glow:SetPoint("CENTER")
 	dot.glow:SetBlendMode("ADD")

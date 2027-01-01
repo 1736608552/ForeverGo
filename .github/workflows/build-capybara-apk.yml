@@ -206,9 +206,11 @@ jobs:
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.30` — 双包发布：`app.wowforeverytouch.dev` + `com.seayoo.ggd`）
-            - 新增 Gradle 可选参数 `-PcapyAppId`，同一 Release 自动打出默认包与 `com.seayoo.ggd` 定制包（均使用固定签名 `306862f7...`；`FileProvider` / `migration` / `control` authorities 与权限均通过 `${applicationId}` 自动同步）。
-            - **保留 `alpha.27` 全部修复与功能**：虚拟摇杆 `W/A/S/D` 移动、修复 `Wheel.lua:1131` 全部 16 处单参数 `SetPoint`、`Beacon` 1:1 解码、自动登录输密码回车、4 张深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、19 个 WoW 2.0+ 全局 API 桩、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
+            ### 本版变更（`turtle-v0.1.0-alpha.31` — 双包 + 修复 `Wheel.lua:410` 恢复宠物环/任务栏/隐藏底栏 + 圆形黑底与翻页圆点）
+            - **已验证 `alpha.27` 里程碑**：左侧摇杆 `WASD` 已激活（`stick mapped to WASD for 1.12.1 client`），右侧 **1·5·7 深铜色圆形技能轮盘**已完整弹出！
+            - **根治 `Wheel.lua:410: attempt to call method 'SetAlpha' (a nil value)`（这也是宠物环、隐藏原版底栏、任务栏中断的直接原因）**：在 `Compat1120.lua` 为 Texture/FontString 补齐基于 `SetVertexColor` 的 `SetAlpha`/`GetAlpha` 兼容，并在 `Wheel.lua:410` 对 `region` 显式包裹 `_fg_wrap_region`。
+            - **视觉进一步对齐原版 `home 1.jpg`**：新增 `slot_disc.tga` 抗锯齿圆形底片，消除右下角主按钮背后的黑方块和 4 个方块翻页点，全部变为圆润深色圆底与彩色圆点。
+            - **双包同时发布**：默认包名 `app.wowforeverytouch.dev`（可覆盖升级）与定制包名 `com.seayoo.ggd`（独立安装），固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-*.apk
             dist/*-${{ env.TAG }}-*.sha256

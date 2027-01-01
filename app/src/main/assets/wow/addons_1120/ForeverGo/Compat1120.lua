@@ -940,6 +940,31 @@ local function _fg_apply_region_shims(obj)
 	if not obj.AddMaskTexture then obj.AddMaskTexture = _fg_noop end
 	if not obj.RemoveMaskTexture then obj.RemoveMaskTexture = _fg_noop end
 	if not obj.SetAtlas then obj.SetAtlas = _fg_set_atlas end
+	if not obj.SetAlpha then
+		obj.SetAlpha = function(self, a)
+			if self.SetVertexColor then
+				local r, g, b = 1, 1, 1
+				if self.GetVertexColor then
+					local ok, rr, gg, bb = pcall(self.GetVertexColor, self)
+					if ok and rr then r, g, b = rr, gg, bb end
+				end
+				pcall(self.SetVertexColor, self, r, g, b, a or 1)
+			elseif a == 0 and self.Hide then
+				self:Hide()
+			elseif a and a > 0 and self.Show then
+				self:Show()
+			end
+		end
+	end
+	if not obj.GetAlpha then
+		obj.GetAlpha = function(self)
+			if self.GetVertexColor then
+				local ok, _, _, _, a = pcall(self.GetVertexColor, self)
+				if ok and a then return a end
+			end
+			return 1
+		end
+	end
 	if not obj.GetAtlas then obj.GetAtlas = _fg_nil end
 	if not obj.SetSnapToPixelGrid then obj.SetSnapToPixelGrid = _fg_noop end
 	if not obj.SetTexelSnappingBias then obj.SetTexelSnappingBias = _fg_noop end
