@@ -27,7 +27,7 @@ local LOOT_ROW_DP, LOOT_ROW_FALLBACK = 46, 41
 local KEYS_NEAR_DP, KEYS_GAP_DP, UNIT_DP = 44, 6, 0.5
 local HIT_INSET, HIT_THIN, HIT_DEPTH, HIT_SMALL = 14, 4, 6, 36
 -- GameMenuFrame stays stock: its Log Out/Quit buttons call protected functions, so it is never hooked, scaled or moved.
-local SKIP = { CinematicFrame = true, BarberShopFrame = true, PerksProgramFrame = true, EditModeManagerFrame = true, PVPMatchScoreboard = true, PVPMatchResults = true, GameMenuFrame = true, ForeverywhereTouchMenuSheet = true, ForeverywhereTouchGoPage = true }
+local SKIP = { CinematicFrame = true, BarberShopFrame = true, PerksProgramFrame = true, EditModeManagerFrame = true, PVPMatchScoreboard = true, PVPMatchResults = true, GameMenuFrame = true, LootFrame = true, ForeverywhereTouchMenuSheet = true, ForeverywhereTouchGoPage = true }
 -- Own-frame names a client may give the talent window. PlayerSpellsFrame hosts Talents as a page (its TalentsFrame child), so it
 -- docks like the map only while that page shows.
 local MAPS = { WorldMapFrame = true, QuestLogFrame = true, PlayerTalentFrame = true, TalentFrame = true, ClassTalentFrame = true }

@@ -1097,6 +1097,161 @@ end)'''
 			end
 		end
 	end)
+	-- Built-in 1.12.1 flat modern nameplates (matching ForeverGoCN / ShaguPlates style: flat red bar + value + [level] box).
+	local function _fg_is_nameplate(f)
+		if not f or (f.GetName and f:GetName()) then return false end
+		local ok, regions = pcall(function() return { f:GetRegions() } end)
+		if not ok or not regions then return false end
+		for _, r in ipairs(regions) do
+			if r and r.GetObjectType and r:GetObjectType() == "Texture" and r.GetTexture then
+				local okT, tex = pcall(r.GetTexture, r)
+				if okT and tex == "Interface\\TargetingFrame\\UI-TargetingFrame-Flash" then return true end
+			end
+		end
+		return false
+	end
+	local function _fg_style_plate(plate)
+		if plate.__fg_styled then return end
+		local hpBar
+		local okC, children = pcall(function() return { plate:GetChildren() } end)
+		if okC and children then
+			for _, ch in ipairs(children) do
+				if ch and ch.GetObjectType and ch:GetObjectType() == "StatusBar" then hpBar = ch; break end
+			end
+		end
+		if not hpBar then return end
+		plate.__fg_styled = 1
+		local nameFS, levelFS, glowTex, bossIcon
+		local okR, regions = pcall(function() return { plate:GetRegions() } end)
+		if okR and regions then
+			for _, r in ipairs(regions) do
+				if r and r.GetObjectType then
+					local ot = r:GetObjectType()
+					if ot == "Texture" then
+						local okT, tex = pcall(r.GetTexture, r)
+						if okT and type(tex) == "string" then
+							local lt = string.lower(tex)
+							if string.find(lt, "border") or string.find(lt, "flash") or string.find(lt, "overlay") then
+								r:SetTexture(nil)
+								if r.Hide then r:Hide() end
+							elseif string.find(lt, "glow") then
+								glowTex = r
+								r:SetTexture(nil)
+							elseif string.find(lt, "skull") or string.find(lt, "boss") then
+								bossIcon = r
+							end
+						end
+					elseif ot == "FontString" then
+						local txt = r.GetText and r:GetText()
+						if txt and (txt == "??" or string.find(txt, "^%d+$")) then
+							levelFS = r
+						else
+							nameFS = r
+						end
+					end
+				end
+			end
+		end
+		hpBar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		hpBar:ClearAllPoints()
+		hpBar:SetPoint("CENTER", plate, "CENTER", -10, -4)
+		hpBar:SetWidth(96)
+		hpBar:SetHeight(11)
+		local bg = hpBar:CreateTexture(nil, "BACKGROUND")
+		bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+		bg:SetVertexColor(0.08, 0.08, 0.08, 0.85)
+		bg:SetPoint("TOPLEFT", hpBar, "TOPLEFT", -1, 1)
+		bg:SetPoint("BOTTOMRIGHT", hpBar, "BOTTOMRIGHT", 1, -1)
+		local border = CreateFrame("Frame", nil, hpBar)
+		border:SetPoint("TOPLEFT", hpBar, "TOPLEFT", -1, 1)
+		border:SetPoint("BOTTOMRIGHT", hpBar, "BOTTOMRIGHT", 1, -1)
+		local bTop = border:CreateTexture(nil, "BORDER"); bTop:SetTexture("Interface\\Buttons\\WHITE8X8"); bTop:SetVertexColor(0, 0, 0, 1); bTop:SetHeight(1); bTop:SetPoint("TOPLEFT", border, "TOPLEFT", 0, 0); bTop:SetPoint("TOPRIGHT", border, "TOPRIGHT", 0, 0)
+		local bBot = border:CreateTexture(nil, "BORDER"); bBot:SetTexture("Interface\\Buttons\\WHITE8X8"); bBot:SetVertexColor(0, 0, 0, 1); bBot:SetHeight(1); bBot:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 0, 0); bBot:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, 0)
+		local bLeft = border:CreateTexture(nil, "BORDER"); bLeft:SetTexture("Interface\\Buttons\\WHITE8X8"); bLeft:SetVertexColor(0, 0, 0, 1); bLeft:SetWidth(1); bLeft:SetPoint("TOPLEFT", border, "TOPLEFT", 0, 0); bLeft:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 0, 0)
+		local bRight = border:CreateTexture(nil, "BORDER"); bRight:SetTexture("Interface\\Buttons\\WHITE8X8"); bRight:SetVertexColor(0, 0, 0, 1); bRight:SetWidth(1); bRight:SetPoint("TOPRIGHT", border, "TOPRIGHT", 0, 0); bRight:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, 0)
+		local hpText = hpBar:CreateFontString(nil, "OVERLAY")
+		if hpText.SetFont then hpText:SetFont(STANDARD_TEXT_FONT or "Fonts\\ZYHei.TTF", 9, "OUTLINE") end
+		hpText:SetPoint("RIGHT", hpBar, "RIGHT", -3, 0)
+		hpText:SetTextColor(1, 1, 1)
+		if nameFS then
+			nameFS:ClearAllPoints()
+			nameFS:SetPoint("LEFT", hpBar, "LEFT", 3, 0)
+			nameFS:SetPoint("RIGHT", hpText, "LEFT", -2, 0)
+			if nameFS.SetJustifyH then nameFS:SetJustifyH("LEFT") end
+			if nameFS.SetFont then nameFS:SetFont(STANDARD_TEXT_FONT or "Fonts\\ZYHei.TTF", 9, "OUTLINE") end
+			nameFS:SetTextColor(1, 1, 1)
+		end
+		if levelFS then
+			local lvBox = plate:CreateTexture(nil, "BACKGROUND")
+			lvBox:SetTexture("Interface\\Buttons\\WHITE8X8")
+			lvBox:SetVertexColor(0.08, 0.08, 0.08, 0.88)
+			lvBox:SetWidth(18)
+			lvBox:SetHeight(13)
+			lvBox:SetPoint("LEFT", hpBar, "RIGHT", 3, 0)
+			levelFS:ClearAllPoints()
+			levelFS:SetPoint("CENTER", lvBox, "CENTER", 0, 0)
+			if levelFS.SetFont then levelFS:SetFont(STANDARD_TEXT_FONT or "Fonts\\ZYHei.TTF", 9, "OUTLINE") end
+		elseif bossIcon then
+			bossIcon:ClearAllPoints()
+			bossIcon:SetPoint("LEFT", hpBar, "RIGHT", 3, 0)
+		end
+		plate.__fg_hp = hpBar
+		plate.__fg_hpText = hpText
+		plate.__fg_edges = { bTop, bBot, bLeft, bRight }
+		plate.__fg_name = nameFS
+	end
+	local npTimer = CreateFrame("Frame")
+	local npAcc = 0
+	npTimer:SetScript("OnUpdate", function(_, dt)
+		npAcc = npAcc + (dt or 0)
+		if npAcc < 0.12 then return end
+		npAcc = 0
+		if not WorldFrame or not WorldFrame.GetChildren then return end
+		local hasTgt = UnitExists and UnitExists("target")
+		local okW, children = pcall(function() return { WorldFrame:GetChildren() } end)
+		if not okW or not children then return end
+		for _, f in ipairs(children) do
+			if f and f.IsShown and f:IsShown() then
+				if not f.__fg_styled and _fg_is_nameplate(f) then _fg_style_plate(f) end
+				if f.__fg_styled and f.__fg_hp then
+					local hp = f.__fg_hp
+					local cur = hp.GetValue and hp:GetValue() or 0
+					local _, maxv = hp:GetMinMaxValues()
+					if maxv and maxv > 0 then
+						f.__fg_hpText:SetText(string.format("%d", math.floor(cur + 0.5)))
+					end
+					local r, g, b = hp:GetStatusBarColor()
+					if r and r > 0.7 and g < 0.3 then
+						hp:SetStatusBarColor(0.86, 0.16, 0.14)
+					elseif r and r > 0.7 and g > 0.7 and b < 0.3 then
+						hp:SetStatusBarColor(0.92, 0.76, 0.16)
+					elseif g and g > 0.6 and r < 0.3 then
+						hp:SetStatusBarColor(0.18, 0.78, 0.28)
+					end
+					local isTgt = hasTgt and (f:GetAlpha() or 1) > 0.99 and UnitName and f.__fg_name and f.__fg_name:GetText() == UnitName("target")
+					for _, e in ipairs(f.__fg_edges or {}) do
+						if isTgt then e:SetVertexColor(1, 0.85, 0.25, 1) else e:SetVertexColor(0, 0, 0, 1) end
+					end
+				end
+			end
+		end
+	end)
+	-- Diagnostic slash command: /fgcheck prints each Wheel slot's usability & range on 1.12.1.
+	SLASH_FGCHECK1 = "/fgcheck"
+	SlashCmdList["FGCHECK"] = function()
+		if not DEFAULT_CHAT_FRAME then return end
+		local ap = (ns.Wheel and ns.Wheel.Ap and ns.Wheel.Ap()) or 1
+		DEFAULT_CHAT_FRAME:AddMessage("|cffffd100ForeverGo Wheel ap=" .. tostring(ap) .. "|r")
+		for i = 1, 12 do
+			local slot = (ap - 1) * 12 + i
+			if HasAction and HasAction(slot) then
+				local u, nm = IsUsableAction(slot)
+				local rng = IsActionInRange and IsActionInRange(slot)
+				local txt = GetActionText and GetActionText(slot) or ""
+				DEFAULT_CHAT_FRAME:AddMessage(string.format("  [%d] slot=%d usable=%s noMana=%s range=%s %s", i, slot, tostring(u), tostring(nm), tostring(rng), tostring(txt)))
+			end
+		end
+	end
 end)()
 '''
         text = text + polish
@@ -1116,6 +1271,31 @@ end)()
     #     - Wrap raw MinimapCluster children before calling GetRect()
     #     - Guard IsMouseOver() / GetRect() / GetEffectiveAlpha() on Blizzard frames
     if addon_name == "ForeverGo_Touch" and 'local MAIN_BARS = { "MainActionBar",' in text:
+        old_loot = (
+            'local function placeLoot(rect)\n'
+            '\tlocal loot = _G.LootFrame\n'
+            '\tif not (loot and loot.SetPoint) then return end\n'
+            '\trect = rect or ns.HudRects().loot\n'
+            '\n'
+            '\tcaptureChrome(loot)\n'
+            '\tns.MoveBlizz(loot, "TOPLEFT", rect.l, -rect.t)\n'
+            'end'
+        )
+        new_loot = (
+            'local function placeLoot()\n'
+            '\tlocal loot = _G.LootFrame\n'
+            '\tif not (loot and loot.SetPoint) then return end\n'
+            '\tif SetCVar then pcall(SetCVar, "lootUnderMouse", "0") end\n'
+            '\tif loot.SetScale and math.abs((loot:GetScale() or 1) - 1.0) > 0.01 then loot:SetScale(1.0) end\n'
+            '\tloot:ClearAllPoints()\n'
+            '\tloot:SetPoint("CENTER", UIParent, "CENTER", -140, 20)\n'
+            'end\n'
+            'if _G.LootFrame and _G.LootFrame.HookScript then\n'
+            '\t_G.LootFrame:HookScript("OnShow", placeLoot)\n'
+            'end'
+        )
+        if old_loot in text:
+            text = text.replace(old_loot, new_loot, 1)
         text = text.replace(
             'local MAIN_BARS = { "MainActionBar",',
             'local MAIN_BARS = { "MainActionBar", "MainMenuBar", "BonusActionBarFrame", "PetActionBarFrame", "ShapeshiftBarFrame",',
@@ -1275,7 +1455,34 @@ end'''
         )
         text = text.replace(
             'underlay:SetColorTexture(0, 0, 0, 1)',
-            'underlay:SetColorTexture(0.06, 0.06, 0.09, 0.94)',
+            'underlay:SetColorTexture(0.08, 0.06, 0.05, 0.96)\n'
+            '\t-- Official hub.jpg warm gold-bronze outer frame border\n'
+            '\tlocal _bT = hub:CreateTexture(nil, "OVERLAY", nil, 5); _bT:SetColorTexture(0.68, 0.50, 0.20, 0.95); _bT:SetHeight(2); _bT:SetPoint("TOPLEFT", hub, "TOPLEFT", 0, 0); _bT:SetPoint("TOPRIGHT", hub, "TOPRIGHT", 0, 0)\n'
+            '\tlocal _bB = hub:CreateTexture(nil, "OVERLAY", nil, 5); _bB:SetColorTexture(0.68, 0.50, 0.20, 0.95); _bB:SetHeight(2); _bB:SetPoint("BOTTOMLEFT", hub, "BOTTOMLEFT", 0, 0); _bB:SetPoint("BOTTOMRIGHT", hub, "BOTTOMRIGHT", 0, 0)\n'
+            '\tlocal _bL = hub:CreateTexture(nil, "OVERLAY", nil, 5); _bL:SetColorTexture(0.68, 0.50, 0.20, 0.95); _bL:SetWidth(2); _bL:SetPoint("TOPLEFT", hub, "TOPLEFT", 0, 0); _bL:SetPoint("BOTTOMLEFT", hub, "BOTTOMLEFT", 0, 0)\n'
+            '\tlocal _bR = hub:CreateTexture(nil, "OVERLAY", nil, 5); _bR:SetColorTexture(0.68, 0.50, 0.20, 0.95); _bR:SetWidth(2); _bR:SetPoint("TOPRIGHT", hub, "TOPRIGHT", 0, 0); _bR:SetPoint("BOTTOMRIGHT", hub, "BOTTOMRIGHT", 0, 0)',
+            1,
+        )
+        text = text.replace(
+            '\tlocal bg = row:CreateTexture(nil, "BACKGROUND")\n\tbg:SetAtlas("UI-Character-Info-Title")\n\tbg:SetAllPoints()',
+            '\tlocal bg = row:CreateTexture(nil, "BACKGROUND")\n\tbg:SetColorTexture(0.22, 0.14, 0.08, 0.96)\n\tbg:SetAllPoints()\n'
+            '\tlocal _sT = row:CreateTexture(nil, "BORDER"); _sT:SetColorTexture(0.62, 0.45, 0.18, 0.85); _sT:SetHeight(1); _sT:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0); _sT:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)\n'
+            '\tlocal _sB = row:CreateTexture(nil, "BORDER"); _sB:SetColorTexture(0.62, 0.45, 0.18, 0.85); _sB:SetHeight(1); _sB:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0); _sB:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)',
+            1,
+        )
+        text = text.replace(
+            '\t\t\ttab.selected = art(tab, "OVERLAY", "common-sidetab-selected")\n\t\t\tart(tab, "HIGHLIGHT", "common-sidetab-hover")',
+            '\t\t\ttab.selected = art(tab, "OVERLAY", "common-sidetab-selected")\n'
+            '\t\t\tlocal _tbT = tab.selected:GetParent():CreateTexture(nil, "OVERLAY", nil, 4); _tbT:SetColorTexture(0.95, 0.78, 0.25, 0.95); _tbT:SetHeight(1); _tbT:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, 0); _tbT:SetPoint("TOPRIGHT", tab, "TOPRIGHT", 0, 0)\n'
+            '\t\t\tlocal _tbB = tab.selected:GetParent():CreateTexture(nil, "OVERLAY", nil, 4); _tbB:SetColorTexture(0.95, 0.78, 0.25, 0.95); _tbB:SetHeight(1); _tbB:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 0, 0); _tbB:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)\n'
+            '\t\t\tlocal _tbR = tab.selected:GetParent():CreateTexture(nil, "OVERLAY", nil, 4); _tbR:SetColorTexture(0.95, 0.78, 0.25, 0.95); _tbR:SetWidth(2); _tbR:SetPoint("TOPRIGHT", tab, "TOPRIGHT", 0, 0); _tbR:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)\n'
+            '\t\t\ttab.selEdges = { _tbT, _tbB, _tbR }\n'
+            '\t\t\tart(tab, "HIGHLIGHT", "common-sidetab-hover")',
+            1,
+        )
+        text = text.replace(
+            '\t\ttab.selected:SetShown(open)',
+            '\t\ttab.selected:SetShown(open)\n\t\tif tab.selEdges then for _, e in ipairs(tab.selEdges) do e:SetShown(open) end end',
             1,
         )
         text = text.replace(
@@ -1348,6 +1555,11 @@ end'''
             1,
         )
         text = text.replace(
+            "GameMenuFrame = true,",
+            "GameMenuFrame = true, LootFrame = true,",
+            1,
+        )
+        text = text.replace(
             'if name == "LootFrame" then\n\t\ts = math.min(s, ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK))',
             'if name == "LootFrame" then\n\t\ts = math.min(1.0, s, ns.Dp(LOOT_ROW_DP) / (_G.LootButton1 and num(_G.LootButton1:GetHeight()) or LOOT_ROW_FALLBACK))',
             1,
@@ -1390,6 +1602,12 @@ end'''
             'for _, ev in ipairs({ "UNIT_MANA", "UNIT_RAGE", "UNIT_ENERGY", "UNIT_HEALTH", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do\n'
             '\tns.Listen(ev, queueUpdateAll)\n'
             'end',
+            1,
+        )
+    if addon_name == "ForeverGo_Touch" and 'header.art:SetTexture(UNDERLINE)' in text:
+        text = text.replace(
+            'header.art:SetTexture(UNDERLINE)\n\theader.art:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)',
+            'header.art:SetTexture(UNDERLINE)\n\theader.art:SetVertexColor(0.58, 0.42, 0.16, 0.90)\n\theader.art:SetHeight(2)\n\theader.art:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)',
             1,
         )
     if addon_name == "ForeverGo_Touch" and 'if kind == "summonmount" then return mountEntry(id) end' in text:

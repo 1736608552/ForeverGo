@@ -257,6 +257,8 @@ if api.art.header then
 	header.art:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", dp(ART_OVERSHOOT_DP), 0)
 else
 	header.art:SetTexture(UNDERLINE)
+	header.art:SetVertexColor(0.58, 0.42, 0.16, 0.90)
+	header.art:SetHeight(2)
 	header.art:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
 	header.art:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
 	header.art:SetHeight(dp(4))
