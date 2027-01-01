@@ -98,8 +98,12 @@ jobs:
             ]
           }
           EOF
+          # Bundle official FEXCore-2612 WCP (1.5 MB: libarm64ecfex.dll + libwow64fex.dll) so ARM64EC Proton
+          # can execute x86/x86_64 Windows binaries (winhandler.exe and 32-bit Turtle WoW 1.18.1 WoW.exe).
+          curl -fL --retry 3 -o "$DEST/FEXCore-2612.wcp" \
+            "https://github.com/Arihany/WinlatorWCPHub/releases/download/FEXCore/FEXCore-2612.wcp"
           (cd "$TMPD" && tar --zstd -cf "$GITHUB_WORKSPACE/$DEST/dxvk-2.4.1-x64.wcp" .)
-          ls -lh "$DEST/dxvk-2.4.1-x64.wcp" "$DEST"/proton-*.wcp 2>/dev/null || true
+          ls -lh "$DEST/dxvk-2.4.1-x64.wcp" "$DEST/FEXCore-2612.wcp" "$DEST"/proton-*.wcp 2>/dev/null || true
 
       - name: Build ARM64 helper binaries
         if: hashFiles('tools/wow-session-bridge/build.sh') != ''
@@ -184,10 +188,12 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版重点修复（`turtle-v0.1.0-alpha.9` — 修复 `dlls.txt` 无限误报「有更新」与双重 `winhandler.exe` 启动 bug）
-            - **根治「显示有更新 → 点更新秒变可运行 → 回来又显示有更新」**：水豚服 1.18.1 清单中的 `dlls.txt` 是 **`0` 字节合法空文件**（SHA-256 `e3b0c44298fc...`）。原先 `TurtlePatchSync` 无条件把 `file.length() == 0L` 判为缺失，导致每次检测都报「有 1 个文件待更新」，点更新秒下完 0 字节后回来又误报。现仅在 `entry.size > 0L` 时把 0 字节视为缺失。
-            - **修复非 ARM64 可执行文件双重 `winhandler.exe`**：`XServerScreen.kt` 对 `G:\WoW.exe` 原先同时在分支和返回行各拼了一次 `winhandler.exe`，生成了 `winhandler.exe winhandler.exe "G:\WoW.exe"`。现去掉重复前缀，生成标准 `winhandler.exe "G:\WoW.exe"`。
-            - **保留 `alpha.8` 全部能力**：无需 `.build.info` 直接识别已安装 1.18.1、`TURTLE` 专属更新通道、解决 `patch-9.mpq` 无限重下、全部 4 个 Lua 5.0（`11200`）原版移植插件 `addons_1120/` + `Compat1120.lua`、`ARM64EC + FEXCore 2609-0 (PERFORMANCE) + dxvk-2.4.1-x64 (d3d9.dll)`、固定签名（`306862f7...`）。
+            ### 本版重点修复（`turtle-v0.1.0-alpha.10` — 根治启动秒退 `libarm64ecfex.dll` 缺失 `c0000135` + `dlls.txt` 无限误报 + 双重 `winhandler.exe`）
+            - **根治「点击运行直接回到主界面」（诊断包实锤）**：`alpha.8` 诊断日志 `wine_flight.log` 明确报出 `00e8:err:module:load_arm64ec_module could not load L"C:\windows\system32\libarm64ecfex.dll", status c0000135`（`STATUS_DLL_NOT_FOUND`），`winhandler.exe` 与 32 位 `WoW.exe` 均因缺少 FEXCore 而瞬间以 `status=0` 退出。
+              - 现内置官方 **`FEXCore-2612.wcp`**（仅 `1.5 MB`，含 `libarm64ecfex.dll` + `libwow64fex.dll`，来自 `Arihany/WinlatorWCPHub`），切换容器 `fexcoreVersion` 至 `2612-0`，并在启动前自动检测若 `system32/` 缺失任一 DLL 则重新部署。
+            - **根治「显示有更新 → 点更新秒变可运行 → 回来又显示有更新」**：水豚服清单中的 `dlls.txt` 是合法的 `0` 字节空文件（`e3b0c44298fc...`），现仅在 `entry.size > 0L` 时把 0 字节视为缺失。
+            - **修复非 ARM64 可执行文件双重 `winhandler.exe`**：`XServerScreen.kt` 去掉重复前缀，生成标准 `winhandler.exe "G:\WoW.exe"`。
+            - **保留 `alpha.8` 全部能力**：无需 `.build.info` 识别 1.18.1、`TURTLE` 专属更新通道、解决 `patch-9.mpq` 无限重下、4 个 Lua 5.0（`11200`）原版移植插件 `addons_1120/` + `Compat1120.lua`、`ARM64EC + dxvk-2.4.1-x64 (d3d9.dll)`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256

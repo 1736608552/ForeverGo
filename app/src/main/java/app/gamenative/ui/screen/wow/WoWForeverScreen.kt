@@ -159,6 +159,7 @@ private const val PROTON_VERSION = "proton-11.0-3-arm64ec"
 private const val PROTON_X64_VERSION = "proton-11.0-3-x86_64"
 private const val FEXCORE_CAPY = "2612-n110"
 private const val FEXCORE_CAPY_VER = "2612-n110-2650"
+private const val FEXCORE_TURTLE = "2612"
 
 /** The DXVK for Turnip and PanVK, see [resolveDxvk][app.gamenative.wow.resolveDxvk]. */
 internal const val DXVK_STANDARD = "2.4.1-wow-aarch64-test"
@@ -714,8 +715,12 @@ internal fun containerConfig(gameRoot: File, product: WowProduct, plan: Graphics
         if (useBox64) {
             put("box64Version", "0.4.2")
         } else {
-            put("fexcoreVersion", "2609-0")
-            if (isTurtle) put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.PERFORMANCE)
+            if (isTurtle) {
+                put("fexcoreVersion", "2612-0")
+                put("fexcorePreset", com.winlator.fexcore.FEXCorePreset.PERFORMANCE)
+            } else {
+                put("fexcoreVersion", "2609-0")
+            }
         }
         put("drives", "G:${gameRoot.path}")
         val resolvedExe = File(product.resolveDir(gameRoot), product.resolveExeName(gameRoot))
@@ -1078,8 +1083,10 @@ private fun installBundledComponents(context: Context, gpu: GpuProfile, onStatus
     if (!installDxvk(context, DXVK_STANDARD, onStatus)) Timber.e("Failed to extract DXVK")
     val hasX64DxvkAsset = runCatching { context.assets.list("bundled_components")?.contains("dxvk-$DXVK_X64.wcp") == true }.getOrDefault(false)
     if (hasX64DxvkAsset && !installDxvk(context, DXVK_X64, onStatus)) Timber.e("Failed to extract x86_64 DXVK")
-    val hasFex2612Asset = runCatching { context.assets.list("bundled_components")?.contains("FEXCore-$FEXCORE_CAPY.wcp") == true }.getOrDefault(false)
-    if (hasFex2612Asset && !installFexcore(context, FEXCORE_CAPY, onStatus)) Timber.e("Failed to extract FEXCore $FEXCORE_CAPY")
+    val hasFex2612Asset = runCatching { context.assets.list("bundled_components")?.contains("FEXCore-$FEXCORE_TURTLE.wcp") == true }.getOrDefault(false)
+    if (hasFex2612Asset) check(installFexcore(context, FEXCORE_TURTLE, onStatus)) { "Failed to extract FEXCore $FEXCORE_TURTLE" }
+    val hasFexCapyAsset = runCatching { context.assets.list("bundled_components")?.contains("FEXCore-$FEXCORE_CAPY.wcp") == true }.getOrDefault(false)
+    if (hasFexCapyAsset && !installFexcore(context, FEXCORE_CAPY, onStatus)) Timber.e("Failed to extract FEXCore $FEXCORE_CAPY")
 
     ImageFsInstaller.ensureBionicLib(context, ImageFs.find(context).rootDir)
     ContentsManager(context).syncContents()

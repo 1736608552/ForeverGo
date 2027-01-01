@@ -537,7 +537,9 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
             containerDataChanged = true;
         }
 
-        if (!fexcoreVersion.equals(container.getExtra("appliedFexcoreVersion"))) {
+        File fexArm64Dll = new File(system32dir, "libarm64ecfex.dll");
+        File fexWow64Dll = new File(system32dir, "libwow64fex.dll");
+        if (!fexcoreVersion.equals(container.getExtra("appliedFexcoreVersion")) || !fexArm64Dll.isFile() || !fexWow64Dll.isFile()) {
             ContentProfile fexprofile = contentsManager.getProfileByEntryName("fexcore-" + fexcoreVersion);
             if (fexprofile != null) {
                 contentsManager.applyContent(fexprofile);
