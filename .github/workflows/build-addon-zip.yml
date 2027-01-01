@@ -51,6 +51,8 @@ jobs:
           fetch_addon "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
           fetch_addon "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
           fetch_addon "ShaguPlates" "https://codeload.github.com/shagu/ShaguPlates/zip/refs/heads/master"
+          fetch_addon "SUCC-bag" "https://codeload.github.com/Otari98/SUCC-bag/zip/refs/heads/master"
+          fetch_addon "SortBags" "https://codeload.github.com/shirsig/SortBags-vanilla/zip/refs/heads/master"
           (cd bundle && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-FULL-UI-$TAG.zip" .)
           ls -lh dist/
 

@@ -906,7 +906,136 @@ end)'''
         )
         text = text.replace(
             'scrim:SetTexCoord(info.rightTexCoord, info.leftTexCoord, row, row)\nend',
-            'scrim:SetTexCoord(info.rightTexCoord, info.leftTexCoord, row, row)\nelse\n\tscrim:SetTexture(0, 0, 0, 0.58)\nend',
+            'scrim:SetTexCoord(info.rightTexCoord, info.leftTexCoord, row, row)\nelse\n\tscrim:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\art_rail_scrim]])\n\tscrim:SetTexCoord(0, 1, 0, 1)\nend',
+            1,
+        )
+        text = text.replace(
+            '\t{ id = "lfg", frame = "LFG", name = "LFG", icon = [[Interface\\Icons\\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton" } },',
+            '\t{ id = "lfg", frame = "LFG", name = "副本 (LFT)", icon = [[Interface\\Icons\\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton", "DFRLLFTMicroButton" } },\n'
+            '\t{ id = "pvp", frame = "PvP", name = "战场 (PvP)", icon = [[Interface\\Icons\\INV_BannerPVP_02]], names = { "PVPMicroButton", "DFRLPvPMicroButton" } },',
+            1,
+        )
+        text = text.replace(
+            '\t\telseif id == "social" and ToggleFriendsFrame then ToggleFriendsFrame()',
+            '\t\telseif id == "social" and ToggleFriendsFrame then ToggleFriendsFrame()\n'
+            '\t\telseif id == "lfg" then\n'
+            '\t\t\tif LFT_Toggle then pcall(LFT_Toggle)\n'
+            '\t\t\telseif _G.DFRLLFTMicroButton and _G.DFRLLFTMicroButton.Click then pcall(_G.DFRLLFTMicroButton.Click, _G.DFRLLFTMicroButton)\n'
+            '\t\t\telseif ToggleLFGParentFrame then ToggleLFGParentFrame() end\n'
+            '\t\telseif id == "pvp" then\n'
+            '\t\t\tif ShowTWBGQueueMenu then pcall(ShowTWBGQueueMenu)\n'
+            '\t\t\telseif _G.DFRLPvPMicroButton and _G.DFRLPvPMicroButton.Click then pcall(_G.DFRLPvPMicroButton.Click, _G.DFRLPvPMicroButton)\n'
+            '\t\t\telseif ToggleCharacter then ToggleCharacter("HonorFrame") end',
+            1,
+        )
+        text = text.replace(
+            '\t\t\tif IsAddOnLoaded and IsAddOnLoaded("ModernSpellBook") and ToggleSpellBook then\n'
+            '\t\t\t\tToggleSpellBook(BOOKTYPE_SPELL or "spell")',
+            '\t\t\tif IsAddOnLoaded and IsAddOnLoaded("ModernSpellBook") and ToggleSpellBook then\n'
+            '\t\t\t\tif ModernSpellBook_DB and ModernSpellBook_DB.lastInitError and DEFAULT_CHAT_FRAME then\n'
+            '\t\t\t\t\tDEFAULT_CHAT_FRAME:AddMessage("|cffff4040ModernSpellBook init error:|r " .. tostring(ModernSpellBook_DB.lastInitError))\n'
+            '\t\t\t\tend\n'
+            '\t\t\t\tif not (ModernSpellBookFrame and ModernSpellBookFrame.searchBar) and SlashCmdList and SlashCmdList["MSB"] then\n'
+            '\t\t\t\t\tpcall(SlashCmdList["MSB"], "off")\n'
+            '\t\t\t\tend\n'
+            '\t\t\t\tToggleSpellBook(BOOKTYPE_SPELL or "spell")',
+            1,
+        )
+        text = text.replace(
+            'scroll:SetScript("OnUpdate", function(_, elapsed)\n'
+            '\tif InCombatLockdown() then return end\n'
+            '\n'
+            '\tlocal down = IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false\n'
+            '\tlocal x, y = cursor()\n'
+            '\tif lift then return trackLift(down, x, y, elapsed) end\n'
+            '\n'
+            '\tapi.RailTrack(down, scroll:IsMouseOver(), y)\n'
+            'end)',
+            '-- 1.12.1 real touch scroll + inertial slide-in animation (IsMouseButtonDown always returns false on 1.12.1).\n'
+            'local _fg_railDown, _fg_slideT = false, 1\n'
+            'scroll:EnableMouseWheel(true)\n'
+            'scroll:SetScript("OnMouseWheel", function(_, delta)\n'
+            '\tapi.RailScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * ns.Dp(RAIL.size + RAIL.gap))\n'
+            'end)\n'
+            'scroll:SetScript("OnMouseDown", function(_, btn)\n'
+            '\tif btn == "LeftButton" then _fg_railDown = true end\n'
+            'end)\n'
+            'scroll:SetScript("OnMouseUp", function(_, btn)\n'
+            '\tif btn == "LeftButton" then _fg_railDown = false end\n'
+            'end)\n'
+            'scroll:SetScript("OnUpdate", function(_, elapsed)\n'
+            '\tif InCombatLockdown() then return end\n'
+            '\tif _fg_slideT < 1 then\n'
+            '\t\t_fg_slideT = math.min(1, _fg_slideT + (elapsed or 0) / 0.16)\n'
+            '\t\tlocal ease = 1 - (1 - _fg_slideT) * (1 - _fg_slideT)\n'
+            '\t\tlocal xOff = ns.Dp(48) * (1 - ease)\n'
+            '\t\tlocal step = ns.Dp(RAIL.size + RAIL.gap)\n'
+            '\t\tfor i, id in ipairs(shownIds) do\n'
+            '\t\t\tlocal b = railEntries[id]\n'
+            '\t\t\tif b then\n'
+            '\t\t\t\tb:ClearAllPoints()\n'
+            '\t\t\t\tb:SetPoint("TOPRIGHT", child, "TOPRIGHT", xOff, -(i - 1) * step)\n'
+            '\t\t\t\tb:SetAlpha(0.25 + 0.75 * ease)\n'
+            '\t\t\tend\n'
+            '\t\tend\n'
+            '\tend\n'
+            '\tlocal x, y = cursor()\n'
+            '\tif lift then return trackLift(_fg_railDown, x, y, elapsed) end\n'
+            '\tapi.RailTrack(_fg_railDown, scroll:IsMouseOver(), y)\n'
+            'end)',
+            1,
+        )
+        text = text.replace(
+            'rail:SetScript("OnShow", function()\n'
+            '\tif InCombatLockdown() then return end\n'
+            '\n'
+            '\toutside:Show()\n'
+            '\tscrimFrame:Show()\n'
+            'end)',
+            'rail:SetScript("OnShow", function()\n'
+            '\tif InCombatLockdown() then return end\n'
+            '\n'
+            '\t_fg_slideT = 0\n'
+            '\t_fg_railDown = false\n'
+            '\tfor _, b in pairs(railEntries) do\n'
+            '\t\tif b and not b.__fg_sw then\n'
+            '\t\t\tb.__fg_sw = 1\n'
+            '\t\t\tb:HookScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_railDown = true end end)\n'
+            '\t\t\tb:HookScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then _fg_railDown = false end end)\n'
+            '\t\tend\n'
+            '\tend\n'
+            '\toutside:Show()\n'
+            '\tscrimFrame:Show()\n'
+            'end)',
+            1,
+        )
+        text = text.replace(
+            'ns.Element({\n\tid = "pet", name = "Pet",',
+            '-- Standalone Pet Attack button matching official site/img/wheel.jpg (three blood claws left of Wheel).\n'
+            'do\n'
+            '\tlocal paBtn = CreateFrame("Button", "ForeverGoPetAttackBtn", ns.Secure)\n'
+            '\tpaBtn.icon = Slot.Skin(paBtn).icon\n'
+            '\tif _fg_set_round_icon then _fg_set_round_icon(paBtn.icon, [[Interface\\Icons\\Ability_GhoulFrenzy]]) else paBtn.icon:SetTexture([[Interface\\Icons\\Ability_GhoulFrenzy]]) end\n'
+            '\tlocal function placePA(place)\n'
+            '\t\tlocal d = ns.Dp(34)\n'
+            '\t\tpaBtn:SetSize(d, d)\n'
+            '\t\tSlot.Size(paBtn, d, 0)\n'
+            '\t\tanchor(paBtn, place)\n'
+            '\t\tlocal show = ns.On("petCluster") and place.visible ~= false and UnitExists and UnitExists("pet")\n'
+            '\t\tpaBtn:SetShown(not not show)\n'
+            '\tend\n'
+            '\tpaBtn:SetScript("OnClick", function()\n'
+            '\t\tif PetAttack then pcall(PetAttack) end\n'
+            '\tend)\n'
+            '\tpaBtn:HookScript("OnShow", function() if UnitExists and not UnitExists("pet") then paBtn:Hide() end end)\n'
+            '\tns.Listen("UNIT_PET", function() placePA(ns.Place("petAttack") or { point = "BOTTOMRIGHT", x = 236, y = 92, scale = 1, visible = true }) end)\n'
+            '\tns.Listen("PLAYER_ENTERING_WORLD", function() placePA(ns.Place("petAttack") or { point = "BOTTOMRIGHT", x = 236, y = 92, scale = 1, visible = true }) end)\n'
+            '\tns.Element({\n'
+            '\t\tid = "petAttack", name = "Pet attack", frame = paBtn, minScale = 0.6, maxScale = 1.4, apply = placePA,\n'
+            '\t\tdefault = { point = "BOTTOMRIGHT", x = 236, y = 92, scale = 1, visible = true },\n'
+            '\t})\n'
+            'end\n'
+            'ns.Element({\n\tid = "pet", name = "Pet",',
             1,
         )
         old_menu_post = '''menu:HookScript("PostClick", function(_, mouse)

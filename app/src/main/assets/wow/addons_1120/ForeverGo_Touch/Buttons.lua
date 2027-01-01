@@ -574,6 +574,30 @@ local function applyPet(place)
 	updatePet()
 end
 
+-- Standalone Pet Attack button matching official site/img/wheel.jpg (three blood claws left of Wheel).
+do
+	local paBtn = CreateFrame("Button", "ForeverGoPetAttackBtn", ns.Secure)
+	paBtn.icon = Slot.Skin(paBtn).icon
+	if _fg_set_round_icon then _fg_set_round_icon(paBtn.icon, [[Interface\Icons\Ability_GhoulFrenzy]]) else paBtn.icon:SetTexture([[Interface\Icons\Ability_GhoulFrenzy]]) end
+	local function placePA(place)
+		local d = ns.Dp(34)
+		paBtn:SetSize(d, d)
+		Slot.Size(paBtn, d, 0)
+		anchor(paBtn, place)
+		local show = ns.On("petCluster") and place.visible ~= false and UnitExists and UnitExists("pet")
+		paBtn:SetShown(not not show)
+	end
+	paBtn:SetScript("OnClick", function()
+		if PetAttack then pcall(PetAttack) end
+	end)
+	paBtn:HookScript("OnShow", function() if UnitExists and not UnitExists("pet") then paBtn:Hide() end end)
+	ns.Listen("UNIT_PET", function() placePA(ns.Place("petAttack") or { point = "BOTTOMRIGHT", x = 236, y = 92, scale = 1, visible = true }) end)
+	ns.Listen("PLAYER_ENTERING_WORLD", function() placePA(ns.Place("petAttack") or { point = "BOTTOMRIGHT", x = 236, y = 92, scale = 1, visible = true }) end)
+	ns.Element({
+		id = "petAttack", name = "Pet attack", frame = paBtn, minScale = 0.6, maxScale = 1.4, apply = placePA,
+		default = { point = "BOTTOMRIGHT", x = 236, y = 92, scale = 1, visible = true },
+	})
+end
 ns.Element({
 	id = "pet", name = "Pet", frame = petRoot, shape = true, minScale = 0.6, maxScale = 1.4, apply = applyPet,
 	default = { point = "TOPRIGHT", x = 148, y = 26, scale = 0.88, visible = true },
@@ -684,7 +708,8 @@ local PANELS = {
 	{ id = "map", frame = "Map", name = "Map", icon = [[Interface\Icons\INV_Misc_Map_01]], names = { "WorldMapMicroButton", "MiniMapWorldMapButton", "ForeverGoToggleWorldMap" } },
 	{ id = "quest", frame = "Quest", name = "Quest Log", icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
 	{ id = "social", frame = "Social", name = "Social", icon = [[Interface\Icons\INV_Misc_GroupLooking]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
-	{ id = "lfg", frame = "LFG", name = "LFG", icon = [[Interface\Icons\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton" } },
+	{ id = "lfg", frame = "LFG", name = "副本 (LFT)", icon = [[Interface\Icons\INV_Misc_GroupNeedMore]], names = { "LFDMicroButton", "LFGMicroButton", "DFRLLFTMicroButton" } },
+	{ id = "pvp", frame = "PvP", name = "战场 (PvP)", icon = [[Interface\Icons\INV_BannerPVP_02]], names = { "PVPMicroButton", "DFRLPvPMicroButton" } },
 	{ id = "gamemenu", frame = "GameMenu", name = "Game Menu", icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
 }
 
@@ -851,7 +876,8 @@ if hasAtlas(VIGNETTE) then
 	scrim:SetTexture(info.file)
 	scrim:SetTexCoord(info.rightTexCoord, info.leftTexCoord, row, row)
 else
-	scrim:SetTexture(0, 0, 0, 0.58)
+	scrim:SetTexture([[Interface\AddOns\ForeverGo\Art\art_rail_scrim]])
+	scrim:SetTexCoord(0, 1, 0, 1)
 end
 
 local railEntries = {}
@@ -1018,14 +1044,37 @@ local function trackLift(down, x, y, elapsed)
 	placeEntries()
 end
 
+-- 1.12.1 real touch scroll + inertial slide-in animation (IsMouseButtonDown always returns false on 1.12.1).
+local _fg_railDown, _fg_slideT = false, 1
+scroll:EnableMouseWheel(true)
+scroll:SetScript("OnMouseWheel", function(_, delta)
+	api.RailScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * ns.Dp(RAIL.size + RAIL.gap))
+end)
+scroll:SetScript("OnMouseDown", function(_, btn)
+	if btn == "LeftButton" then _fg_railDown = true end
+end)
+scroll:SetScript("OnMouseUp", function(_, btn)
+	if btn == "LeftButton" then _fg_railDown = false end
+end)
 scroll:SetScript("OnUpdate", function(_, elapsed)
 	if InCombatLockdown() then return end
-
-	local down = IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false
+	if _fg_slideT < 1 then
+		_fg_slideT = math.min(1, _fg_slideT + (elapsed or 0) / 0.16)
+		local ease = 1 - (1 - _fg_slideT) * (1 - _fg_slideT)
+		local xOff = ns.Dp(48) * (1 - ease)
+		local step = ns.Dp(RAIL.size + RAIL.gap)
+		for i, id in ipairs(shownIds) do
+			local b = railEntries[id]
+			if b then
+				b:ClearAllPoints()
+				b:SetPoint("TOPRIGHT", child, "TOPRIGHT", xOff, -(i - 1) * step)
+				b:SetAlpha(0.25 + 0.75 * ease)
+			end
+		end
+	end
 	local x, y = cursor()
-	if lift then return trackLift(down, x, y, elapsed) end
-
-	api.RailTrack(down, scroll:IsMouseOver(), y)
+	if lift then return trackLift(_fg_railDown, x, y, elapsed) end
+	api.RailTrack(_fg_railDown, scroll:IsMouseOver(), y)
 end)
 
 -- Mirrors the rail's state: ns.railOpen/menuOpen and FWT_MENU for the HUD.
@@ -1039,6 +1088,15 @@ end
 rail:SetScript("OnShow", function()
 	if InCombatLockdown() then return end
 
+	_fg_slideT = 0
+	_fg_railDown = false
+	for _, b in pairs(railEntries) do
+		if b and not b.__fg_sw then
+			b.__fg_sw = 1
+			b:HookScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_railDown = true end end)
+			b:HookScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then _fg_railDown = false end end)
+		end
+	end
 	outside:Show()
 	scrimFrame:Show()
 end)
@@ -1100,6 +1158,12 @@ local function makeEntry(spec)
 		elseif id == "fishing" then ns.BeaconFishing()
 		elseif id == "spellbook" then
 			if IsAddOnLoaded and IsAddOnLoaded("ModernSpellBook") and ToggleSpellBook then
+				if ModernSpellBook_DB and ModernSpellBook_DB.lastInitError and DEFAULT_CHAT_FRAME then
+					DEFAULT_CHAT_FRAME:AddMessage("|cffff4040ModernSpellBook init error:|r " .. tostring(ModernSpellBook_DB.lastInitError))
+				end
+				if not (ModernSpellBookFrame and ModernSpellBookFrame.searchBar) and SlashCmdList and SlashCmdList["MSB"] then
+					pcall(SlashCmdList["MSB"], "off")
+				end
 				ToggleSpellBook(BOOKTYPE_SPELL or "spell")
 			elseif ns.Book and ns.Book.Open then
 				local ok, err = pcall(ns.Book.Open)
@@ -1113,6 +1177,14 @@ local function makeEntry(spec)
 		elseif id == "map" and ToggleWorldMap then ToggleWorldMap()
 		elseif id == "quest" and ToggleQuestLog then ToggleQuestLog()
 		elseif id == "social" and ToggleFriendsFrame then ToggleFriendsFrame()
+		elseif id == "lfg" then
+			if LFT_Toggle then pcall(LFT_Toggle)
+			elseif _G.DFRLLFTMicroButton and _G.DFRLLFTMicroButton.Click then pcall(_G.DFRLLFTMicroButton.Click, _G.DFRLLFTMicroButton)
+			elseif ToggleLFGParentFrame then ToggleLFGParentFrame() end
+		elseif id == "pvp" then
+			if ShowTWBGQueueMenu then pcall(ShowTWBGQueueMenu)
+			elseif _G.DFRLPvPMicroButton and _G.DFRLPvPMicroButton.Click then pcall(_G.DFRLPvPMicroButton.Click, _G.DFRLPvPMicroButton)
+			elseif ToggleCharacter then ToggleCharacter("HonorFrame") end
 		elseif id == "gamemenu" then
 			if ToggleGameMenu then ToggleGameMenu() elseif GameMenuFrame then ShowUIPanel(GameMenuFrame) end
 		end
