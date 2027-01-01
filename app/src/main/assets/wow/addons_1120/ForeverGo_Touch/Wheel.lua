@@ -168,8 +168,8 @@ function Slot.Skin(owner, icon)
 	else
 		s.mask:SetTexture(MASK_FILE, CLAMP, CLAMP)
 		s.shadow:Hide()
-		s.border:SetAtlas(OLD_RING)
-		s.selected:SetAtlas("talents-node-circle-red")
+		if not s.border:SetAtlas(OLD_RING) then s.border:SetTexture([[Interface\Minimap\MiniMap-TrackingBorder]]) end
+		if not s.selected:SetAtlas("talents-node-circle-red") then s.selected:SetTexture([[Interface\Buttons\CheckButtonHilight]]); s.selected:SetBlendMode("ADD") end
 		s.hover:Hide()
 		hang(s, s.mask, box, 0)
 		hang(s, s.border, box, -OLD_RING_OUT)
@@ -406,7 +406,7 @@ function Slot.SkinAction(button)
 	end
 	local overlay = button.TextOverlayContainer
 	local hotkey, count = button.HotKey or (overlay and overlay.HotKey), button.Count or (overlay and overlay.Count)
-	local icon = button.icon
+	local icon = button.icon or button:CreateTexture(nil, "ARTWORK"); button.icon = icon
 	if button.IconMask then icon:RemoveMaskTexture(button.IconMask) end
 	icon:SetTexCoord(0, 1, 0, 1)
 	local s = Slot.Skin(button, icon)

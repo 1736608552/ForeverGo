@@ -188,14 +188,13 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版关键修复（`turtle-v0.1.0-alpha.20` — 根治 `FrameXML.log` 中 3 处剩余 Lua 5.0 阻塞，恢复 `ForeverGo_Touch` 加载）
-            - **已验证 `alpha.19` 自动登录已生效**：诊断日志确认 `TurtleAutoLogin: armed` 与 `firing (receiver=true, prefilled=true)` 已触发，`Core.lua:148` 报错已消失。
-            - **修复 `FrameXML.log` 实锤的 3 个精确阻塞**：
-              1. `Debug.lua:14`（`0x44`）与 `Beacon.lua:8`（`0x47`）：Lua 5.0 不支持 `0x` 十六进制字面量（报 `unexpected symbol near '3'`），在 `tools/port_addons_1120.py` 中自动转为十进制（`68` / `71`）。
-              2. `Line.lua:19-20`：`SetSnapToPixelGrid` / `SetTexelSnappingBias` 在 1.12.1 缺失，已补齐到 `Compat1120.lua` 并同时将全 55 个文件扫描出的现代控件缺失方法（`CreateLine`/`SetHorizTile`/`SetVertTile`/`SetDesaturation`/`SetRotation`/`GetAtlas`/`GetEffectiveAlpha`/`SetEnabled`/`EnableMouseMotion`/`SetPropagateMouseClicks`/`SetSwipeTexture`/`SetSwipeColor`/`SetDrawBling`/`SetUseCircularEdge`/`IsOwned`/`GetOwner`/`SetSpellByID`/`SetItemByID` 等）统一挂载到 `Frame`/`Button`/`CheckButton`/`Cooldown`/`EditBox`/`StatusBar`/`ScrollFrame`/`GameTooltip`/`Texture`/`FontString` metatable。
-              3. `Line.lua:45-46`：`SetPoint(..., nil, ...)` 在 1.12.1 不兼容，改为锚定 `WorldFrame or UIParent`。
-            - **确保 `ForeverGo_Touch` 必然启用并输出加载状态**：`C_AddOns.LoadAddOn` 前先调用 `EnableAddOn(name)`，`Core.lua` 在加载成功时打印 `loaded ForeverGo_Touch`，并在 `PLAYER_LOGIN` 兜底重试。
-            - **保留 `alpha.19` 全部能力**：232 处字符串方法重写为 `string.*`、保留变参 `...` 与 `_fg_unpack`、水豚服官方 1.18.1 插件库、2 个账号加密切换、主页标题「魔兽世界(水豚服)」、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
+            ### 本版关键修复（`turtle-v0.1.0-alpha.21` — 修复 `Wheel.lua:411` 与 1.12.1 模板/脚本兼容，打通手机触控轮盘）
+            - **已验证 `alpha.20` 重大突破**：`ForeverGo` 主插件 10 个文件（含 `Compat1120`/`Core`/`Line`/`Debug`/`Beacon`/`Control`/`Options`）**零报错加载**，`FrameXML.log` 完全干净，且 `ForeverGo_Touch` 已自动加载（`TouchCore.lua` / `Grid.lua` / `Slotless.lua` 全部通过）。
+            - **根治 `ForeverGo_Touch\Wheel.lua:411: attempt to index local 'icon' (a nil value)`**：
+              1. WoW 1.12.1 XML 没有 `parentKey`（只有 `$parentIcon` / `$parentCount` / `$parentHotKey` / `$parentCooldown` 等全局名），且 `SecureHandlerMouseUpDownTemplate` 不存在导致 `CreateFrame` 触发降级丢掉了 `ActionButtonTemplate`。现于 `Compat1120.lua` 剥离全部缺失的现代模板（`SecureHandlerMouseUpDownTemplate` / `SecureFrameTemplate` / `SettingsFrameTemplate` / `DialogBorderDarkTemplate` / `InsetFrameTemplate` / `SearchBoxTemplate`），并在创建动作/宠物/物品按钮时自动按 1.12.1 全局名回填 `icon`/`Count`/`HotKey`/`Name`/`Border`/`Flash`/`cooldown`/`NormalTexture`（缺失则自动创建）。
+              2. `Wheel.lua` 增加 `button.icon` 兜底创建，并在 `SetAtlas` 返回 `false` 时回退到 1.12.1 原生圆形边框 `MiniMap-TrackingBorder` 与高亮贴图 `CheckButtonHilight`，避免按钮无边框。
+            - **虚拟化 `PreClick` / `PostClick` 并补齐 2.0+ 全局 API**：WoW 1.12.1 不支持原生 `PreClick`/`PostClick` 脚本类型，现于 `Compat1120.lua` 的 `OnClick` 包装器中安全串联执行；同时补齐 `GetCursorInfo` / `IsInGroup` / `IsInRaid` / `GetNumGroupMembers` / `GetActionInfo` / `GetInventoryItemID` / `GetInventoryItemCooldown` / `GetItemIcon` / `GetQuestDifficultyColor` / `IsMounted` / `SpellCanTargetItem` / `UnitCastingInfo` / `UnitGUID` / `UnitIsGameObject` / `HasScript`。
+            - **保留 `alpha.20` 全部能力**：自动登录密码回车已实测生效、水豚服官方 1.18.1 插件库、2 个账号加密切换、主页标题「魔兽世界(水豚服)」、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256

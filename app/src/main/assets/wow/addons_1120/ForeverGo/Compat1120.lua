@@ -168,6 +168,54 @@ if not GetMouseFoci then
 		return {}
 	end
 end
+if not GetCursorInfo then GetCursorInfo = function() return nil end end
+if not IsInGroup then
+	IsInGroup = function()
+		return (GetNumPartyMembers and GetNumPartyMembers() > 0) or (GetNumRaidMembers and GetNumRaidMembers() > 0) or false
+	end
+end
+if not IsInRaid then
+	IsInRaid = function()
+		return (GetNumRaidMembers and GetNumRaidMembers() > 0) or false
+	end
+end
+if not GetNumGroupMembers then
+	GetNumGroupMembers = function()
+		if GetNumRaidMembers and GetNumRaidMembers() > 0 then return GetNumRaidMembers() end
+		if GetNumPartyMembers and GetNumPartyMembers() > 0 then return GetNumPartyMembers() + 1 end
+		return 0
+	end
+end
+if not GetActionInfo then GetActionInfo = function() return nil end end
+if not GetInventoryItemCooldown then GetInventoryItemCooldown = function() return 0, 0, 0 end end
+if not GetInventoryItemID then
+	GetInventoryItemID = function(unit, slot)
+		local link = GetInventoryItemLink and GetInventoryItemLink(unit or "player", slot)
+		if not link then return nil end
+		local _, _, id = string.find(link, "item:(%d+)")
+		return tonumber(id)
+	end
+end
+if not GetItemIcon then
+	GetItemIcon = function(id)
+		if GetItemInfo then
+			local _, _, _, _, _, _, _, _, _, tex = GetItemInfo(id)
+			return tex
+		end
+		return nil
+	end
+end
+if not GetQuestDifficultyColor then
+	GetQuestDifficultyColor = function(level)
+		if GetDifficultyColor then return GetDifficultyColor(level) end
+		return { r = 1, g = 0.82, b = 0 }
+	end
+end
+if not IsMounted then IsMounted = function() return false end end
+if not SpellCanTargetItem then SpellCanTargetItem = function() return false end end
+if not UnitCastingInfo then UnitCastingInfo = function() return nil end end
+if not UnitGUID then UnitGUID = function() return nil end end
+if not UnitIsGameObject then UnitIsGameObject = function() return false end end
 if not RegisterStateDriver then RegisterStateDriver = function() end end
 if not UnregisterStateDriver then UnregisterStateDriver = function() end end
 if not CreateColor then
@@ -650,24 +698,60 @@ local function _fg_exec_secure(btn)
 end
 
 -- Strip modern templates unsupported by WoW 1.12.1 CreateFrame.
+local _FG_SKIP_TEMPLATES = {
+	BackdropTemplate = true,
+	SecureActionButtonTemplate = true,
+	SecureHandlerStateTemplate = true,
+	SecureHandlerClickTemplate = true,
+	SecureHandlerMouseUpDownTemplate = true,
+	SecureUnitButtonTemplate = true,
+	SecureHandlerBaseTemplate = true,
+	SecureFrameTemplate = true,
+	UIPanelButtonNoTooltipTemplate = true,
+	SettingsFrameTemplate = true,
+	DialogBorderDarkTemplate = true,
+	InsetFrameTemplate = true,
+	SearchBoxTemplate = true,
+}
+
 local function _fg_clean_template(tpl)
 	if not tpl or tpl == "" then return nil end
 	local keep = {}
 	local part
 	for part in string.gfind(tostring(tpl), "[^,%s]+") do
-		if part ~= "BackdropTemplate"
-			and part ~= "SecureActionButtonTemplate"
-			and part ~= "SecureHandlerStateTemplate"
-			and part ~= "SecureHandlerClickTemplate"
-			and part ~= "SecureUnitButtonTemplate"
-			and part ~= "SecureHandlerBaseTemplate"
-			and part ~= "UIPanelButtonNoTooltipTemplate"
-		then
+		if not _FG_SKIP_TEMPLATES[part] then
 			table.insert(keep, part)
 		end
 	end
 	if table.getn(keep) == 0 then return nil end
 	return table.concat(keep, ", ")
+end
+
+-- In WoW 1.12.1 XML templates have no `parentKey`, only `$parentIcon`, `$parentCount`, etc. globals.
+local function _fg_wire_button_keys(frame, name, template)
+	if not (template and (string.find(template, "ActionButtonTemplate", 1, 1) or string.find(template, "PetActionButtonTemplate", 1, 1) or string.find(template, "ItemButtonTemplate", 1, 1))) then
+		return
+	end
+	local prefix = (type(name) == "string" and name ~= "") and name or nil
+	if prefix then
+		if not frame.icon then frame.icon = getglobal(prefix .. "Icon") or getglobal(prefix .. "IconTexture") end
+		if not frame.Count then frame.Count = getglobal(prefix .. "Count") end
+		if not frame.HotKey then frame.HotKey = getglobal(prefix .. "HotKey") end
+		if not frame.Name then frame.Name = getglobal(prefix .. "Name") end
+		if not frame.Border then frame.Border = getglobal(prefix .. "Border") end
+		if not frame.Flash then frame.Flash = getglobal(prefix .. "Flash") end
+		if not frame.cooldown then frame.cooldown = getglobal(prefix .. "Cooldown") end
+		if not frame.NormalTexture then frame.NormalTexture = getglobal(prefix .. "NormalTexture") end
+	end
+	if not frame.NormalTexture and frame.GetNormalTexture then frame.NormalTexture = frame:GetNormalTexture() end
+	if not frame.PushedTexture and frame.GetPushedTexture then frame.PushedTexture = frame:GetPushedTexture() end
+	if not frame.HighlightTexture and frame.GetHighlightTexture then frame.HighlightTexture = frame:GetHighlightTexture() end
+	if not frame.CheckedTexture and frame.GetCheckedTexture then frame.CheckedTexture = frame:GetCheckedTexture() end
+	if not frame.icon then frame.icon = frame:CreateTexture(nil, "ARTWORK") end
+	if not frame.cooldown then
+		local ok, cd = pcall(_orig_CreateFrame, "Cooldown", nil, frame, "CooldownFrameTemplate")
+		if ok and cd then frame.cooldown = cd end
+	end
 end
 
 local function _fg_dummy_anim()
@@ -838,6 +922,13 @@ local function _fg_apply_frame_shims(frame)
 	if not frame.SetMaxDebuffs then frame.SetMaxDebuffs = _fg_noop end
 	if not frame.SetHorizontalScroll then frame.SetHorizontalScroll = _fg_noop end
 	if not frame.GetHorizontalScroll then frame.GetHorizontalScroll = _fg_zero end
+	if not frame.HasScript then
+		frame.HasScript = function(self, kind)
+			if kind == "PreClick" or kind == "PostClick" then return true end
+			local ok = pcall(self.GetScript, self, kind)
+			return ok
+		end
+	end
 end
 
 local function _fg_wrap_region(obj)
@@ -884,26 +975,46 @@ local function _fg_wrap_frame(frame, isSecureBtn)
 	if not frame.SetScale then frame.SetScale = function() end end
 	_fg_apply_frame_shims(frame)
 
-	-- Wrap SetScript so modern (self, event, ...) / (self, elapsed) / (self, button) handlers receive Lua 5.0 globals.
+	-- Wrap SetScript so modern (self, event, ...) / (self, elapsed) / (self, button) handlers receive Lua 5.0 globals,
+	-- and virtualize PreClick / PostClick (absent in WoW 1.12.1) around OnClick.
 	local origSetScript = frame.SetScript
 	local origGetScript = frame.GetScript
 	if origSetScript then
 		frame.__fg_scripts = {}
+		local function _fg_install_click(self)
+			local s = self.__fg_scripts
+			local pre, userFn, post = s["PreClick"], s["OnClick"], s["PostClick"]
+			return pcall(origSetScript, self, "OnClick", function()
+				if pre then pcall(pre, this, arg1, arg2) end
+				if isSecureBtn then _fg_exec_secure(this) end
+				if userFn then userFn(this, arg1, arg2) end
+				if post then pcall(post, this, arg1, arg2) end
+			end)
+		end
 		frame.SetScript = function(self, kind, fn)
 			self.__fg_scripts[kind] = fn
-			if isSecureBtn and kind == "OnClick" then
-				local userFn = fn
-				return origSetScript(self, kind, function()
-					_fg_exec_secure(self)
-					if userFn then userFn(this, arg1, arg2) end
-				end)
+			if kind == "OnClick" or kind == "PreClick" or kind == "PostClick" then
+				return _fg_install_click(self)
 			end
-			if fn == nil then return origSetScript(self, kind, nil) end
-			return origSetScript(self, kind, _fg_wrap_script(kind, fn))
+			if fn == nil then return pcall(origSetScript, self, kind, nil) end
+			return pcall(origSetScript, self, kind, _fg_wrap_script(kind, fn))
+		end
+		frame.GetScript = function(self, kind)
+			if self.__fg_scripts and self.__fg_scripts[kind] ~= nil then return self.__fg_scripts[kind] end
+			if kind == "PreClick" or kind == "PostClick" then return nil end
+			if origGetScript then
+				local ok, res = pcall(origGetScript, self, kind)
+				if ok then return res end
+			end
+			return nil
 		end
 		frame.HookScript = function(self, kind, fn)
 			if type(fn) ~= "function" then return end
-			local prev = self.__fg_scripts and self.__fg_scripts[kind] or (origGetScript and origGetScript(self, kind))
+			local prev = self.__fg_scripts and self.__fg_scripts[kind]
+			if not prev and kind ~= "PreClick" and kind ~= "PostClick" and origGetScript then
+				local ok, res = pcall(origGetScript, self, kind)
+				if ok then prev = res end
+			end
 			if prev then
 				return self:SetScript(kind, function(...)
 					local a = arg or {}
@@ -914,7 +1025,7 @@ local function _fg_wrap_frame(frame, isSecureBtn)
 			return self:SetScript(kind, fn)
 		end
 		if isSecureBtn then
-			origSetScript(frame, "OnClick", function() _fg_exec_secure(this) end)
+			_fg_install_click(frame)
 		end
 	end
 
@@ -947,7 +1058,9 @@ if _orig_CreateFrame then
 			ok, res = pcall(_orig_CreateFrame, frameType, name, parent)
 			f = ok and res or _orig_CreateFrame("Frame", name, parent)
 		end
-		return _fg_wrap_frame(f, isSecure)
+		f = _fg_wrap_frame(f, isSecure)
+		_fg_wire_button_keys(f, name, template)
+		return f
 	end
 end
 

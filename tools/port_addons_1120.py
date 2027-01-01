@@ -428,6 +428,18 @@ def transpile_lua(code, addon_name):
             'ns.Listen("PLAYER_LOGIN", function()\n\tif not loadedAddon then\n\t\tloadMode(bootKind())\n\t\tif ns.db then ns.Fire("FWT_READY") end\n\tend',
             1,
         )
+    # 10. In Wheel.lua on 1.12.1, guarantee `button.icon` exists and give classic ring/selected textures when SetAtlas returns false.
+    if addon_name == "ForeverGo_Touch" and "function Slot.SkinAction(button)" in text:
+        text = text.replace(
+            'local icon = button.icon',
+            'local icon = button.icon or button:CreateTexture(nil, "ARTWORK"); button.icon = icon',
+            1,
+        )
+        text = text.replace(
+            '\t\ts.border:SetAtlas(OLD_RING)\n\t\ts.selected:SetAtlas("talents-node-circle-red")',
+            '\t\tif not s.border:SetAtlas(OLD_RING) then s.border:SetTexture([[Interface\\Minimap\\MiniMap-TrackingBorder]]) end\n\t\tif not s.selected:SetAtlas("talents-node-circle-red") then s.selected:SetTexture([[Interface\\Buttons\\CheckButtonHilight]]); s.selected:SetBlendMode("ADD") end',
+            1,
+        )
     return text
 
 
