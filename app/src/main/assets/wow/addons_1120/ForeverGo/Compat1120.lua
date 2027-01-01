@@ -558,8 +558,10 @@ if not CreateColor then
 		}
 	end
 end
--- WoW 1.12.1 caps Lua addon memory at 48 MB by default, which causes pfQuest/pfQuest-turtle to trigger an out-of-memory dialog.
-if SetCVar then pcall(SetCVar, "scriptMemory", "0") end
+-- NOTE: WoW 1.12.1 does not implement the "scriptMemory" CVar; calling SetCVar("scriptMemory", "0")
+-- silently fails (pcall swallows it) and does not raise the 48 MB add-on memory cap.
+-- pfQuest / pfQuest-turtle have been removed from the FULL-UI bundle in addon-v22 to avoid
+-- AddOn-loading stalls and OOM on 1.12.1.
 
 if not SOUNDKIT then SOUNDKIT = {} end
 -- Populate common Retail SOUNDKIT constants with WoW 1.12.1 sound strings (fixes ModernSpellBook PlaySound(nil) abort).

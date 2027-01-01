@@ -130,3 +130,18 @@
    - 可打一版最终双 APK（如 `turtle-v0.1.0-alpha.40`）将定版 `addons_1120` 固化进双包。
    - 清理 `scratch/` 下临时解压目录与报告 zip。
    - 提醒用户轮换/撤销此前使用过的 GitHub PAT。
+
+### 卡载入进度条诊断（报告包 20270102-063719，非代码改动）
+  - 用户上传 `ForeverGo-report-20270102-063719.zip`，已解压分析并写入 `卡载入诊断.md`（工作区根目录）。
+  - **时间线结论**：01-01 22:45 启动成功 → 22:51 起卡载入（22:51、01-02 06:34、06:35 三次均 "no exit recorded"）；v20 发布于 23:06、v21 发布于 06:41，都晚于首次卡住 → **与 v20/v21 技能圈修复无关**，对应 v19 的 FULL-UI 整合包（首次打包 pfQuest/pfQuest-turtle/SUCC-bag/SortBags）。
+  - 证据：fps 恒 75.1、应用主线程空闲、AutoLogin 输入成功、无新 Errors 崩溃；`Last beacon: none`（插件 UI 从未输出）；FrameXML.log 停在 `Error loading Interface\AddOns\ShaguPlates\libs\libpredict.lua` 与 4 次 `Couldn't find inherited node: ItemButtonTemplate`，之后再无 Loading add-on 行。
+  - 最可能根因：FULL-UI 第三方插件在 1.12.1 AddOn 载入阶段挂起，首要 pfQuest/pfQuest-turtle 大数据库（v19 的 `SetCVar("scriptMemory","0")` 在 1.12.1 无效），次要 ShaguPlates master 版 `init/libs.xml` 引用缺失文件。
+  - 已验证自身代码：`luac5.0 -p` 全量通过；Lua 5.0 模拟按 toc 加载 `ForeverGo.toc` 全 10 文件无运行期错误；Touch 的加载失败全是模拟环境缺 API。
+  - 待用户做二分验证：只用轻量包 `ForeverGo-addon-v21.zip` 启动 → 正常则确认第三方包问题；之后可改构建工作流固定/剔除 pfQuest 与 ShaguPlates 版本。
+
+### addon-v22（修复 1.12.1 卡载入进度条并发布）
+  - `.github/workflows/build-addon-zip.yml`：FULL-UI bundle 剔除 v19 引入的 5 个不稳定第三方插件（`pfQuest`、`pfQuest-turtle`、`ShaguPlates`、`SUCC-bag`、`SortBags`），只保留已验证的 ForeverGo 4 件套 + `DragonflightUI-Reforged` + `ModernSpellBook` + `ModernMapMarkers`；发布说明同步更新并提示清空旧第三方目录。
+  - 构建期语法校验由 `luac5.4 -p` 升级为真实 Lua 5.0.3 `luac5.0 -p`（与 1.12.1 客户端一致），避免 5.4 放过 5.0 非法语法导致真机加载失败。
+  - `Compat1120.lua`：删除 1.12.1 无效的 `SetCVar("scriptMemory", "0")`（pcall 静默吞掉，无法解除 48 MB 上限）。
+  - 验证：55 个 Lua 文件全量 `luac 5.0.3 -p` 通过；workflow YAML 解析通过；本地打包 `ForeverGo-addon-addon-v22.zip`（87 files，408 KB）。
+
