@@ -143,33 +143,47 @@ jobs:
             echo "::warning::CAPYBARA_DEBUG_KEYSTORE_BASE64 secret is not set; using an ephemeral debug keystore (upgrades will show signature mismatch -7)."
           fi
 
-      - name: Build ForeverGo Dev APK
+      - name: Build ForeverGo Dev APKs (default + com.seayoo.ggd)
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          mkdir -p dist
           # Derive monotonically increasing versionCode from run number + readable versionName from TAG.
           CAPY_VER_CODE=$((300 + GITHUB_RUN_NUMBER))
           VER_NAME="${TAG#capy-v}"
           VER_NAME="${VER_NAME#turtle-v}"
+          if [[ "$TAG" == turtle-* ]]; then
+            BASE_NAME="ForeverGo-Turtle-$TAG"
+          else
+            BASE_NAME="ForeverGo-Capybara-$TAG"
+          fi
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+
+          # 1) Default package name: app.wowforeverytouch.dev
           ./gradlew --no-daemon -Pdev \
             -PforeverGoRepo="${{ github.repository }}" \
             -PcapyVersionName="$VER_NAME" \
             -PcapyVersionCode="$CAPY_VER_CODE" \
             :app:assembleModernDebug
+          APK_DEFAULT="$BASE_NAME-debug.apk"
+          cp app/build/outputs/apk/modern/debug/app-modern-debug.apk "dist/$APK_DEFAULT"
+          "$AAPT" dump badging "dist/$APK_DEFAULT" | grep -E "^package:" || true
+          "$APKSIGNER" verify --print-certs "dist/$APK_DEFAULT" | grep -E "Signer #1 certificate SHA-256" || true
+          (cd dist && sha256sum "$APK_DEFAULT" > "$APK_DEFAULT.sha256")
 
-      - name: Package APK, checksum, and addon zip
-        run: |
-          mkdir -p dist
-          if [[ "$TAG" == turtle-* ]]; then
-            APK="ForeverGo-Turtle-$TAG-debug.apk"
-          else
-            APK="ForeverGo-Capybara-$TAG-debug.apk"
-          fi
-          cp app/build/outputs/apk/modern/debug/app-modern-debug.apk "dist/$APK"
-          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
-          "$AAPT" dump badging "dist/$APK" | grep -E "^package:" || true
-          "$APKSIGNER" verify --print-certs "dist/$APK" | grep -E "Signer #1 certificate SHA-256" || true
-          (cd dist && sha256sum "$APK" > "$APK.sha256")
+          # 2) Custom package name: com.seayoo.ggd
+          ./gradlew --no-daemon -Pdev \
+            -PforeverGoRepo="${{ github.repository }}" \
+            -PcapyVersionName="$VER_NAME" \
+            -PcapyVersionCode="$CAPY_VER_CODE" \
+            -PcapyAppId="com.seayoo.ggd" \
+            :app:assembleModernDebug
+          APK_CUSTOM="$BASE_NAME-com.seayoo.ggd-debug.apk"
+          cp app/build/outputs/apk/modern/debug/app-modern-debug.apk "dist/$APK_CUSTOM"
+          "$AAPT" dump badging "dist/$APK_CUSTOM" | grep -E "^package:" || true
+          "$APKSIGNER" verify --print-certs "dist/$APK_CUSTOM" | grep -E "Signer #1 certificate SHA-256" || true
+          (cd dist && sha256sum "$APK_CUSTOM" > "$APK_CUSTOM.sha256")
+
           (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing)
           ls -lh dist/
 
@@ -188,11 +202,12 @@ jobs:
           make_latest: "true"
           fail_on_unmatched_files: true
           body: |
-            面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `com.seayoo.ggd`）。
+            面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`），**同版提供两个包名**：
+            - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
+            - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.28` — 更改 APK 包名为 `com.seayoo.ggd`）
-            - **包名已更改为 `com.seayoo.ggd`**（去掉了 `-capy` 构建的 `.dev` 后缀；`FileProvider` / `migration` / `control` authorities 与权限均通过 `${applicationId}` 自动同步）。
-            - **注意**：由于包名变更，本版**无法覆盖安装**旧的 `app.wowforeverytouch.dev`，会作为独立应用安装；**共享存储里的游戏客户端文件（如 `/storage/emulated/0/Capybara 1.18.1`）不受影响**，打开新包后重新选择目录并填写账号即可。
+            ### 本版变更（`turtle-v0.1.0-alpha.29` — 双包发布：`app.wowforeverytouch.dev` + `com.seayoo.ggd`）
+            - 新增 Gradle 可选参数 `-PcapyAppId`，同一 Release 自动打出默认包与 `com.seayoo.ggd` 定制包（均使用固定签名 `306862f7...`；`FileProvider` / `migration` / `control` authorities 与权限均通过 `${applicationId}` 自动同步）。
             - **保留 `alpha.27` 全部修复与功能**：虚拟摇杆 `W/A/S/D` 移动、修复 `Wheel.lua:1131` 全部 16 处单参数 `SetPoint`、`Beacon` 1:1 解码、自动登录输密码回车、4 张深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、19 个 WoW 2.0+ 全局 API 桩、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
