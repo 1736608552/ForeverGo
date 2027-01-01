@@ -752,6 +752,14 @@ local function _fg_wire_button_keys(frame, name, template)
 		local ok, cd = pcall(_orig_CreateFrame, "Cooldown", nil, frame, "CooldownFrameTemplate")
 		if ok and cd then frame.cooldown = cd end
 	end
+	-- Always wrap XML-created child regions/frames so AddMaskTexture / SetShown / SetSize / SetAtlas exist on 1.12.1!
+	local rkeys = { "icon", "Count", "HotKey", "Name", "Border", "Flash", "NormalTexture", "PushedTexture", "HighlightTexture", "CheckedTexture" }
+	local i
+	for i = 1, table.getn(rkeys) do
+		local k = rkeys[i]
+		if frame[k] then _fg_wrap_region(frame[k]) end
+	end
+	if frame.cooldown then _fg_wrap_frame(frame.cooldown, false) end
 end
 
 local function _fg_dummy_anim()
@@ -774,6 +782,7 @@ end
 
 local function _fg_dummy_mask()
 	return {
+		GetObjectType = function() return "MaskTexture" end,
 		SetTexture = function() end, SetPoint = function() end, ClearAllPoints = function() end,
 		SetAllPoints = function() end, SetSize = function() end, SetWidth = function() end,
 		SetHeight = function() end, Show = function() end, Hide = function() end,
@@ -931,7 +940,7 @@ local function _fg_apply_frame_shims(frame)
 	end
 end
 
-local function _fg_wrap_region(obj)
+function _fg_wrap_region(obj)
 	if not obj or type(obj) ~= "table" then return obj end
 	if obj.__fg_wrapped_region then return obj end
 	obj.__fg_wrapped_region = 1
@@ -951,7 +960,7 @@ local function _fg_wrap_script(kind, fn)
 	return function() fn(this, arg1, arg2, arg3, arg4) end
 end
 
-local function _fg_wrap_frame(frame, isSecureBtn)
+function _fg_wrap_frame(frame, isSecureBtn)
 	if not frame or type(frame) ~= "table" then return frame end
 	if frame.__fg_wrapped then return frame end
 	frame.__fg_wrapped = 1

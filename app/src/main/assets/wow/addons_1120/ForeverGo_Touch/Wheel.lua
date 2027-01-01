@@ -146,7 +146,7 @@ function Slot.Skin(owner, icon)
 	local box = owner:CreateTexture(nil, "BACKGROUND", nil, -8)
 	box:SetPoint("CENTER", owner, "CENTER", 0, 0)
 	s.box = box
-	s.icon = icon or owner:CreateTexture(nil, "ARTWORK")
+	s.icon = (_fg_wrap_region and icon) and _fg_wrap_region(icon) or icon or owner:CreateTexture(nil, "ARTWORK")
 	s.mask = owner:CreateMaskTexture()
 	s.shadow = owner:CreateTexture(nil, "BACKGROUND", nil, -7)
 	s.backdrop = owner:CreateTexture(nil, "BACKGROUND", nil, -6)
@@ -406,11 +406,12 @@ function Slot.SkinAction(button)
 	end
 	local overlay = button.TextOverlayContainer
 	local hotkey, count = button.HotKey or (overlay and overlay.HotKey), button.Count or (overlay and overlay.Count)
-	local icon = button.icon or button:CreateTexture(nil, "ARTWORK"); button.icon = icon
+	local icon = button.icon or button:CreateTexture(nil, "ARTWORK"); if _fg_wrap_region then _fg_wrap_region(icon) end; button.icon = icon
 	if button.IconMask then icon:RemoveMaskTexture(button.IconMask) end
 	icon:SetTexCoord(0, 1, 0, 1)
 	local s = Slot.Skin(button, icon)
 	s.action = true
+	if hotkey and _fg_wrap_region then _fg_wrap_region(hotkey) end
 	if hotkey then
 		hotkey:SetSize(DOT_W, DOT_H)
 		hotkey:SetJustifyH("CENTER")
@@ -418,6 +419,7 @@ function Slot.SkinAction(button)
 		if font and size then hotkey:SetFont(font, size * DOT_SCALE, flags) end
 		s.dot = hotkey
 	end
+	if count and _fg_wrap_region then _fg_wrap_region(count) end
 	if count then
 		count:ClearAllPoints()
 		count:SetPoint("BOTTOMRIGHT", s.box, "BOTTOMRIGHT", -5, 5)
@@ -438,6 +440,7 @@ function Slot.SkinAction(button)
 			inset(button.SpellHighlightTexture, s.box, 0)
 		end
 	end
+	if button.Flash and _fg_wrap_region then _fg_wrap_region(button.Flash) end
 	if button.Flash then
 		button.Flash:AddMaskTexture(s.mask)
 		inset(button.Flash, s.box, 0)

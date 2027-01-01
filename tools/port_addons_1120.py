@@ -428,11 +428,32 @@ def transpile_lua(code, addon_name):
             'ns.Listen("PLAYER_LOGIN", function()\n\tif not loadedAddon then\n\t\tloadMode(bootKind())\n\t\tif ns.db then ns.Fire("FWT_READY") end\n\tend',
             1,
         )
-    # 10. In Wheel.lua on 1.12.1, guarantee `button.icon` exists and give classic ring/selected textures when SetAtlas returns false.
+    # 10. In Wheel.lua on 1.12.1, guarantee `button.icon` exists, wrap XML regions via _fg_wrap_region,
+    #     and give classic ring/selected textures when SetAtlas returns false.
     if addon_name == "ForeverGo_Touch" and "function Slot.SkinAction(button)" in text:
         text = text.replace(
+            's.icon = icon or owner:CreateTexture(nil, "ARTWORK")',
+            's.icon = (_fg_wrap_region and icon) and _fg_wrap_region(icon) or icon or owner:CreateTexture(nil, "ARTWORK")',
+            1,
+        )
+        text = text.replace(
             'local icon = button.icon',
-            'local icon = button.icon or button:CreateTexture(nil, "ARTWORK"); button.icon = icon',
+            'local icon = button.icon or button:CreateTexture(nil, "ARTWORK"); if _fg_wrap_region then _fg_wrap_region(icon) end; button.icon = icon',
+            1,
+        )
+        text = text.replace(
+            'if hotkey then',
+            'if hotkey and _fg_wrap_region then _fg_wrap_region(hotkey) end\n\tif hotkey then',
+            1,
+        )
+        text = text.replace(
+            'if count then',
+            'if count and _fg_wrap_region then _fg_wrap_region(count) end\n\tif count then',
+            1,
+        )
+        text = text.replace(
+            'if button.Flash then',
+            'if button.Flash and _fg_wrap_region then _fg_wrap_region(button.Flash) end\n\tif button.Flash then',
             1,
         )
         text = text.replace(
