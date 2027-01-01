@@ -80,7 +80,7 @@ local UPRIGHT = {
 
 -- def's place upright. saved: its place on the other screen, of which only whether it shows and its shape count.
 function ns.UprightPlace(def, saved)
-	local quick, key = def.id:match("^quick:(%d+)$"), def.id:match("^key:(.+)$")
+	local quick, key = string.match(def.id, "^quick:(%d+)$"), string.match(def.id, "^key:(.+)$")
 	local place
 	if quick then
 		local r, i = rows(), tonumber(quick) - 1
@@ -183,7 +183,7 @@ local function record()
 	for _, def in ipairs(ns.Elements()) do
 		local frame = def.frame
 		local held = not def.blizz and def.id ~= "quests" and not (grid and frame == Wheel.header)
-		if held then keep(frame, grid and frame.fgOnGrid and frame.fgRule or (frame == Wheel.header or def.id:find("^target:")) and off or nil) end
+		if held then keep(frame, grid and frame.fgOnGrid and frame.fgRule or (frame == Wheel.header or string.find(def.id, "^target:")) and off or nil) end
 	end
 	-- Closer together upright.
 	for i = 1, _fg_len(ns.Buttons.stanceForms()) do keep(_G["ForeverywhereTouchStance" .. i], nil, true) end

@@ -72,7 +72,7 @@ end
 
 function Grid.TellLost(lost)
 	if lost == 1 then return ns.Print("One button had no room on the grid. In Edit Mode, tap an empty place to add it.") end
-	if lost > 1 then ns.Print(("%d buttons had no room on the grid. In Edit Mode, tap an empty place to add them."):format(lost)) end
+	if lost > 1 then ns.Print(string.format(("%d buttons had no room on the grid. In Edit Mode, tap an empty place to add them."), lost)) end
 end
 
 -- Version 2: two pages of 24 ("Rows") or four of 12 ("Small"), without bags. A new grid with its places and spells as they are, and bags on

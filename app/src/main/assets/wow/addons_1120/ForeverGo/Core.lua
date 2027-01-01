@@ -122,8 +122,8 @@ local handlers, eventFrame = {}, CreateFrame("Frame")
 -- Each error goes to the chat once per login; the debug log has all of them.
 local told = {}
 
-local function run(fn )
-	local ok, err = pcall(fn, unpack(arg))
+local function run(fn, ...)
+	local ok, err = pcall(fn, unpack(arg or {}))
 	if ok then return end
 
 	local text = tostring(err)
@@ -134,25 +134,25 @@ local function run(fn )
 	if ns.debugOn then ns.DebugError(err) end
 end
 
-function ns.Fire(msg )
+function ns.Fire(msg, ...)
 	local list = handlers[msg]
 	if not list then return end
 
-	for i = 1, _fg_len(list) do run(list[i], unpack(arg)) end
+	for i = 1, _fg_len(list) do run(list[i], unpack(arg or {})) end
 end
 
 function ns.Listen(event, fn)
 	if not handlers[event] then
 		handlers[event] = {}
 		local valid = not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event)
-		if not event:find("^FWT_") and valid then eventFrame:RegisterEvent(event) end
+		if not string.find(event, "^FWT_") and valid then eventFrame:RegisterEvent(event) end
 	end
 	local list = handlers[event]
 	list[_fg_len(list) + 1] = fn
 	if event == "FWT_READY" and ns.db then run(fn) end
 end
 
-eventFrame:SetScript("OnEvent", function(_, event ) ns.Fire(event, unpack(arg)) end)
+eventFrame:SetScript("OnEvent", function(_, event, ...) ns.Fire(event, unpack(arg or {})) end)
 
 local function overrides()
 	local saved = ns.db and ns.db.overrides
@@ -279,11 +279,11 @@ local function loadMode(mode)
 	loadedAddon = modeAddon(mode)
 	local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
 	local ok, loaded, reason = pcall(load, loadedAddon)
-	if not (ok and loaded) then return ns.Print(("%s did not load: %s"):format(loadedAddon, tostring(ok and reason or loaded))) end
+	if not (ok and loaded) then return ns.Print(string.format(("%s did not load: %s"), loadedAddon, tostring(ok and reason or loaded))) end
 	if mode ~= "touch" or not app.fishing then return end
 
 	ok, loaded, reason = pcall(load, "ForeverGo_Fishing")
-	if not (ok and loaded) then ns.Print(("ForeverGo_Fishing did not load: %s"):format(tostring(ok and reason or loaded))) end
+	if not (ok and loaded) then ns.Print(string.format(("ForeverGo_Fishing did not load: %s"), tostring(ok and reason or loaded))) end
 end
 
 local waiting, order = {}, {}
@@ -533,7 +533,7 @@ local KEY_WAIT, FRESH = 5, 10
 local loadedAt
 
 local function lookAtWindow(why)
-	if ns.debugOn then ns.Debug("screen", ("window looked at, %s, size before %dx%d"):format(why, GetPhysicalScreenSize())) end
+	if ns.debugOn then ns.Debug("screen", string.format(("window looked at, %s, size before %dx%d"), why, GetPhysicalScreenSize())) end
 	UpdateWindow()
 end
 
@@ -614,8 +614,8 @@ function ns.Status()
 	local interact = yes(UnitExists, "softinteract") == "yes" and "yes" or yes(UnitIsGameObject, "softinteract")
 
 	return {
-		("ForeverGo %s · %s · heartbeat %s · style %s"):format(version, ns.Session() and "active" or "off", age, style),
-		("soft enemy %s · interact %s · friend %s · kind %s"):format(soft("softenemy"), interact, soft("softfriend"), ns.Context and ns.Context.Kind() or "-"),
-		("Edit Mode layout: %s"):format(ns.LayoutName and ns.LayoutName() or "n/a"),
+		string.format(("ForeverGo %s · %s · heartbeat %s · style %s"), version, ns.Session() and "active" or "off", age, style),
+		string.format(("soft enemy %s · interact %s · friend %s · kind %s"), soft("softenemy"), interact, soft("softfriend"), ns.Context and ns.Context.Kind() or "-"),
+		string.format(("Edit Mode layout: %s"), ns.LayoutName and ns.LayoutName() or "n/a"),
 	}
 end

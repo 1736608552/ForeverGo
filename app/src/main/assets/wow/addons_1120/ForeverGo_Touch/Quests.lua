@@ -42,12 +42,12 @@ ns.Quests = api
 
 local function dp(v) return v * TRACKER_W / TRACKER_DP end
 
-local function pass(ok ) if ok then return unpack(arg) end end
+local function pass(ok, ...) if ok then return unpack(arg or {}) end end
 
-local function call(fn )
+local function call(fn, ...)
 	if type(fn) ~= "function" then return nil end
 
-	return pass(pcall(fn, unpack(arg)))
+	return pass(pcall(fn, unpack(arg or {})))
 end
 
 local function hasAtlas(name) return C_Texture and C_Texture.GetAtlasInfo and type((call(C_Texture.GetAtlasInfo, name))) == "table" end
@@ -562,7 +562,7 @@ local function layout(list)
 		row.item = button or nil
 		if button then
 			used = used + 1
-			local id = tostring(quest.item.link):match("item:(%d+)")
+			local id = string.match(tostring(quest.item.link), "item:(%d+)")
 			button:SetAttribute("item", id and ("item:" .. id) or quest.item.link)
 			button.icon:SetTexture(quest.item.texture)
 			button:ClearAllPoints()

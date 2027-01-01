@@ -15,11 +15,11 @@ end
 
 SLASH_FWTOUCH1 = "/fwtouch"
 SlashCmdList.FWTOUCH = function(msg)
-	if (msg or ""):lower():match("^%s*rail") then
+	if string.match(string.lower((msg or "")), "^%s*rail") then
 		for _, line in ipairs(ns.Buttons and ns.Buttons.RailDebug and ns.Buttons.RailDebug() or {}) do print(line) end
 		return
 	end
-	if (msg or ""):lower():match("^%s*party") then return ns.HudPartyDebug and ns.HudPartyDebug() end
+	if string.match(string.lower((msg or "")), "^%s*party") then return ns.HudPartyDebug and ns.HudPartyDebug() end
 	for _, binding in ipairs(BINDINGS) do
 		print(binding[1] .. " = " .. (GetBindingAction(binding[1], true) or ""))
 	end

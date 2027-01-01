@@ -141,7 +141,7 @@ local function printTail(tag, list, text)
 	for i = math.max(1, _fg_len(list) - 4), _fg_len(list) do say(tag .. ": " .. text(list[i])) end
 end
 
-local function scaleText() return ("%.0f%%"):format(ns.Get("windowScale") * 100) end
+local function scaleText() return string.format(("%.0f%%"), ns.Get("windowScale") * 100) end
 
 local function status()
 	for _, line in ipairs(ns.Status()) do say(line) end
@@ -169,14 +169,14 @@ end
 -- Percent of the size that fits. 3 and below is the older way to type it: 1 was the smallest, 2.4 the largest.
 local function setScale(arg)
 	local value = tonumber(arg)
-	if not value then return say(("scale <%.0f-100>"):format(ns.WINDOW_SCALE_MIN * 100)) end
+	if not value then return say(string.format(("scale <%.0f-100>"), ns.WINDOW_SCALE_MIN * 100)) end
 
 	ns.Set("windowScale", math.max(ns.WINDOW_SCALE_MIN, math.min(1, value <= 3 and value or value / 100)))
 	say("windowScale " .. scaleText())
 end
 
 local function handle(input)
-	local cmd, rest = (input or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
+	local cmd, rest = string.match(string.lower((input or "")), "^%s*(%S*)%s*(.-)%s*$")
 	if cmd == "" then
 		if ns.Hub then return ns.Hub.Open() end
 

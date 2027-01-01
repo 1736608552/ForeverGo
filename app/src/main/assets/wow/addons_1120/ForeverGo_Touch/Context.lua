@@ -34,10 +34,10 @@ function Context.Resolve(v)
 end
 
 -- In combat these can answer secret values or refuse an addon: either reads as false, so the list falls to the attack icon.
-local function read(fn )
+local function read(fn, ...)
 	if not fn then return false end
 
-	local ok, v = pcall(fn, unpack(arg))
+	local ok, v = pcall(fn, unpack(arg or {}))
 	if not ok or ns.Slot.Secret(v) then return false end
 
 	return v
@@ -236,7 +236,7 @@ end
 -- stays as it is; the Context icon stays ours. A mouse or touch click acts only on release (SecureActionButton_OnClick), so
 -- press and release both go in that one macro: Blizzard's hold click handler reads it as a tap (its 0.5 s hold-to-loot is lost).
 local BLIZZARD_ADDON, BLIZZARD_BUTTON = "Blizzard_GamepadActionBars", "GamepadMainActionBarFramePageUnitTopCenteredAnchorTopBarActionButton5"
-Context.BLIZZARD_MACRO = ("/click %s LeftButton 1\n/click %s LeftButton 0"):format(BLIZZARD_BUTTON, BLIZZARD_BUTTON)
+Context.BLIZZARD_MACRO = string.format(("/click %s LeftButton 1\n/click %s LeftButton 0"), BLIZZARD_BUTTON, BLIZZARD_BUTTON)
 
 local function applyBlizzard()
 	if not main.SetAttribute then return end

@@ -94,8 +94,8 @@ ns.Hub.AddPage("app", { title = "App link", icon = "Interface\\AddOns\\ForeverGo
 	local screen = type(app.screen) == "table" and app.screen or {}
 	ui.Section("Session")
 	ui.Info("Mode", function() return ns.SessionMode and ns.SessionMode() or ns.Session() and "Touch" or "Controller or desktop" end)
-	ui.Info("App settings", function() return ("v%s, stamp %s"):format(tostring(app.v or 3), tostring(app.stamp or 0)) end)
-	ui.Info("Screen", function() return ("%sx%s, %s"):format(tostring(screen.w or "?"), tostring(screen.h or "?"), tostring(screen.density or "?")) end)
+	ui.Info("App settings", function() return string.format(("v%s, stamp %s"), tostring(app.v or 3), tostring(app.stamp or 0)) end)
+	ui.Info("Screen", function() return string.format(("%sx%s, %s"), tostring(screen.w or "?"), tostring(screen.h or "?"), tostring(screen.density or "?")) end)
 	ui.Info("Beacon", function() return ns.BeaconBits and ns.BeaconBits() or "-" end)
 
 	ui.Section("Touch controls")

@@ -33,24 +33,24 @@ local function plain(v)
 end
 
 -- As text: GetTime() is the phone's uptime, and the game's %d refuses numbers from 2^31, which is 24.9 days.
-local function ms() return ("%.0f"):format(math.floor(GetTime() * 1000)) end
+local function ms() return string.format(("%.0f"), math.floor(GetTime() * 1000)) end
 
 -- The log must never show the player an error: what fails in here is written down once and goes no further.
 local failed
 local function quiet(fn)
-	return function()
-		local ok, err = pcall(fn, unpack(arg))
+	return function(...)
+		local ok, err = pcall(fn, unpack(arg or {}))
 		if ok or failed then return end
 
 		failed, last = true, last + 1
 		-- No time, as the clock may be what failed: the app takes its own.
-		queue[last] = "? log E the log itself failed: " .. plain(err):gsub("%c", " "):sub(1, LINE_MAX)
+		queue[last] = "? log E the log itself failed: " .. string.sub(string.gsub(plain(err), "%c", " "), 1, LINE_MAX)
 	end
 end
 
 local write = quiet(function(part, text, level, private)
-	text = plain(text):gsub("%s*\n%s*", " < "):gsub("%c", " "):sub(1, LINE_MAX)
-	local line = ("%s %s %s %s"):format(ms(), part, level or "I", text)
+	text = string.sub(string.gsub(string.gsub(plain(text), "%s*\n%s*", " < "), "%c", " "), 1, LINE_MAX)
+	local line = string.format(("%s %s %s %s"), ms(), part, level or "I", text)
 	ringAt = math.mod(ringAt, RING_MAX) + 1
 	ring[ringAt] = line
 	if private then return end
@@ -61,7 +61,7 @@ local write = quiet(function(part, text, level, private)
 	queue[last] = line
 end)
 
-function ns.Debug() if ns.debugOn then write(unpack(arg)) end end
+function ns.Debug(...) if ns.debugOn then write(unpack(arg or {})) end end
 local log = ns.Debug
 
 -- ---- live: the line ----
@@ -90,15 +90,15 @@ local function nextText()
 		queue[first] = nil
 		first = first + 1
 	end
-	rest = out:sub(TEXT + 1)
+	rest = string.sub(out, TEXT + 1)
 
-	return out:sub(1, TEXT), start
+	return string.sub(out, 1, TEXT), start
 end
 
 -- Cell values 0-7 (red * 4 + green * 2 + blue) of one frame. Three bytes are eight cells.
 local function frameCells(number, start, text)
 	local bytes = { MAGIC, VERSION, math.mod(math.floor(number / 256), 256), math.mod(number, 256), start }
-	for n = 1, TEXT do bytes[HEADER + n] = text:byte(n) or 0 end
+	for n = 1, TEXT do bytes[HEADER + n] = string.byte(text, n) or 0 end
 	bytes[BYTES - 1], bytes[BYTES] = fletcher(bytes, BYTES - 2)
 
 	local out = {}
@@ -146,26 +146,26 @@ local LOGIN_CVARS = {
 }
 local wrote = {}
 
-function ns.DebugCVar(name) wrote[name:lower()] = true end
+function ns.DebugCVar(name) wrote[string.lower(name)] = true end
 
-local function call(fn )
+local function call(fn, ...)
 	if type(fn) ~= "function" then return nil end
 
-	local ok, a, b, c, d, e = pcall(fn, unpack(arg))
+	local ok, a, b, c, d, e = pcall(fn, unpack(arg or {}))
 	if ok and not secret(a) then return a, b, c, d, e end
 end
 
 local function knownCVar(name)
-	local lower = name:lower()
-	for _, pattern in ipairs(CVARS) do if lower:find(pattern) then return true end end
+	local lower = string.lower(name)
+	for _, pattern in ipairs(CVARS) do if string.find(lower, pattern) then return true end end
 end
 
 local function onCVar(name, value)
 	if secret(name) or type(name) ~= "string" or not knownCVar(name) then return end
 
-	local mine = wrote[name:lower()]
-	wrote[name:lower()] = nil
-	log("cvar", ("%s = %s, %s"):format(name, plain(value or call(GetCVar, name)), mine and "by ForeverGo" or "by the game, the player or another addon"))
+	local mine = wrote[string.lower(name)]
+	wrote[string.lower(name)] = nil
+	log("cvar", string.format(("%s = %s, %s"), name, plain(value or call(GetCVar, name)), mine and "by ForeverGo" or "by the game, the player or another addon"))
 end
 
 local function round(v) return math.floor(v * 1000 + 0.5) / 1000 end
@@ -180,31 +180,31 @@ function ns.DebugBox(frame)
 		local k = scale / UIParent:GetEffectiveScale()
 		left, right, top, bottom = left * k / w, right * k / w, 1 - top * k / h, 1 - bottom * k / h
 		local point, _, relPoint, x, y = frame:GetPoint(1)
-		local anchor = point and not secret(x) and ("%s to %s %.0f,%.0f"):format(plain(point), plain(relPoint), x or 0, y or 0) or "no anchor"
+		local anchor = point and not secret(x) and string.format(("%s to %s %.0f,%.0f"), plain(point), plain(relPoint), x or 0, y or 0) or "no anchor"
 		local out = (left < -0.01 or top < -0.01 or right > 1.01 or bottom > 1.01) and ", reaches outside the screen" or ""
-		return ("scale %s, left %s top %s right %s bottom %s of the screen, %s%s"):format(round(frame:GetScale()), round(left), round(top), round(right), round(bottom), anchor, out)
+		return string.format(("scale %s, left %s top %s right %s bottom %s of the screen, %s%s"), round(frame:GetScale()), round(left), round(top), round(right), round(bottom), anchor, out)
 	end)
 
 	return ok and text or "place can't be read"
 end
 
-local function addonOf(text) return text:match("AddOns[\\/]([^\\/]+)[\\/]") end
+local function addonOf(text) return string.match(text, "AddOns[\\/]([^\\/]+)[\\/]") end
 
 -- A chunk run from typed text, /run or a macro, is named after that text. Per line, so one name can't swallow the next frame.
 local function chunks(text)
-	return (text:gsub("[^\n]+", function(line) return (line:gsub('%[string "@([^"]*)"%]', "%1"):gsub('%[string ".*"%]', "[string]")) end))
+	return (string.gsub(text, "[^\n]+", function(line) return (string.gsub(string.gsub(line, '%[string "@([^"]*)"%]', "%1"), '%[string ".*"%]', "[string]")) end))
 end
 
-local function short(text) return (text:gsub("Interface[\\/]AddOns[\\/]", "")) end
+local function short(text) return (string.gsub(text, "Interface[\\/]AddOns[\\/]", "")) end
 
 local function stack(level) return debugstack and short(chunks(debugstack(level, 8, 0) or "")) or "" end
 
 -- The Lua runtime's own messages name only code. Any other message is the addon's own text and can carry chat, a name or a command.
 local RUNTIME = { "^attempt to ", "^bad argument #", "^table index is ", "^stack overflow", "^invalid key to 'next'", "^'for' " }
 local function known(message)
-	if _fg_len(message) > 160 or message:find("[^%w_ #'(),.:?<>%-]") then return false end
+	if _fg_len(message) > 160 or string.find(message, "[^%w_ #'(),.:?<>%-]") then return false end
 
-	for _, prefix in ipairs(RUNTIME) do if message:find(prefix) then return true end end
+	for _, prefix in ipairs(RUNTIME) do if string.find(message, prefix) then return true end end
 	return false
 end
 
@@ -212,8 +212,8 @@ end
 local function errorText(message)
 	local text, where, addon = chunks(message), ""
 	while true do
-		local at, rest = text:match("^(%[string%]:%d+): (.*)$")
-		if not at then at, rest = text:match("^([^:\n]-%.[lx][um][al]:%d+): (.*)$") end
+		local at, rest = string.match(text, "^(%[string%]:%d+): (.*)$")
+		if not at then at, rest = string.match(text, "^([^:\n]-%.[lx][um][al]:%d+): (.*)$") end
 		if not at then break end
 
 		if where == "" then addon = addonOf(at) end
@@ -232,21 +232,21 @@ local function onError(message, level)
 	local text, addon = errorText(tostring(message))
 	errors[text] = (errors[text] or 0) + 1
 	if errors[text] > 1 then
-		if math.mod(errors[text], 100) == 0 then log("lua", ("error again, %d times: %s"):format(errors[text], text:sub(1, 120)), "W") end
+		if math.mod(errors[text], 100) == 0 then log("lua", string.format(("error again, %d times: %s"), errors[text], string.sub(text, 1, 120)), "W") end
 		return
 	end
 	reported = reported + 1
 	if reported > 200 then return end
 
 	local version = addon and call(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, addon, "Version")
-	local who = addon and version and not secret(version) and ("%s %s"):format(addon, tostring(version):gsub("[^%w%.%-_]", ""):sub(1, 20)) or addon or "Blizzard"
-	log("lua", ("error: [%s] %s < %s"):format(who, text, stack(level)), "E")
+	local who = addon and version and not secret(version) and string.format(("%s %s"), addon, string.sub(string.gsub(tostring(version), "[^%w%.%-_]", ""), 1, 20)) or addon or "Blizzard"
+	log("lua", string.format(("error: [%s] %s < %s"), who, text, stack(level)), "E")
 end
 ns.DebugError = quiet(function(message) onError(message, 6) end)
 
 local function onBlocked(kind, addon, func)
-	local before = lastPress and ("last button %s, %.1f s before"):format(lastPress, GetTime() - lastPressAt) or "no button before"
-	log("blocked", ("%s %s (%s), %s < %s"):format(plain(addon), plain(func), kind, before, stack(6)), "E")
+	local before = lastPress and string.format(("last button %s, %.1f s before"), lastPress, GetTime() - lastPressAt) or "no button before"
+	log("blocked", string.format(("%s %s (%s), %s < %s"), plain(addon), plain(func), kind, before, stack(6)), "E")
 end
 
 local function nameOf(frame)
@@ -261,18 +261,18 @@ local function onMouse(what, button)
 	for i = 1, math.min(3, _fg_len(all)) do names[i] = nameOf(all[i]) end
 	local on = names[1] and table.concat(names, ", above ") or "nothing"
 	if what == "down" then lastPress, lastPressAt = on, GetTime() end
-	log("input", ("%s %s on %s"):format(plain(button), what, on))
+	log("input", string.format(("%s %s on %s"), plain(button), what, on))
 end
 
 -- What the game does when a spell or an item ran, or was refused. A press that none of these follow was ignored: the game says
 -- nothing when a button casts an ID it does not take (Ghost Wolf, #54). A cast it takes always starts with UNIT_SPELLCAST_SENT,
 -- so the global cooldown (secret in combat) isn't asked.
 local ANSWERS, ANSWER_WAIT, answeredAt = {}, 1, 0
-for event in ([[UNIT_SPELLCAST_SENT UNIT_SPELLCAST_START UNIT_SPELLCAST_CHANNEL_START UNIT_SPELLCAST_SUCCEEDED UNIT_SPELLCAST_FAILED
+for event in string.gfind(([[UNIT_SPELLCAST_SENT UNIT_SPELLCAST_START UNIT_SPELLCAST_CHANNEL_START UNIT_SPELLCAST_SUCCEEDED UNIT_SPELLCAST_FAILED
 	UNIT_SPELLCAST_FAILED_QUIET UNIT_SPELLCAST_INTERRUPTED UNIT_SPELLCAST_RETICLE_TARGET CURRENT_SPELL_CAST_CHANGED UI_ERROR_MESSAGE
 	START_AUTOREPEAT_SPELL STOP_AUTOREPEAT_SPELL PLAYER_ENTER_COMBAT PLAYER_LEAVE_COMBAT UPDATE_SHAPESHIFT_FORM
 	PLAYER_MOUNT_DISPLAY_CHANGED PLAYER_EQUIPMENT_CHANGED EQUIP_BIND_CONFIRM USE_BIND_CONFIRM BAG_UPDATE_DELAYED LOOT_OPENED
-	TRADE_SKILL_SHOW ITEM_TEXT_BEGIN QUEST_DETAIL]]):gmatch("%S+") do ANSWERS[event] = true end
+	TRADE_SKILL_SHOW ITEM_TEXT_BEGIN QUEST_DETAIL]]), "%S+") do ANSWERS[event] = true end
 
 -- The spell or item a press ran, by its number: a name is never logged.
 local function expectAnswer(button, kind, action)
@@ -280,7 +280,7 @@ local function expectAnswer(button, kind, action)
 
 	local entry = button.fgEntry
 	local id = type(action) == "number" and action or entry and entry.kind == kind and entry.id
-	local press, at = ("%s: %s %s"):format(lastPress, kind, type(id) == "number" and id or "without a number"), GetTime()
+	local press, at = string.format(("%s: %s %s"), lastPress, kind, type(id) == "number" and id or "without a number"), GetTime()
 	C_Timer.After(ANSWER_WAIT, quiet(function()
 		-- An event of the click itself comes before this press is noted, at the same time.
 		if ns.debugOn and answeredAt < at then log("button", press .. " ran, the game did nothing", "W", true) end
@@ -293,12 +293,12 @@ local function onClick(button, mouse, down)
 	if not ns.debugOn then return end
 
 	lastPress, lastPressAt = nameOf(button), GetTime()
-	log("button", ("%s clicked by %s%s"):format(lastPress, plain(mouse), down and ", down" or ""))
+	log("button", string.format(("%s clicked by %s%s"), lastPress, plain(mouse), down and ", down" or ""))
 	if not button.GetAttribute then return end
 
 	local kind = call(button.GetAttribute, button, "type")
 	local action = kind and call(button.GetAttribute, button, kind)
-	if kind then log("button", ("%s runs %s %s, combat %s"):format(lastPress, plain(kind), type(action) == "number" and action or "", plain(InCombatLockdown())), "I", true) end
+	if kind then log("button", string.format(("%s runs %s %s, combat %s"), lastPress, plain(kind), type(action) == "number" and action or "", plain(InCombatLockdown())), "I", true) end
 	expectAnswer(button, kind, action)
 end
 
@@ -306,12 +306,12 @@ local function where()
 	local map = call(C_Map and C_Map.GetBestMapForUnit, "player")
 	local name, kind, difficulty = call(GetInstanceInfo)
 	local zone = call(GetRealZoneText)
-	return ("zone %s, map %s, instance %s %s, difficulty %s"):format(plain(zone), plain(map), plain(kind), plain(kind ~= "none" and name or ""), plain(difficulty))
+	return string.format(("zone %s, map %s, instance %s %s, difficulty %s"), plain(zone), plain(map), plain(kind), plain(kind ~= "none" and name or ""), plain(difficulty))
 end
 
 local function pads()
 	local all = call(C_GamePad and C_GamePad.GetAllDeviceIDs)
-	return ("%s gamepads listed, active %s, enabled %s"):format(type(all) == "table" and _fg_len(all) or "?", plain(call(C_GamePad and C_GamePad.GetActiveDeviceID)), plain(call(C_GamePad and C_GamePad.IsEnabled)))
+	return string.format(("%s gamepads listed, active %s, enabled %s"), type(all) == "table" and _fg_len(all) or "?", plain(call(C_GamePad and C_GamePad.GetActiveDeviceID)), plain(call(C_GamePad and C_GamePad.IsEnabled)))
 end
 
 local function count(list)
@@ -326,14 +326,14 @@ local enteredAt = 0
 local EVENTS = {
 	LOADING_SCREEN_ENABLED = function() return "state", "loading screen on" end,
 	LOADING_SCREEN_DISABLED = function() return "state", "loading screen off" end,
-	PLAYER_ENTERING_WORLD = function(login, reload) enteredAt = GetTime() return "state", ("world entered (%s), %s"):format(login and "login" or reload and "reload" or "travel", where()) end,
+	PLAYER_ENTERING_WORLD = function(login, reload) enteredAt = GetTime() return "state", string.format(("world entered (%s), %s"), login and "login" or reload and "reload" or "travel", where()) end,
 	PLAYER_LEAVING_WORLD = function() return "state", "world left" end,
 	PLAYER_LOGOUT = function() return "state", "logout or reload" end,
 	ZONE_CHANGED_NEW_AREA = function() return "state", where() end,
 	PLAYER_MOUNT_DISPLAY_CHANGED = function() return "state", call(IsMounted) and "mounted" or "not mounted" end,
 	UNIT_ENTERED_VEHICLE = function() return "state", "vehicle entered" end,
 	UNIT_EXITED_VEHICLE = function() return "state", "vehicle left" end,
-	GROUP_ROSTER_UPDATE = function() return "state", ("group of %s%s"):format(plain(call(GetNumGroupMembers)), call(IsInRaid) and " (raid)" or "") end,
+	GROUP_ROSTER_UPDATE = function() return "state", string.format(("group of %s%s"), plain(call(GetNumGroupMembers)), call(IsInRaid) and " (raid)" or "") end,
 	PLAYER_REGEN_DISABLED = function() return "state", "combat on", "I", true end,
 	PLAYER_REGEN_ENABLED = function() return "state", "combat off", "I", true end,
 	PLAYER_DEAD = function() return "state", "dead", "I", true end,
@@ -349,7 +349,7 @@ local EVENTS = {
 	UI_ERROR_MESSAGE = function(kind) return "cast", "red message " .. plain(call(GetGameMessageInfo, kind) or kind), "W", true end,
 	BANKFRAME_OPENED = function() return "window", "bank opened, " .. plain(call(C_Bank and C_Bank.FetchNumPurchasedBankTabs, 0)) .. " tabs" end,
 	BANKFRAME_CLOSED = function() return "window", "bank closed" end,
-	MAIL_SHOW = function() return "window", ("mailbox opened, %s letters"):format(plain(call(GetInboxNumItems))) end,
+	MAIL_SHOW = function() return "window", string.format(("mailbox opened, %s letters"), plain(call(GetInboxNumItems))) end,
 	MAIL_CLOSED = function() return "window", "mailbox closed" end,
 	MAIL_SEND_SUCCESS = function() return "window", "mail sent" end,
 	MAIL_FAILED = function() return "window", "mail failed", "W" end,
@@ -357,22 +357,22 @@ local EVENTS = {
 	MERCHANT_CLOSED = function() return "window", "vendor closed" end,
 	TRAINER_SHOW = function() return "window", "trainer opened" end,
 	GOSSIP_SHOW = function() return "window", "talking to somebody" end,
-	LOOT_OPENED = function() return "window", ("loot opened, %s slots"):format(plain(call(GetNumLootItems))) end,
+	LOOT_OPENED = function() return "window", string.format(("loot opened, %s slots"), plain(call(GetNumLootItems))) end,
 	LOOT_CLOSED = function() return "window", "loot closed" end,
 	QUEST_ACCEPTED = function(quest) return "quest", "accepted " .. plain(quest) end,
 	QUEST_TURNED_IN = function(quest) return "quest", "turned in " .. plain(quest) end,
 	QUEST_REMOVED = function(quest) return "quest", "removed " .. plain(quest) end,
-	QUEST_WATCH_LIST_CHANGED = function(quest, added) return "quest", ("%s %s"):format(added and "tracked" or "untracked", plain(quest)) end,
-	CURSOR_CHANGED = function(_, new, old) return "cursor", ("holds %s, held %s before, kind %s"):format(plain(new), plain(old), plain(call(GetCursorInfo))) end,
+	QUEST_WATCH_LIST_CHANGED = function(quest, added) return "quest", string.format(("%s %s"), added and "tracked" or "untracked", plain(quest)) end,
+	CURSOR_CHANGED = function(_, new, old) return "cursor", string.format(("holds %s, held %s before, kind %s"), plain(new), plain(old), plain(call(GetCursorInfo))) end,
 	-- Entering the world reports every slot.
 	ACTIONBAR_SLOT_CHANGED = function(slot) if GetTime() - enteredAt > 5 then return "button", "action slot changed: " .. plain(slot), "D" end end,
 	ACTIONBAR_PAGE_CHANGED = function() return "button", "action page " .. plain(call(GetActionBarPage)), "D" end,
 	BAG_UPDATE_DELAYED = function() return "window", "bags changed, " .. _fg_len(ns.BagsShown()) .. " open", "D" end,
 	GAME_PAD_CONNECTED = function() return "input", "gamepad connected, " .. pads() end,
 	GAME_PAD_DISCONNECTED = function() return "input", "gamepad gone, " .. pads(), "W" end,
-	GAME_PAD_ACTIVE_CHANGED = function(on) return "input", ("gamepad %s, %s"):format(on and "in use" or "not in use", pads()) end,
+	GAME_PAD_ACTIVE_CHANGED = function(on) return "input", string.format(("gamepad %s, %s"), on and "in use" or "not in use", pads()) end,
 	INPUT_DEVICE_INTERFACE_TRANSITION = function() return "input", "interface style changed" end,
-	DISPLAY_SIZE_CHANGED = function() local w, h = GetPhysicalScreenSize() return "screen", ("size %sx%s"):format(plain(w), plain(h)) end,
+	DISPLAY_SIZE_CHANGED = function() local w, h = GetPhysicalScreenSize() return "screen", string.format(("size %sx%s"), plain(w), plain(h)) end,
 	UI_SCALE_CHANGED = function() return "screen", "interface scale " .. plain(UIParent:GetEffectiveScale()) end,
 	DISPLAY_SIZE_CHANGE_FAILED = function() return "screen", "size change failed", "W" end,
 	LUA_WARNING = function(kind, text) return "lua", "warning: " .. plain(text or kind), "W" end,
@@ -393,7 +393,7 @@ local function addonInfo(i)
 	if not name then return nil end
 
 	local loaded = call(api.IsAddOnLoaded or IsAddOnLoaded, i)
-	return ("%s %s %s"):format(plain(name), plain(call(api.GetAddOnMetadata or GetAddOnMetadata, i, "Version") or "?"), loaded and "on" or "off")
+	return string.format(("%s %s %s"), plain(name), plain(call(api.GetAddOnMetadata or GetAddOnMetadata, i, "Version") or "?"), loaded and "on" or "off")
 end
 
 local function dumpAddons()
@@ -428,7 +428,7 @@ local function dumpFrames()
 		if shown(_G[name]) then log("window", name .. ": " .. ns.DebugBox(_G[name])) end
 	end
 	for _, def in ipairs(ns.Elements and ns.Elements() or {}) do
-		if def.frame then log("layout", ("%s %s: %s"):format(plain(def.id), shown(def.frame) and "shown" or "hidden", ns.DebugBox(def.frame))) end
+		if def.frame then log("layout", string.format(("%s %s: %s"), plain(def.id), shown(def.frame) and "shown" or "hidden", ns.DebugBox(def.frame))) end
 	end
 end
 
@@ -436,10 +436,10 @@ local function dumpState()
 	for _, line in ipairs(ns.Status()) do log("state", line) end
 	log("state", where())
 	log("input", pads())
-	log("state", ("bags open %d, cursor %s, hub %s, saved data waiting %s, reload wanted %s"):format(_fg_len(ns.BagsShown()), plain(call(GetCursorInfo)), tostring(not not (ns.Hub and ns.Hub.IsOpen())), tostring(ns.IsDirty()), tostring(not not ns.reloadWanted)))
-	log("state", ("pet %s, pet bar %s, combat %s"):format(plain(call(UnitExists, "pet")), plain(call(PetHasActionBar)), plain(call(InCombatLockdown))), "I", true)
-	log("quest", ("%s quests tracked, tracker %s"):format(plain(call(C_QuestLog and C_QuestLog.GetNumQuestWatches)), shown(ObjectiveTrackerFrame) and "shown" or "hidden"))
-	log("layout", ("%d places saved, %d frames moved"):format(count(ns.char and ns.char.layout), count(ns.db and ns.db.hud)))
+	log("state", string.format(("bags open %d, cursor %s, hub %s, saved data waiting %s, reload wanted %s"), _fg_len(ns.BagsShown()), plain(call(GetCursorInfo)), tostring(not not (ns.Hub and ns.Hub.IsOpen())), tostring(ns.IsDirty()), tostring(not not ns.reloadWanted)))
+	log("state", string.format(("pet %s, pet bar %s, combat %s"), plain(call(UnitExists, "pet")), plain(call(PetHasActionBar)), plain(call(InCombatLockdown))), "I", true)
+	log("quest", string.format(("%s quests tracked, tracker %s"), plain(call(C_QuestLog and C_QuestLog.GetNumQuestWatches)), shown(ObjectiveTrackerFrame) and "shown" or "hidden"))
+	log("layout", string.format(("%d places saved, %d frames moved"), count(ns.char and ns.char.layout), count(ns.db and ns.db.hud)))
 end
 
 ns.DebugDump = quiet(function(why)
@@ -448,7 +448,7 @@ ns.DebugDump = quiet(function(why)
 	local w, h = GetPhysicalScreenSize()
 	log("log", "full state: " .. why)
 	if ns.HookButtons then pcall(ns.HookButtons, quiet(onClick)) end
-	log("screen", ("%sx%s, interface %.0fx%.0f, scale %s, cutout %.0f"):format(plain(w), plain(h), UIParent:GetWidth(), UIParent:GetHeight(), plain(UIParent:GetEffectiveScale()), ns.Cutout()))
+	log("screen", string.format(("%sx%s, interface %.0fx%.0f, scale %s, cutout %.0f"), plain(w), plain(h), UIParent:GetWidth(), UIParent:GetHeight(), plain(UIParent:GetEffectiveScale()), ns.Cutout()))
 	for _, part in ipairs({ dumpState, dumpSettings, dumpCVars, dumpFrames }) do
 		local ok, err = pcall(part)
 		if not ok then log("log", "part of the state failed: " .. plain(err), "W") end
@@ -475,7 +475,7 @@ local function perAddon()
 	local function top(key, text)
 		table.sort(rows, function(a, b) return a[key] > b[key] end)
 		local out = {}
-		for i = 1, math.min(5, _fg_len(rows)) do if rows[i][key] > 0 then out[_fg_len(out) + 1] = text:format(rows[i].name, rows[i][key]) end end
+		for i = 1, math.min(5, _fg_len(rows)) do if rows[i][key] > 0 then out[_fg_len(out) + 1] = string.format(text, rows[i].name, rows[i][key]) end end
 		return table.concat(out, ", ")
 	end
 	local cpu = top("cpu", "%s %.2f ms")
@@ -490,7 +490,7 @@ local function sample(_, dt)
 	sampled, rounds = 0, rounds + 1
 	local _, _, home, world = call(GetNetStats)
 	-- GetNetStats' first value is a number even when nothing came in.
-	log("fps", ("%.0f FPS, latency home %s ms, world %s ms"):format(call(GetFramerate) or 0, plain(home), plain(world)))
+	log("fps", string.format(("%.0f FPS, latency home %s ms, world %s ms"), call(GetFramerate) or 0, plain(home), plain(world)))
 	pcall(perAddon)
 end
 
@@ -506,20 +506,20 @@ local function start()
 	local events = {}
 	for _, list in ipairs({ EVENTS, ANSWERS }) do for event in pairs(list) do events[event] = true end end
 	for event in pairs(events) do
-		if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event) then pcall(event:find("^UNIT_") and listener.RegisterUnitEvent or listener.RegisterEvent, listener, event, "player") end
+		if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid(event) then pcall(string.find(event, "^UNIT_") and listener.RegisterUnitEvent or listener.RegisterEvent, listener, event, "player") end
 	end
 	listener:SetScript("OnUpdate", quiet(sample))
 	-- Ours stays in the chain once set, because another addon may have put its own on top; off, it only passes the error on.
 	if not chained and geterrorhandler and seterrorhandler then
 		chained = geterrorhandler()
-		seterrorhandler(function(message )
+		seterrorhandler(function(message, ...)
 			if ns.debugOn then pcall(onError, message, 5) end
-			if chained then return chained(message, unpack(arg)) end
+			if chained then return chained(message, unpack(arg or {})) end
 		end)
 	end
 	local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
 	local build, number, _, toc = call(GetBuildInfo)
-	log("log", ("on, ForeverGo %s, game %s.%s (%s), locale %s"):format(plain(version), plain(build), plain(number), plain(toc), plain(call(GetLocale))))
+	log("log", string.format(("on, ForeverGo %s, game %s.%s (%s), locale %s"), plain(version), plain(build), plain(number), plain(toc), plain(call(GetLocale))))
 end
 
 local function stop()
@@ -536,11 +536,11 @@ ns.SetDebug = quiet(function(on)
 	if on then start() ns.DebugDump("switched on") else stop() end
 end)
 
-listener:SetScript("OnEvent", function(_, event )
+listener:SetScript("OnEvent", function(_, event, ...)
 	if ANSWERS[event] then answeredAt = GetTime() end
 	if not EVENTS[event] then return end
 
-	local ok, part, text, level, private = pcall(EVENTS[event], unpack(arg))
+	local ok, part, text, level, private = pcall(EVENTS[event], unpack(arg or {}))
 	if not ok then return log("log", event .. ": " .. plain(part), "W") end
 	if part then log(part, text, level, private) end
 end)
@@ -550,7 +550,7 @@ local function save()
 	if not ns.debugOn then return end
 
 	local out = type(ForeverGoDebug) == "table" and ForeverGoDebug or {}
-	out[_fg_len(out) + 1] = ("~%d %s"):format(time(), ms())
+	out[_fg_len(out) + 1] = string.format(("~%d %s"), time(), ms())
 	for n = 1, RING_MAX do
 		local line = ring[math.mod((ringAt + n - 1), RING_MAX) + 1]
 		if line then out[_fg_len(out) + 1] = line end
@@ -559,7 +559,7 @@ local function save()
 	if extra > 0 then
 		local kept = {}
 		-- The clock line before the first kept one goes along, or its lines would have no time.
-		for n = extra, 1, -1 do if out[n]:sub(1, 1) == "~" then kept[1] = out[n] break end end
+		for n = extra, 1, -1 do if string.sub(out[n], 1, 1) == "~" then kept[1] = out[n] break end end
 		for n = extra + 1, _fg_len(out) do kept[_fg_len(kept) + 1] = out[n] end
 		out = kept
 	end
@@ -572,7 +572,7 @@ local clock = GetTimePreciseSec or GetTime
 local started = clock()
 listen("ADDON_LOADED", function(name)
 	if name == addonName and not ns.debugOn then ForeverGoDebug = nil end
-	if ns.debugOn then log("addons", ("loaded %s, %.0f ms after ForeverGo"):format(plain(name), (clock() - started) * 1000)) end
+	if ns.debugOn then log("addons", string.format(("loaded %s, %.0f ms after ForeverGo"), plain(name), (clock() - started) * 1000)) end
 end)
 listen("PLAYER_LOGIN", function()
 	if not ns.debugOn then return end
@@ -581,7 +581,7 @@ listen("PLAYER_LOGIN", function()
 	ns.DebugDump("login")
 end)
 listen("PLAYER_LOGOUT", save)
-listen("FWT_SETTING", function(key) if ns.debugOn then log("settings", ("%s = %s"):format(plain(key), plain(ns.Get(key)))) end end)
+listen("FWT_SETTING", function(key) if ns.debugOn then log("settings", string.format(("%s = %s"), plain(key), plain(ns.Get(key)))) end end)
 listen("FWT_DOCK_CHANGED", function() if ns.debugOn then log("window", "docked up to " .. plain(ns.PanelRight())) end end)
 listen("FWT_ENABLED", function(on) if ns.debugOn then log("state", "touch session " .. (on and "on" or "off")) end end)
 listen("FWT_EDIT", function(on) if ns.debugOn then log("layout", "Edit Mode " .. (on and "on" or "off")) end end)

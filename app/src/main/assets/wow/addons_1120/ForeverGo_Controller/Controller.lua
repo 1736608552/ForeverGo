@@ -41,8 +41,8 @@ local function size(p) return ns.Dp(tonumber(entry.size)) * p.scale, ns.Dp(tonum
 function PadEdit.ScreenRect(p, w, h)
 	local W, H = ns.Screen()
 	local x, y = ns.Dp(p.x), ns.Dp(p.y)
-	local l = p.point:find("LEFT") and x or p.point:find("RIGHT") and W - x - w or W / 2 + x - w / 2
-	local t = p.point:find("TOP") and y or p.point:find("BOTTOM") and H - y - h or H / 2 - y - h / 2
+	local l = string.find(p.point, "LEFT") and x or string.find(p.point, "RIGHT") and W - x - w or W / 2 + x - w / 2
+	local t = string.find(p.point, "TOP") and y or string.find(p.point, "BOTTOM") and H - y - h or H / 2 - y - h / 2
 
 	return l, t
 end
@@ -50,8 +50,8 @@ end
 -- Back to a place on the same point.
 function PadEdit.PlaceAt(p, l, t, w, h)
 	local W, H = ns.Screen()
-	local x = p.point:find("LEFT") and l or p.point:find("RIGHT") and W - l - w or l + w / 2 - W / 2
-	local y = p.point:find("TOP") and t or p.point:find("BOTTOM") and H - t - h or H / 2 - t - h / 2
+	local x = string.find(p.point, "LEFT") and l or string.find(p.point, "RIGHT") and W - l - w or l + w / 2 - W / 2
+	local y = string.find(p.point, "TOP") and t or string.find(p.point, "BOTTOM") and H - t - h or H / 2 - t - h / 2
 	local unit = ns.Dp(1)
 
 	return { point = p.point, x = round(x / unit), y = round(y / unit), scale = p.scale, visible = p.visible }

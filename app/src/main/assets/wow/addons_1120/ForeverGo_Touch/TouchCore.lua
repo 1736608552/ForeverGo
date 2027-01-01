@@ -30,7 +30,7 @@ local diagText, diagPush = ns.DiagText, ns.DiagPush
 
 -- Edit Mode systems swap SetPoint, ClearAllPoints, SetScale and Hide for Lua that writes Edit Mode state
 -- (EditModeSystemMixin:OnSystemLoad), so calling those from here taints it. The *Base copies are the original C methods.
-function ns.Raw(frame, method ) return (frame[method .. "Base"] or frame[method])(frame, unpack(arg)) end
+function ns.Raw(frame, method, ...) return (frame[method .. "Base"] or frame[method])(frame, unpack(arg or {})) end
 
 -- Puts a Blizzard frame at point on UIParent, scale first: offsets are in the frame's own scale. A managed frame in its default
 -- position is left alone, its container lays it out again on every pass.
@@ -251,8 +251,8 @@ local function applyPlace(def)
 	local point = place.point or "CENTER"
 	local scale = place.scale or 1
 	local x, y = ns.Dp(place.x or 0), ns.Dp(place.y or 0)
-	if point:find("RIGHT") then x = -x end
-	if point:find("TOP") then y = -y end
+	if string.find(point, "RIGHT") then x = -x end
+	if string.find(point, "TOP") then y = -y end
 	frame:SetScale(scale)
 	frame:ClearAllPoints()
 	frame:SetPoint(point, UIParent, point, x / scale, y / scale)
@@ -368,7 +368,7 @@ ns.Listen("EDIT_MODE_LAYOUTS_UPDATED", function() recordLayout("EDIT_MODE_LAYOUT
 ns.Listen("PLAYER_ENTERING_WORLD", function() recordLayout("PLAYER_ENTERING_WORLD") end)
 ns.Listen("FWT_ENABLED", function() recordLayout("FWT_ENABLED") end)
 ns.Listen("CVAR_UPDATE", function(name)
-	if (issecretvalue and issecretvalue(name)) or type(name) ~= "string" or name:lower() ~= "inputdeviceinterfacestyle" then return end
+	if (issecretvalue and issecretvalue(name)) or type(name) ~= "string" or string.lower(name) ~= "inputdeviceinterfacestyle" then return end
 
 	recordLayout("CVAR_UPDATE")
 end)
@@ -383,7 +383,7 @@ function ns.HookButtons(onClick)
 	while frame do
 		if not hooked[frame] and not (frame.IsForbidden and frame:IsForbidden()) then
 			local name = frame.GetName and frame:GetName()
-			if type(name) == "string" and not (issecretvalue and issecretvalue(name)) and name:find("^Forever") and frame:HasScript("PostClick") then
+			if type(name) == "string" and not (issecretvalue and issecretvalue(name)) and string.find(name, "^Forever") and frame:HasScript("PostClick") then
 				hooked[frame] = true
 				frame:HookScript("PostClick", onClick)
 			end

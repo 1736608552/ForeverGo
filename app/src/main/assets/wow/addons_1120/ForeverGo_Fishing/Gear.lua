@@ -18,11 +18,11 @@ local KNOWN = { [7996] = true, [19969] = true, [19972] = true, [259846] = true, 
 local POLE_ICON, WEAPON_ICON = [[Interface\Icons\INV_Fishingpole_02]], [[Interface\Icons\INV_Sword_04]]
 
 local function worn(slot) return GetInventoryItemLink("player", slot) end
-local function idOf(link) return link and tonumber(link:match("item:(%d+)")) end
+local function idOf(link) return link and tonumber(string.match(link, "item:(%d+)")) end
 
 -- An item with its enchant, gems and suffix. What follows in a link changes with the player's level.
-local FIELDS = "item" .. (":[^:|]*"):rep(7)
-local function key(link) return link and (link:match(FIELDS) or link:match("item:%d+")) end
+local FIELDS = "item" .. string.rep((":[^:|]*"), 7)
+local function key(link) return link and (string.match(link, FIELDS) or string.match(link, "item:%d+")) end
 
 local function isPole(link)
 	if not link then return false end
@@ -48,8 +48,8 @@ local function bonus(data, anyEquip)
 	local onEquip, name = ITEM_SPELL_TRIGGER_ONEQUIP, Row.Spell()
 	for _, line in ipairs(data and data.lines or {}) do
 		local text = line.leftText or ""
-		local named = name and text:find(name, 1, true)
-		local n = onEquip and text:find(onEquip, 1, true) and (anyEquip or named) and text:match("%d+") or named and text:match("%+(%d+)")
+		local named = name and string.find(text, name, 1, true)
+		local n = onEquip and string.find(text, onEquip, 1, true) and (anyEquip or named) and string.match(text, "%d+") or named and string.match(text, "%+(%d+)")
 		best = math.max(best, tonumber(n) or 0)
 	end
 
@@ -111,8 +111,8 @@ local function equip(slot, link, used)
 			place, used[here] = here, true
 		end)
 	end
-	local name = link:match("%[(.-)%]")
-	return ("/equipslot %d %s"):format(slot, place or name and name ~= "" and name or "item:" .. idOf(link))
+	local name = string.match(link, "%[(.-)%]")
+	return string.format(("/equipslot %d %s"), slot, place or name and name ~= "" and name or "item:" .. idOf(link))
 end
 local function weapons(main, off, used)
 	local lines = {}
@@ -167,7 +167,7 @@ local function settle()
 		if entry and now == key(entry.piece) then
 			entry.on = true
 		elseif entry and entry.on and now then
-			log(("slot %d %s"):format(slot, now == key(entry.old) and "is back" or "changed by hand, forgotten"))
+			log(string.format(("slot %d %s"), slot, now == key(entry.old) and "is back" or "changed by hand, forgotten"))
 			saved.armor[slot] = nil
 		end
 	end
@@ -192,7 +192,7 @@ local function dropGone()
 	-- Whether link is still there, once for each copy.
 	local function there(link)
 		local left = have[key(link)] or 0
-		if left == 0 then log(("saved %s is no longer in the bags, forgotten"):format(idOf(link))) end
+		if left == 0 then log(string.format(("saved %s is no longer in the bags, forgotten"), idOf(link))) end
 		have[key(link)] = left - 1
 		return left > 0
 	end
@@ -337,12 +337,12 @@ local function before(self)
 	if now == "pole" and not isPole(main) then
 		local list = pieces()
 		for slot, entry in pairs(found or {}) do
-			log(("slot %d %s on, saved %s"):format(slot, tostring(idOf(entry.piece)), tostring(idOf(entry.old))))
+			log(string.format(("slot %d %s on, saved %s"), slot, tostring(idOf(entry.piece)), tostring(idOf(entry.old))))
 			if entry.old then list[slot] = entry end
 		end
 		ns.char.fishGear = { main = main, off = off, armor = list }
 		prune()
-		log(("pole on, saved main %s, off %s"):format(tostring(idOf(main)), tostring(idOf(off))))
+		log(string.format(("pole on, saved main %s, off %s"), tostring(idOf(main)), tostring(idOf(off))))
 	elseif now == "weapons" then
 		log("weapons back")
 	end

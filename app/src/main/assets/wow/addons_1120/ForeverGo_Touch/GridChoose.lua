@@ -15,7 +15,7 @@ local current, at, press
 local function removed()
 	local out = {}
 	for id in pairs(Grid.Data().hidden) do
-		if not id:match("^s%d") and Grid.Present(id, Grid.Data()) then out[_fg_len(out) + 1] = { gone = id, name = GE.NameOf(id) } end
+		if not string.match(id, "^s%d") and Grid.Present(id, Grid.Data()) then out[_fg_len(out) + 1] = { gone = id, name = GE.NameOf(id) } end
 	end
 	table.sort(out, function(a, b) return a.gone < b.gone end)
 	return out
@@ -98,7 +98,7 @@ local function choose(item)
 		local entry = ns.Slotless.FromBook(item)
 		if not entry then return ns.Print("This action could not be placed.") end
 
-		local kind, i = (id or ""):match("^(%a)(%d+)$")
+		local kind, i = string.match((id or ""), "^(%a)(%d+)$")
 		if kind == "s" then GE.Edit(function() Bar.SetEntry(Bar.Ap(), tonumber(i), entry) end)
 		elseif kind == "q" then GE.Edit(function() ns.Buttons.SetQuick(tonumber(i), entry) end)
 		else id = GE.AddSpell(at.box, entry) end

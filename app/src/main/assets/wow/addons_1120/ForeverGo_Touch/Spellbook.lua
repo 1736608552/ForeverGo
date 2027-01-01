@@ -275,7 +275,7 @@ function Book.ChooseSlot(button)
 	local set, page, i = wheel.Ap(), wheel.page, button.fwtIndex
 	chosen = button
 	ns.Slot.Selected(button, true)
-	Actions.Pick(("slot %d"):format(i), function(item)
+	Actions.Pick(string.format(("slot %d"), i), function(item)
 		ns.Slot.Selected(button, false)
 		chosen = nil
 		if InCombatLockdown() or not wheel.Own() or wheel.Ap() ~= set or wheel.page ~= page then return end
@@ -347,8 +347,8 @@ local function describe(cell)
 		if entry.section then GameTooltip:AddLine(entry.section, 1, 1, 1) end
 	end
 	if entry.max then GameTooltip:AddLine(T.maxTip, 0.25, 1, 0.25) end
-	if entry.rank and not entry.max then GameTooltip:AddLine(T.rankTip:format(entry.rank), 1, 0.82, 0) end
-	if cell.spot then GameTooltip:AddLine((onGrid() and T.onGrid or T.onWheel):format(cell.spot), 0.7, 0.7, 0.7) end
+	if entry.rank and not entry.max then GameTooltip:AddLine(string.format(T.rankTip, entry.rank), 1, 0.82, 0) end
+	if cell.spot then GameTooltip:AddLine(string.format((onGrid() and T.onGrid or T.onWheel), cell.spot), 0.7, 0.7, 0.7) end
 	GameTooltip:Show()
 end
 
@@ -702,7 +702,7 @@ local function paintTitle()
 	for _, page in ipairs(pages or {}) do
 		if page.id == current then name = page.name end
 	end
-	book.title:SetText(picking and T.choose:format(picking) or name)
+	book.title:SetText(picking and string.format(T.choose, picking) or name)
 end
 
 function Book.Paint()
@@ -1426,7 +1426,7 @@ ns.Listen("PLAYER_REGEN_ENABLED", function() if book then paintCombat() end end)
 ns.Listen("GLOBAL_MOUSE_DOWN", function() if Book.IsOpen() and layer.touched() then layer.front() end end)
 ns.Listen("FWT_PICK", function() if book then paintTitle() end end)
 -- A quick button added, removed or renumbered.
-ns.Listen("FWT_LAYOUT", function(id) if Book.IsOpen() and tostring(id):find("^quick:") then Book.Paint() end end)
+ns.Listen("FWT_LAYOUT", function(id) if Book.IsOpen() and string.find(tostring(id), "^quick:") then Book.Paint() end end)
 ns.Listen("FWT_SCREEN", function() if Book.IsOpen() then place() Book.Paint() end end)
 local function reloadShown() if Book.IsOpen() then Book.Reload() end end
 for _, event in ipairs({ "SPELLS_CHANGED", "UPDATE_MACROS", "BAG_UPDATE_DELAYED", "NEW_MOUNT_ADDED", "TOYS_UPDATED" }) do ns.Listen(event, reloadShown) end

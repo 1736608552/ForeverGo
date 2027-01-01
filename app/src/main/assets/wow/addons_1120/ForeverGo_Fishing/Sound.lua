@@ -22,7 +22,7 @@ local function hold(name, make)
 	if not own or own <= 0 then return end
 
 	held[name] = { own = own, set = make(own) }
-	ns.FishingVolume(name, ("%.3f"):format(held[name].set))
+	ns.FishingVolume(name, string.format(("%.3f"), held[name].set))
 end
 
 local function set(want)

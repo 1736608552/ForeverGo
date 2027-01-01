@@ -49,7 +49,7 @@ ns.Listen("LOOT_SLOT_CLEARED", function(slot)
 	if not (open and got) then return end
 
 	loot[slot] = false
-	local id = got.link:match("item:(%d+)") or got.link
+	local id = string.match(got.link, "item:(%d+)") or got.link
 	local entry = C.byId[id]
 	if not entry then
 		entry = { link = got.link, icon = got.icon, n = 0 }

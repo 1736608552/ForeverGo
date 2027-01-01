@@ -95,11 +95,11 @@ local function tapped()
 	ns.LayoutBags()
 end
 
-local function fill(owner, layer, inset )
+local function fill(owner, layer, inset, ...)
 	local texture = owner:CreateTexture(nil, layer)
 	texture:SetPoint("TOPLEFT", inset, -inset)
 	texture:SetPoint("BOTTOMRIGHT", -inset, inset)
-	texture:SetColorTexture(unpack(arg))
+	texture:SetColorTexture(unpack(arg or {}))
 end
 
 local function build()

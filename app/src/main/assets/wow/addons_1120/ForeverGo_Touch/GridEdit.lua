@@ -47,7 +47,7 @@ function GE.Restore(state)
 end
 
 -- What a kept draft was made from: another one means the grid changed since.
-function GE.Base() return ("%s:%s:%s"):format(Grid.VERSION, ns.char.mode or "wheel", (Grid.Data() or {}).rev or 0) end
+function GE.Base() return string.format(("%s:%s:%s"), Grid.VERSION, ns.char.mode or "wheel", (Grid.Data() or {}).rev or 0) end
 
 -- While playing the step goes to the spellbook's Undo.
 local function edit(change)
@@ -154,7 +154,7 @@ function GE.Target()
 	edit(function(grid) grid.targetOnly[id] = not grid.targetOnly[id] or nil end)
 end
 
-local function spellIndex(id) return tonumber(id:match("^s(%d+)$")) end
+local function spellIndex(id) return tonumber(string.match(id, "^s(%d+)$")) end
 
 -- The spell it shows now for every page and stance, or back to one for each.
 function GE.Sticky()
@@ -185,7 +185,7 @@ function GE.Remove()
 	local id = P.sel
 	if not (id and GE.CanRemove(id)) then return end
 
-	local i, q = spellIndex(id), id:match("^q(%d+)$")
+	local i, q = spellIndex(id), string.match(id, "^q(%d+)$")
 	local set = Bar.Ap()
 	P.sel = nil
 	if i and Bar.Entry(set, i) then return edit(function() Bar.SetEntry(set, i, nil) end) end
@@ -280,7 +280,7 @@ local function paintPins(on)
 	ui.pinned:SetFrameStrata(P.open and "HIGH" or "MEDIUM")
 	ui.pinned:SetFrameLevel(P.open and 21 or 35)
 	for id in pairs(on and Grid.Turns() and Grid.Live().set or {}) do
-		local kind, i = id:match("^([sq])(%d+)$")
+		local kind, i = string.match(id, "^([sq])(%d+)$")
 		if kind == "q" or kind and Bar.Home(i) then
 			n = n + 1
 			local b = badge(ui.pins, n, ui.pinned, id, "TOPLEFT", 2.5)
@@ -378,7 +378,7 @@ end
 
 local function hasSpell(id)
 	local i = spellIndex(id)
-	return id:match("^q%d") ~= nil or i ~= nil and Bar.Entry(Bar.Ap(), i) ~= nil
+	return string.match(id, "^q%d") ~= nil or i ~= nil and Bar.Entry(Bar.Ap(), i) ~= nil
 end
 
 local function lifted(press)
@@ -496,7 +496,7 @@ end
 local function where(x, y)
 	local now, a = Grid.Live(), Grid.CellAt(x, y)
 	local id = Grid.Under(now.set, a, now.m)[1]
-	if id then return { id = id, box = Grid.Abs(now.set[id], now.m), bad = not id:match("^[sq]%d") } end
+	if id then return { id = id, box = Grid.Abs(now.set[id], now.m), bad = not string.match(id, "^[sq]%d") } end
 	if not (Grid.Bars() and Grid.Inside(a, now.m)) then return { bad = true } end
 
 	local box, want = GE.FreeAt(x, y)
@@ -509,7 +509,7 @@ function GE.Drop(entry, x, y)
 	if at.bad then return false end
 	if not at.id then return GE.AddSpell(at.box, entry) ~= nil end
 
-	local i, q = spellIndex(at.id), tonumber(at.id:match("^q(%d+)$"))
+	local i, q = spellIndex(at.id), tonumber(string.match(at.id, "^q(%d+)$"))
 	if i then return Bar.SetEntry(Bar.Ap(), i, entry) end
 	edit(function() ns.Buttons.SetQuick(q, entry) end)
 	return true
@@ -692,7 +692,7 @@ end
 local function nameOf(id)
 	if NAMES[id] then return NAMES[id] end
 
-	local kind, i = id:match("^(%a+)(%d+)$")
+	local kind, i = string.match(id, "^(%a+)(%d+)$")
 	i = tonumber(i)
 	local entry
 	if kind == "s" then entry = Bar.Entry(Bar.Ap(), i) else entry = Grid.Data().quick[i] end
@@ -740,7 +740,7 @@ local function paintTool()
 	t.shape:Light(square and 2 or 1)
 	t.target:Set(Grid.Data().targetOnly[id])
 	B.row.remove:Set(false, GE.CanRemove(id))
-	B.ShowRow({ frame = Grid.Frame(id), square = square, name = nameOf(id), size = { ("%d×%d"):format(p[5], p[6]), GE.CanGrow(id, -1), GE.CanGrow(id, 1) }, Size = GE.Grow, Remove = GE.Remove, parts = parts })
+	B.ShowRow({ frame = Grid.Frame(id), square = square, name = nameOf(id), size = { string.format(("%d×%d"), p[5], p[6]), GE.CanGrow(id, -1), GE.CanGrow(id, 1) }, Size = GE.Grow, Remove = GE.Remove, parts = parts })
 end
 
 -- A small target on "Target only" buttons: they always show while editing.

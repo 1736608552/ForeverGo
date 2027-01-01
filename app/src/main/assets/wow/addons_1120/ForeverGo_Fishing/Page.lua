@@ -18,7 +18,7 @@ local function build(page, ui)
 		disabled = function() return ns.FishingOther() and "Schmendrick Fishing Forever" or nil end,
 	})
 	ui.Section(T.thisTime)
-	ui.Info(T.time, function() return T.minutes:format(Row.Minutes()) end)
+	ui.Info(T.time, function() return string.format(T.minutes, Row.Minutes()) end)
 	ui.Info(T.casts, function() return Row.Catches.casts end)
 	ui.Info(T.away, function() return Row.Catches.away end)
 	ui.Info(T.caught, function() return Row.Catches.caught end)

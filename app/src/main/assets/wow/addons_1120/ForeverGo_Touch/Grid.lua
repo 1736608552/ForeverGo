@@ -205,7 +205,7 @@ Grid.Here = here
 -- What is on the grid. Item ids are short; the HUD's elements have their own names.
 local ELEMENTS = { wheel = "main", bags = "bags", ["target:enemy"] = "enemy", ["target:friend"] = "friend", ["target:clear"] = "clear" }
 Grid.ELEMENTS = ELEMENTS
-function Grid.Has(element) return ELEMENTS[element] ~= nil or element:match("^quick:") ~= nil end
+function Grid.Has(element) return ELEMENTS[element] ~= nil or string.match(element, "^quick:") ~= nil end
 
 local PET_CLASS = { HUNTER = true, WARLOCK = true }
 
@@ -364,7 +364,7 @@ end
 function ns.GridSpot(id)
 	if not Grid.On() then return nil end
 
-	return Grid.At(ELEMENTS[id] or id:gsub("^quick:", "q"))
+	return Grid.At(ELEMENTS[id] or string.gsub(id, "^quick:", "q"))
 end
 
 function Grid.Opacity() return Grid.On() and (Grid.Data().opacity or 100) / 100 or 1 end
@@ -391,8 +391,8 @@ function Grid.Put(frame, spot, inset, dy)
 	local x, y = (spot.w - d) / 2, (spot.h - d) / 2
 	local W, H = ns.Screen()
 	local point = spot.point or "TOPLEFT"
-	local ox = point:find("RIGHT") and cx - W or cx
-	local oy = point:find("BOTTOM") and H - cy or -cy
+	local ox = string.find(point, "RIGHT") and cx - W or cx
+	local oy = string.find(point, "BOTTOM") and H - cy or -cy
 	frame.fgOnGrid = frame.fgOnGrid or frame:GetFrameLevel()
 	frame:SetFrameLevel(LEVEL)
 	frame:SetScale(1)

@@ -91,14 +91,14 @@ local api = {}
 ns.GoActions = api
 api.CATALOG, api.PREFIX = CATALOG, PREFIX
 
-function api.MacroName(short) return (PREFIX .. short):sub(1, 16) end
+function api.MacroName(short) return string.sub((PREFIX .. short), 1, 16) end
 
 -- CreateMacro takes a file ID or a bare icon name, not a texture path: the path's file ID, else the name after Icons\.
 local function macroIcon(icon)
 	if type(icon) ~= "string" then return icon end
 
 	local id = GetFileIDFromPath and GetFileIDFromPath(icon)
-	return id or (icon:gsub("^[Ii]nterface\\[Ii]cons\\", ""))
+	return id or (string.gsub(icon, "^[Ii]nterface\\[Ii]cons\\", ""))
 end
 
 -- Creates or refreshes the macro behind an entry: a character macro, or an account one when the character slots are full
@@ -137,7 +137,7 @@ end
 -- Only that exact body: one the player edited is theirs.
 local function mendGameMenu()
 	local index = GetMacroIndexByName and GetMacroIndexByName(api.MacroName("GameMenu")) or 0
-	if index == 0 or (select(3, GetMacroInfo(index)) or ""):match("^(.-)%s*$") ~= "/click MainMenuMicroButton" then return end
+	if index == 0 or string.match((select(3, GetMacroInfo(index)) or ""), "^(.-)%s*$") ~= "/click MainMenuMicroButton" then return end
 
 	EditMacro(index, nil, nil, "/click ForeverGoGameMenu")
 end
@@ -150,7 +150,7 @@ local function bodyOf(row)
 	if row.text then return row.text end
 
 	local name = row.button
-	return name and _G[name] and CLICK[row.press or "up"]:format(name, name)
+	return name and _G[name] and string.format(CLICK[row.press or "up"], name, name)
 end
 
 -- Every offered entry flattened for a list: { name = label, icon = file path, entry = { short, label, body }, group }.
@@ -179,10 +179,10 @@ local T = {
 }
 api.T = T
 
-local function call(fn )
+local function call(fn, ...)
 	if not fn then return end
 
-	local ok, a, b, c, d, e, f, g = pcall(fn, unpack(arg))
+	local ok, a, b, c, d, e, f, g = pcall(fn, unpack(arg or {}))
 	if ok then return a, b, c, d, e, f, g end
 end
 local function secret(v) return issecretvalue ~= nil and issecretvalue(v) end
@@ -259,7 +259,7 @@ plain("ForeverGoTrackQuest", function()
 		if quest.id == current then pick = list[math.mod(i, _fg_len(list)) + 1] end
 	end
 	C_SuperTrack.SetSuperTrackedQuestID(pick.id)
-	ns.Print(T.TRACKING:format(tostring(pick.title)))
+	ns.Print(string.format(T.TRACKING, tostring(pick.title)))
 end)
 
 -- A secure button the macro's /click (a release) presses: it acts on the release whatever ActionButtonUseKeyDown says.
@@ -334,10 +334,10 @@ local function described(spellID)
 	text = shown(text)
 	if not text then return false, false end
 
-	text = text:lower()
+	text = string.lower(text)
 	local health, mana = shown(_G.HEALTH), shown(_G.MANA)
-	local heals = health and text:find(health:lower(), 1, true) ~= nil
-	local restores = mana and text:find(mana:lower(), 1, true) ~= nil
+	local heals = health and string.find(text, string.lower(health), 1, true) ~= nil
+	local restores = mana and string.find(text, string.lower(mana), 1, true) ~= nil
 	return heals == true, restores == true
 end
 
@@ -458,7 +458,7 @@ end
 -- Quest item: the super-tracked quest's item, else the nearest quest's that has one.
 local function itemOf(logIndex)
 	local link = logIndex and call(GetQuestLogSpecialItemInfo, logIndex)
-	return type(link) == "string" and not secret(link) and tonumber(link:match("item:(%d+)")) or nil
+	return type(link) == "string" and not secret(link) and tonumber(string.match(link, "item:(%d+)")) or nil
 end
 
 function api.QuestItemID()

@@ -36,14 +36,14 @@ local function spellName(id)
 	return get and id and (get(id)) or nil
 end
 
-local function call(fn )
+local function call(fn, ...)
 	if not fn then return nil end
 
-	return fn(unpack(arg))
+	return fn(unpack(arg or {}))
 end
 
 -- In combat the spell, item and action APIs answer secret values: never compared, tested or added (Wheel.lua Slot.Secret).
-local function secret() return ns.Slot.Secret(unpack(arg)) end
+local function secret(...) return ns.Slot.Secret(unpack(arg or {})) end
 
 -- A spell's or action slot's cooldown. With the duration API (as Blizzard's buttons and Controller Tweaks): its object, or false
 -- when nothing runs (the API returns nothing); in combat start and duration are secret and SetCooldown refuses them.
@@ -110,7 +110,7 @@ local function remember(entry, macro, list)
 end
 
 local function resolve(entry, name)
-	if name:sub(1, _fg_len(GO)) == GO then return name end
+	if string.sub(name, 1, _fg_len(GO)) == GO then return name end
 
 	local list = named(name)
 	local same, known = _fg_len(list), not entry.index or loaded[listOf(entry.index)]
@@ -157,7 +157,7 @@ end
 -- A new entry for the macro at index.
 function S.MacroEntry(name, index)
 	local entry = { kind = "macro", id = name }
-	if name:sub(1, _fg_len(GO)) == GO then return entry end
+	if string.sub(name, 1, _fg_len(GO)) == GO then return entry end
 
 	local list = named(name)
 	for _, m in ipairs(list) do if m.index == index then remember(entry, m, list) end end
@@ -245,7 +245,7 @@ local function knownRank(id)
 	now = now and baseSpell(now) or now
 	if not now or now == id or not known(now) then return id end
 
-	note(("spell %s is not known, %s is"):format(id, now), "I", true)
+	note(string.format(("spell %s is not known, %s is"), id, now), "I", true)
 	return now
 end
 
@@ -263,7 +263,7 @@ function S.Castable(entry)
 		entry.base = base
 		ns.Dirty(true)
 	end
-	if entry.base then note(("spell %s casts as %s%s"):format(id, entry.base, base and "" or ", remembered"), "I", true) end
+	if entry.base then note(string.format(("spell %s casts as %s%s"), id, entry.base, base and "" or ", remembered"), "I", true) end
 
 	return knownRank(entry.base or id)
 end
@@ -789,7 +789,7 @@ function S.Glow(button, on)
 end
 
 -- Buttons whose spell has this name (any rank). A secret spell (an event in combat) lights nothing.
-local function eachWithSpell(spell, fn )
+local function eachWithSpell(spell, fn, ...)
 	if secret(spell) then return end
 
 	local name = spell and spellName(spell)
@@ -797,7 +797,7 @@ local function eachWithSpell(spell, fn )
 
 	for _, button in ipairs(S.buttons) do
 		local own = spellOf(button.fgEntry)
-		if own and (own == spell or spellName(own) == name) then fn(button, unpack(arg)) end
+		if own and (own == spell or spellName(own) == name) then fn(button, unpack(arg or {})) end
 	end
 end
 

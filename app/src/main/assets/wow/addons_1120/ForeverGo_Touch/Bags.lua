@@ -101,7 +101,7 @@ local function layout()
 			end
 			previous, avail = frame, avail - (height + 4) * s
 		end
-		if ns.debugOn then ns.Debug("window", ("%d bags docked%s, first %s"):format(_fg_len(frames), saved and " where the player put them" or "", ns.DebugBox(first))) end
+		if ns.debugOn then ns.Debug("window", string.format(("%d bags docked%s, first %s"), _fg_len(frames), saved and " where the player put them" or "", ns.DebugBox(first))) end
 	end)
 end
 

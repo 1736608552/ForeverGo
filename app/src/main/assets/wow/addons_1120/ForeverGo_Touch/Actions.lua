@@ -56,7 +56,7 @@ local function racialMark(book)
 	end
 	if not sub and C_Spell and C_Spell.RequestLoadSpellData then C_Spell.RequestLoadSpellData(RACIAL_SPELL) end
 
-	return sub and sub:lower() or nil
+	return sub and string.lower(sub) or nil
 end
 
 -- "15 Rage" from the spell's first power cost, when the client tells.
@@ -170,7 +170,7 @@ function api.Spells()
 	local profs, byName, mark = professionNames(), {}, racialMark(book)
 	for _, s in ipairs(book) do
 		local sub = plain(subtext(s.id))
-		local racial = s.general and (RACIAL_IDS[s.id] or mark and sub and sub:lower():find(mark, 1, true))
+		local racial = s.general and (RACIAL_IDS[s.id] or mark and sub and string.find(string.lower(sub), mark, 1, true))
 		local cat = (s.prof or profs[s.name]) and "professions" or racial and "racial" or "class"
 		local entry = byName[s.name]
 		if not entry then
@@ -180,7 +180,7 @@ function api.Spells()
 			local list = lists[cat]
 			list[_fg_len(list) + 1] = entry
 		end
-		local rank = tonumber(sub and sub:match("(%d+)"))
+		local rank = tonumber(sub and string.match(sub, "(%d+)"))
 		if rank then entry.ranks[_fg_len(entry.ranks) + 1] = { id = s.id, rank = rank } end
 	end
 	for _, list in pairs(lists) do
@@ -205,7 +205,7 @@ function api.Macros()
 
 	local function add(index, section)
 		local name, icon = GetMacroInfo(index)
-		if not name or name:sub(1, _fg_len(PREFIX)) == PREFIX then return end
+		if not name or string.sub(name, 1, _fg_len(PREFIX)) == PREFIX then return end
 
 		local entry = { key = "macro:" .. name, name = name, icon = icon, macro = name, index = index, section = section, pick = function() PickupMacro(index) end }
 		list[_fg_len(list) + 1] = entry
@@ -377,9 +377,9 @@ end
 
 -- The entries of list whose name holds text (plain, any case).
 function api.Search(list, text)
-	local out, needle = {}, (text or ""):lower()
+	local out, needle = {}, string.lower((text or ""))
 	for _, entry in ipairs(list) do
-		if entry.name and entry.name:lower():find(needle, 1, true) then out[_fg_len(out) + 1] = entry end
+		if entry.name and string.find(string.lower(entry.name), needle, 1, true) then out[_fg_len(out) + 1] = entry end
 	end
 
 	return out

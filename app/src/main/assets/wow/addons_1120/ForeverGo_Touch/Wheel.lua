@@ -98,11 +98,11 @@ function Slot.Native()
 	return native
 end
 
-local function secret()
+local function secret(...)
 	if not issecretvalue then return false end
 
-	for i = 1, select("#", unpack(arg)) do
-		if issecretvalue((select(i, unpack(arg)))) then return true end
+	for i = 1, select("#", unpack(arg or {})) do
+		if issecretvalue((select(i, unpack(arg or {})))) then return true end
 	end
 
 	return false
@@ -641,8 +641,8 @@ local function gapProblem(geo)
 			local b = discs[j]
 			local gap = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) - (a.size + b.size) / 2
 			if gap < MIN_GAP - 1e-6 and not (a.kind == b.kind and FIXED_PAIRS[a.kind]) then
-				local who = a.kind == b.kind and GAP_NAMES[a.kind] or GAP_NAMES[a.kind] .. " and " .. GAP_NAMES[b.kind]:lower()
-				return gap < 0 and ("%s overlap"):format(who) or ("%s too close: %.1f dp apart, %d needed"):format(who, gap, MIN_GAP)
+				local who = a.kind == b.kind and GAP_NAMES[a.kind] or GAP_NAMES[a.kind] .. " and " .. string.lower(GAP_NAMES[b.kind])
+				return gap < 0 and string.format(("%s overlap"), who) or string.format(("%s too close: %.1f dp apart, %d needed"), who, gap, MIN_GAP)
 			end
 		end
 	end
@@ -728,7 +728,7 @@ function Wheel.Context(attacking) return attacking and "attack" or "target" end
 -- ("s<set>-<i>-<key>", Wheel.SetEntry) go onto the buttons. A vehicle, override, temporary shapeshift or possess bar is the
 -- game's own: the buttons use its slots (type "action"), read only. "ap" then "own" are set last, for the insecure display.
 local fixed = {}
-for page, bar in pairs(PAGE_BARS) do fixed[_fg_len(fixed) + 1] = ("if page == %d then ap = %d end"):format(page, bar) end
+for page, bar in pairs(PAGE_BARS) do fixed[_fg_len(fixed) + 1] = string.format(("if page == %d then ap = %d end"), page, bar) end
 -- The grid (GridButtons.lua) asks the same for its pages.
 Wheel.SET_SNIPPET = [[
 local ap, own = nil, true
@@ -742,7 +742,7 @@ end
 ]] .. table.concat(fixed, "\n")
 Wheel.PAGE_SNIPPET = [[
 local page = tonumber(self:GetAttribute("state-page")) or 1
-]] .. Wheel.SET_SNIPPET .. ([[
+]] .. Wheel.SET_SNIPPET .. string.format(([[
 
 if ap > %d then own = false end
 for i = 1, %d do
@@ -763,7 +763,7 @@ for i = 1, %d do
 end
 self:SetAttribute("ap", ap)
 self:SetAttribute("own", own and 1 or 0)
-]]):format(OWN_SETS, SLOTS, BAR_SIZE)
+]]), OWN_SETS, SLOTS, BAR_SIZE)
 
 -- _onclick on a page dot (self = dot, its ID = its page).
 Wheel.DOT_SNIPPET = [[self:GetFrameRef("wheel"):SetAttribute("state-page", self:GetID())]]
@@ -818,7 +818,7 @@ return false
 ]]
 
 local ctx = { [[local main = self:GetFrameRef("main")]] }
-for state, text in pairs(CTX_MACRO) do ctx[_fg_len(ctx) + 1] = ("if newstate == %q then main:SetAttribute(\"macrotext\", %q) end"):format(state, text) end
+for state, text in pairs(CTX_MACRO) do ctx[_fg_len(ctx) + 1] = string.format(("if newstate == %q then main:SetAttribute(\"macrotext\", %q) end"), state, text) end
 Wheel.CTX_SNIPPET = table.concat(ctx, "\n")
 
 -- Frames, created at load (never in combat).
@@ -835,10 +835,10 @@ Wheel.header, Wheel.inner, Wheel.outer, Wheel.buttons, Wheel.dots = header, inne
 
 -- Page turn: each slot region slides on its own AnimationGroup (a translation does not move what is anchored to the region), the
 -- mask with them, so the whole slot comes in. The protected button never moves, so it plays in combat.
-local function turnParts()
+local function turnParts(...)
 	local parts = {}
-	for i = 1, select("#", unpack(arg)) do
-		local region = select(i, unpack(arg))
+	for i = 1, select("#", unpack(arg or {})) do
+		local region = select(i, unpack(arg or {}))
 		if region then
 			local group = region:CreateAnimationGroup()
 			local jump, slide = group:CreateAnimation("Translation"), group:CreateAnimation("Translation")
@@ -911,16 +911,16 @@ function Link.Center()
 	local W, H = ns.Screen()
 	local scale, point = place.scale or 1, place.point or "BOTTOMRIGHT"
 	local size, x, y = spec.box * scale, ns.Dp(place.x or 0), ns.Dp(place.y or 0)
-	local l = point:find("LEFT") and x or point:find("RIGHT") and W - x - size or W / 2 + x - size / 2
-	local t = point:find("TOP") and y or point:find("BOTTOM") and H - y - size or H / 2 - y - size / 2
+	local l = string.find(point, "LEFT") and x or string.find(point, "RIGHT") and W - x - size or W / 2 + x - size / 2
+	local t = string.find(point, "TOP") and y or string.find(point, "BOTTOM") and H - y - size or H / 2 - y - size / 2
 
 	return l + spec.main.x * scale, t + size - spec.main.y * scale
 end
 
 -- From a rect's link point to its top-left.
 local function corner(point, w, h)
-	local dx = point:find("LEFT") and 0 or point:find("RIGHT") and w or w / 2
-	local dy = point:find("TOP") and 0 or point:find("BOTTOM") and h or h / 2
+	local dx = string.find(point, "LEFT") and 0 or string.find(point, "RIGHT") and w or w / 2
+	local dy = string.find(point, "TOP") and 0 or string.find(point, "BOTTOM") and h or h / 2
 
 	return dx, dy
 end
@@ -955,8 +955,8 @@ function Link.Anchor(frame, place, point)
 	-- Anchored to the wheel's own screen point so folding a phone in combat keeps linked buttons on screen with the wheel.
 	local wp = (ns.Place("wheel") or {}).point or "BOTTOMRIGHT"
 	local x, y = cx + ns.Dp(place.x or 0) * k, cy - ns.Dp(place.y or 0) * k
-	local ox = wp:find("RIGHT") and x - W or wp:find("LEFT") and x or x - W / 2
-	local oy = wp:find("BOTTOM") and H - y or wp:find("TOP") and -y or H / 2 - y
+	local ox = string.find(wp, "RIGHT") and x - W or string.find(wp, "LEFT") and x or x - W / 2
+	local oy = string.find(wp, "BOTTOM") and H - y or string.find(wp, "TOP") and -y or H / 2 - y
 	frame:SetScale(scale)
 	frame:ClearAllPoints()
 	frame:SetPoint(point, UIParent, wp, ox / scale, oy / scale)
@@ -1107,7 +1107,7 @@ end
 
 local syncingLinks
 ns.Listen("FWT_LAYOUT", function(id)
-	if not syncingLinks and id and id:match("^target:") then ns.AfterCombat("wheel:hits", syncHits) end
+	if not syncingLinks and id and string.match(id, "^target:") then ns.AfterCombat("wheel:hits", syncHits) end
 end)
 
 -- On the header, not the inner row: the dots stay while a row folds away with no target.
@@ -1303,7 +1303,7 @@ end
 
 local function writeAttrs(set, i, entry)
 	local attrs = ns.Slotless.Attributes(entry)
-	for _, key in ipairs(KEYS) do header:SetAttribute(("s%d-%d-%s"):format(set, i, key), attrs[key]) end
+	for _, key in ipairs(KEYS) do header:SetAttribute(string.format(("s%d-%d-%s"), set, i, key), attrs[key]) end
 end
 
 -- The buttons show the set on show (a vehicle's own slots read only, filled ones only).
@@ -1526,8 +1526,8 @@ local function apply(place)
 
 	local point, scale = place.point or "BOTTOMRIGHT", place.scale or 1
 	local x, y = ns.Dp(place.x or 0), ns.Dp(place.y or 0)
-	if point:find("RIGHT") then x = -x end
-	if point:find("TOP") then y = -y end
+	if string.find(point, "RIGHT") then x = -x end
+	if string.find(point, "TOP") then y = -y end
 	layout()
 	header:SetScale(scale)
 	header:ClearAllPoints()

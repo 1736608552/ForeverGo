@@ -5,10 +5,12 @@ into Lua 5.0-compatible addons (`## Interface: 11200`) under `app/src/main/asset
 
 Handles:
 - `local a, b = ...` at file top -> `local a, b = "<AddonName>", (ForeverGoUI or {})`
-- `function name(..., x)` / `function(...)` -> replaces `...` param with Lua 5.0 vararg (`arg`)
+- Keeps `...` in `function(..., x)` / `function(...)` parameter lists (required by Lua 5.0 to create `arg`)
+  and rewrites `...` inside function bodies to `unpack(arg or {})`
 - `#expr` -> `_fg_len(expr)`
 - `a % b` -> `math.mod(a, b)`
-- `expr:match(...)` -> `string.match(expr, ...)` (likewise `gmatch`)
+- `expr:method(...)` -> `string.<method>(expr, ...)` for string methods (`gmatch` -> `string.gfind`)
+  since WoW 1.12.1 disables string metatable `__index` overrides
 - Rewrites `.toc` Interface to `11200` and inserts `Compat1120.lua` right after `Settings.lua` in `ForeverGo.toc`
 """
 import os
@@ -19,6 +21,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "app", "src", "main", "assets", "wow", "addons")
 DST = os.path.join(ROOT, "app", "src", "main", "assets", "wow", "addons_1120")
 ADDONS = ["ForeverGo", "ForeverGo_Touch", "ForeverGo_Controller", "ForeverGo_Fishing"]
+STRING_METHODS = {
+    "find", "gsub", "sub", "lower", "upper", "match", "gmatch", "gfind",
+    "len", "byte", "rep", "format", "trim", "split", "reverse",
+}
+LUA_KEYWORDS = {
+    "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
+    "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return",
+    "then", "true", "until", "while",
+}
 
 
 def tokenize(code):
@@ -213,6 +224,94 @@ def read_operand_back(tokens, idx):
     return j
 
 
+def read_receiver_start(tokens, colon_idx):
+    """Returns inclusive start index of the postfix expression ending just before `:` at colon_idx."""
+    j = prev_non_ws(tokens, colon_idx)
+    if j < 0:
+        return colon_idx
+    while True:
+        k, t = tokens[j]
+        if t in (")", "]"):
+            open_c = "(" if t == ")" else "["
+            close_c = t
+            depth = 0
+            while j >= 0:
+                if tokens[j][1] == close_c:
+                    depth += 1
+                elif tokens[j][1] == open_c:
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j -= 1
+            if j < 0:
+                return 0
+            p = prev_non_ws(tokens, j)
+            if p >= 0 and tokens[p][0] == "id" and tokens[p][1] not in LUA_KEYWORDS:
+                j = p
+                continue
+            return j
+        elif k == "id":
+            if t in LUA_KEYWORDS:
+                return next_non_ws(tokens, j)
+            p = prev_non_ws(tokens, j)
+            if p >= 0 and tokens[p][1] in (".", ":"):
+                p2 = prev_non_ws(tokens, p)
+                if p2 >= 0 and (tokens[p2][0] in ("id", "str") or tokens[p2][1] in (")", "]")):
+                    if tokens[p2][0] == "id" and tokens[p2][1] in LUA_KEYWORDS:
+                        return j
+                    j = p2
+                    continue
+            return j
+        elif k == "str":
+            return j
+        else:
+            return next_non_ws(tokens, j)
+
+
+def rewrite_string_methods(tokens):
+    """Rewrites `expr:strMethod(args)` -> `string.<method>(expr, args)` (handles nesting and chains)."""
+    i = 0
+    while i < len(tokens):
+        k, t = tokens[i]
+        if k == "op" and t == ":":
+            m = next_non_ws(tokens, i)
+            if m < len(tokens) and tokens[m][0] == "id" and tokens[m][1] in STRING_METHODS:
+                lp = next_non_ws(tokens, m)
+                if lp < len(tokens) and tokens[lp][1] == "(":
+                    # Find matching `)`
+                    depth = 0
+                    rp = lp
+                    while rp < len(tokens):
+                        if tokens[rp][1] == "(":
+                            depth += 1
+                        elif tokens[rp][1] == ")":
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        rp += 1
+                    if rp < len(tokens):
+                        method = tokens[m][1]
+                        if method == "gmatch":
+                            method = "gfind"
+                        r_start = read_receiver_start(tokens, i)
+                        r_end = prev_non_ws(tokens, i)
+                        if r_start <= r_end:
+                            recv_toks = rewrite_string_methods(list(tokens[r_start:r_end + 1]))
+                            arg_toks = rewrite_string_methods(list(tokens[lp + 1:rp]))
+                            has_args = any(tk not in ("ws", "cmt") for tk, _ in arg_toks)
+                            replacement = [("id", "string"), ("op", "."), ("id", method), ("op", "(")]
+                            replacement.extend(recv_toks)
+                            if has_args:
+                                replacement.extend([("op", ","), ("ws", " ")])
+                                replacement.extend(arg_toks)
+                            replacement.append(("op", ")"))
+                            tokens[r_start:rp + 1] = replacement
+                            i = r_start + len(replacement)
+                            continue
+        i += 1
+    return tokens
+
+
 def transpile_lua(code, addon_name):
     # 1. File-level `local a, b = ...` (always the WoW addon namespace header)
     code = re.sub(
@@ -262,72 +361,46 @@ def transpile_lua(code, addon_name):
         rhs = "".join(t for _, t in tokens[r_start:r_end + 1])
         tokens[l_start:r_end + 1] = [("op", f"math.mod({lhs}, {rhs})")]
 
-    # 5. Track `function(...)` bodies and replace `...` parameter (Lua 5.0 uses implicit `arg` table).
+    # 5. Re-tokenize and rewrite string method calls (`expr:find(...)` -> `string.find(expr, ...)`).
+    tokens = list(tokenize("".join(t for _, t in tokens)))
+    tokens = rewrite_string_methods(tokens)
+
+    # 6. Keep `...` inside `function(...)` parameter lists (Lua 5.0 ONLY creates `arg` when `...` is kept!),
+    #    and rewrite `...` inside function bodies to `unpack(arg or {})`.
     out = []
     i = 0
-    fn_depth = []  # stack of bool: True if current function is vararg
     while i < len(tokens):
         k, t = tokens[i]
         if k == "id" and t == "function":
-            # Look for `(` then matching `)`
-            p = next_non_ws(tokens, i)
-            while p < len(tokens) and tokens[p][1] != "(":
-                p = next_non_ws(tokens, p)
-            has_vararg = False
-            if p < len(tokens) and tokens[p][1] == "(":
-                q = p + 1
-                depth = 1
-                while q < len(tokens) and depth > 0:
-                    if tokens[q][1] == "(": depth += 1
-                    elif tokens[q][1] == ")": depth -= 1
-                    elif depth == 1 and tokens[q][0] == "op" and tokens[q][1] == "...":
-                        has_vararg = True
-                        # Remove `...` (and preceding comma if any)
-                        prev = prev_non_ws(tokens, q)
-                        if prev > p and tokens[prev][1] == ",":
-                            tokens[prev] = ("ws", "")
-                        tokens[q] = ("ws", "")
-                    q += 1
-            fn_depth.append(has_vararg)
+            # Emit everything up through the matching `)` of the parameter list verbatim.
             out.append(t)
-        elif k == "id" and t in ("if", "for", "while", "repeat"):
-            fn_depth.append(None)  # non-function block
-            out.append(t)
-        elif k == "id" and t == "do":
-            prev = prev_non_ws(tokens, i)
-            if prev < 0 or tokens[prev][1] not in ("for", "while"):
-                # Note: standalone `do` opens a block; `for ... do` / `while ... do` already pushed None.
-                # Walk back to see if we're inside a `for`/`while` header before `end`/`then`.
-                is_loop = False
-                b = prev
-                while b >= 0:
-                    bt = tokens[b][1]
-                    if bt in ("for", "while"):
-                        is_loop = True
-                        break
-                    if bt in ("end", "do", "then", ";", "\n"):
-                        if tokens[b][0] != "ws":
+            i += 1
+            while i < len(tokens) and tokens[i][1] != "(":
+                out.append(tokens[i][1])
+                i += 1
+            if i < len(tokens) and tokens[i][1] == "(":
+                depth = 0
+                while i < len(tokens):
+                    out.append(tokens[i][1])
+                    if tokens[i][1] == "(":
+                        depth += 1
+                    elif tokens[i][1] == ")":
+                        depth -= 1
+                        if depth == 0:
+                            i += 1
                             break
-                    b -= 1
-                if not is_loop:
-                    fn_depth.append(None)
-            out.append(t)
-        elif k == "id" and t in ("end", "until"):
-            if fn_depth:
-                fn_depth.pop()
-            out.append(t)
+                    i += 1
+            continue
         elif k == "op" and t == "...":
-            # In Lua 5.0 vararg function, `...` -> `unpack(arg)`
-            out.append("unpack(arg)")
+            out.append("unpack(arg or {})")
         else:
             out.append(t)
         i += 1
 
     text = "".join(out)
-    # 6. Clean common Lua 5.1+ method calls `select(...)` stays shimmed by Compat1120.lua;
-    #    rewrite `({ ... })` -> `arg` when preceded by `= ` after our `unpack(arg)` pass!
-    text = text.replace("{ unpack(arg) }", "(arg or {})")
-    text = text.replace("{unpack(arg)}", "(arg or {})")
+    # 7. Clean `{ unpack(arg or {}) }` -> `(arg or {})`.
+    text = text.replace("{ unpack(arg or {}) }", "(arg or {})")
+    text = text.replace("{unpack(arg or {})}", "(arg or {})")
     return text
 
 

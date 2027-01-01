@@ -20,6 +20,17 @@ function _fg_len(x)
 	return 0
 end
 
+-- Global unpack helper supporting (t, i, j) in pure Lua 5.0 (1.12.1's unpack ignores i, j).
+function _fg_unpack(t, i, j)
+	if type(t) ~= "table" then return end
+	if i == nil and j == nil then return unpack(t) end
+	local start = i or 1
+	local finish = j or t.n or table.getn(t)
+	if start > finish then return end
+	if start == finish then return t[start] end
+	return t[start], _fg_unpack(t, start + 1, finish)
+end
+
 -- Safe string method helpers emitted by port_addons_1120.py when needed.
 if not string.match then
 	string.match = function(s, pattern, init)
@@ -27,7 +38,7 @@ if not string.match then
 		local res = { string.find(tostring(s), pattern, init) }
 		if res[1] == nil then return nil end
 		if table.getn(res) > 2 then
-			return unpack(res, 3)
+			return _fg_unpack(res, 3)
 		end
 		return string.sub(tostring(s), res[1], res[2])
 	end
@@ -80,14 +91,15 @@ pcall(function()
 	end
 end)
 
--- Lua 5.1 globals missing in Lua 5.0
+-- Lua 5.1 globals missing in Lua 5.0 (keep `...` so Lua 5.0 creates the implicit `arg` table!)
 if not print then
-	print = function()
+	print = function(...)
 		local parts = {}
 		local i
-		local n = table.getn(arg or {})
+		local a = arg or {}
+		local n = a.n or table.getn(a)
 		for i = 1, n do
-			table.insert(parts, tostring(arg[i]))
+			table.insert(parts, tostring(a[i]))
 		end
 		local msg = table.concat(parts, " ")
 		if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
@@ -97,13 +109,14 @@ if not print then
 end
 
 if not select then
-	select = function(index)
-		local n = table.getn(arg or {})
+	select = function(index, ...)
+		local a = arg or {}
+		local n = a.n or table.getn(a)
 		if index == "#" then return n end
 		local idx = tonumber(index) or 1
 		if idx < 0 then idx = n + idx + 1 end
 		if idx < 1 or idx > n then return nil end
-		return unpack(arg, idx, n)
+		return _fg_unpack(a, idx, n)
 	end
 end
 
@@ -147,17 +160,34 @@ end
 -- No combat lockdown in WoW 1.12.1 / 1.18.1!
 if not InCombatLockdown then InCombatLockdown = function() return false end end
 if not issecurevalue then issecurevalue = function() return false end end
+if not issecretvalue then issecretvalue = function() return false end end
+if not GetMouseFoci then
+	GetMouseFoci = function()
+		local f = GetMouseFocus and GetMouseFocus()
+		if f then return { f } end
+		return {}
+	end
+end
+if not RegisterStateDriver then RegisterStateDriver = function() end end
+if not UnregisterStateDriver then UnregisterStateDriver = function() end end
+if not CreateColor then
+	CreateColor = function(r, g, b, a)
+		return {
+			r = r or 1, g = g or 1, b = b or 1, a = a or 1,
+			GetRGBA = function(self) return self.r, self.g, self.b, self.a end,
+			GetRGB = function(self) return self.r, self.g, self.b end,
+		}
+	end
+end
+if not SOUNDKIT then SOUNDKIT = {} end
 if not securecall then
-	securecall = function(fn)
+	securecall = function(fn, ...)
 		if type(fn) == "string" then fn = getglobal(fn) end
 		if type(fn) ~= "function" then return nil end
-		local rest = {}
-		local i
-		for i = 2, table.getn(arg or {}) do table.insert(rest, arg[i]) end
-		local res = { pcall(fn, unpack(rest)) }
+		local res = { pcall(fn, _fg_unpack(arg or {})) }
 		if res[1] then
 			table.remove(res, 1)
-			return unpack(res)
+			return _fg_unpack(res)
 		end
 		return nil
 	end
@@ -185,11 +215,11 @@ if not hooksecurefunc then
 		if type(tbl) ~= "table" or type(name) ~= "string" or type(fn) ~= "function" then return end
 		local orig = tbl[name]
 		if type(orig) ~= "function" then return end
-		tbl[name] = function()
+		tbl[name] = function(...)
 			local a = arg or {}
-			local ret = { orig(unpack(a)) }
-			pcall(fn, unpack(a))
-			return unpack(ret)
+			local ret = { orig(_fg_unpack(a)) }
+			pcall(fn, _fg_unpack(a))
+			return _fg_unpack(ret)
 		end
 	end
 end
@@ -302,6 +332,8 @@ if not C_CVar then
 		SetCVar = function(k, v) if SetCVar then return pcall(SetCVar, k, v) end end,
 		GetCVarBool = function(k) local v = GetCVar and GetCVar(k); return v == "1" or v == 1 or v == true end,
 		GetCVarDefault = function() return "0" end,
+		SetTempCVar = function(k, v) if SetCVar then return pcall(SetCVar, k, v) end end,
+		RemoveTempCVar = function() end,
 	}
 end
 
@@ -309,13 +341,25 @@ end
 if not C_Item then
 	C_Item = {
 		GetItemInfo = function(x) if GetItemInfo then return GetItemInfo(x) end end,
+		GetItemInfoInstant = function(x)
+			if type(x) == "number" then return x end
+			if type(x) == "string" then
+				local _, _, id = string.find(x, "item:(%d+)")
+				if id then return tonumber(id) end
+			end
+			return nil
+		end,
+		GetItemNameByID = function(x) if GetItemInfo then return (GetItemInfo(x)) end end,
+		GetItemSpell = function() return nil end,
 		GetItemIconByID = function(x) if GetItemInfo then local _, _, _, _, _, _, _, _, _, tex = GetItemInfo(x); return tex end end,
 		GetItemCount = function() return 0 end,
 		GetItemCooldown = function() return 0, 0, 0 end,
 		IsEquippableItem = function() return false end,
 		IsEquippedItem = function() return false end,
+		IsHarmfulItem = function() return false end,
 		IsUsableItem = function() return false, false end,
 		DoesItemExistByID = function() return false end,
+		PickupItem = function() end,
 		RequestLoadItemDataByID = function() end,
 	}
 end
@@ -349,13 +393,24 @@ if not C_Spell then
 		end,
 		IsSpellUsable = function() return true, false end,
 		IsSpellInRange = function() return nil end,
+		IsSpellHarmful = function() return false end,
+		IsSpellDataCached = function() return true end,
 		IsCurrentSpell = function() return false end,
 		IsAutoAttackSpell = function() return false end,
+		IsAutoRepeatSpell = function() return false end,
 		GetSpellName = function(id)
 			if type(id) == "number" and GetSpellName then return GetSpellName(id, BOOKTYPE_SPELL or "spell") end
 			return tostring(id or "")
 		end,
 		GetSpellSubtext = function() return "" end,
+		GetSpellDescription = function() return "" end,
+		GetSpellPowerCost = function() return {} end,
+		GetAuraStatChanges = function() return nil end,
+		GetBaseSpell = function(id) return id end,
+		GetOverrideSpell = function(id) return id end,
+		GetTargetSpellID = function() return nil end,
+		TargetSpellIsEnchanting = function() return false end,
+		RequestLoadSpellData = function() end,
 		IsSpellPassive = function() return false end,
 		PickupSpell = function(id) if PickupSpell then return PickupSpell(id, BOOKTYPE_SPELL or "spell") end end,
 	}
@@ -363,6 +418,7 @@ end
 if not C_SpellBook then
 	C_SpellBook = {
 		IsSpellInSpellBook = function() return false end,
+		IsSpellKnownOrInSpellBook = function() return false end,
 		FindSpellOverrideByID = function(id) return id end,
 		GetNumSpellBookSkillLines = function() return GetNumSpellTabs and GetNumSpellTabs() or 0 end,
 		GetSpellBookSkillLineInfo = function(i)
@@ -416,6 +472,8 @@ if not C_Container then
 			local _, _, id = string.find(link, "item:(%d+)")
 			return tonumber(id)
 		end,
+		GetContainerItemQuestInfo = function() return { isQuestItem = false } end,
+		ContainerIDToInventoryID = function(id) return ContainerIDToInventoryID and ContainerIDToInventoryID(id) or nil end,
 		SortBags = function() end,
 	}
 end
@@ -434,6 +492,7 @@ if not C_UnitAuras then
 		end,
 		GetBuffDataByIndex = function(unit, idx) return C_UnitAuras.GetAuraDataByIndex(unit, idx, "HELPFUL") end,
 		GetDebuffDataByIndex = function(unit, idx) return C_UnitAuras.GetAuraDataByIndex(unit, idx, "HARMFUL") end,
+		GetPlayerAuraBySpellID = function() return nil end,
 	}
 end
 if not C_GossipInfo then
@@ -462,6 +521,7 @@ if not C_QuestLog then
 		IsComplete = function() return false end,
 		IsOnQuest = function() return false end,
 		GetQuestObjectives = function() return {} end,
+		GetQuestWatchType = function() return nil end,
 	}
 end
 if not C_Map then
@@ -485,12 +545,53 @@ if not C_NamePlate then
 	C_NamePlate = { GetNamePlates = function() return {} end, GetNamePlateForUnit = function() return nil end }
 end
 if not C_ActionBar then
-	C_ActionBar = { HasSpellActionButtons = function() return false end, FindSpellActionButtons = function() return {} end }
+	C_ActionBar = {
+		HasSpellActionButtons = function() return false end,
+		FindSpellActionButtons = function() return {} end,
+		GetMultiCastBarIndex = function() return 1 end,
+		PickupAction = function(slot) if PickupAction then return PickupAction(slot) end end,
+	}
 end
 if not C_Macro then C_Macro = {} end
 if not C_PetJournal then C_PetJournal = { GetNumPets = function() return 0, 0 end } end
-if not C_MountJournal then C_MountJournal = { GetMountIDs = function() return {} end } end
-if not C_EditMode then C_EditMode = {} end
+if not C_PetInfo then C_PetInfo = { IsPetOrderMoveToPending = function() return false end } end
+if not C_MountJournal then
+	C_MountJournal = {
+		GetMountIDs = function() return {} end,
+		GetMountInfoByID = function() return nil end,
+		GetMountFromSpell = function() return nil end,
+		SummonByID = function() end,
+	}
+end
+if not C_EditMode then
+	C_EditMode = {
+		GetLayouts = function() return { layouts = {} } end,
+		ConvertLayoutInfoToString = function() return "" end,
+	}
+end
+if not C_Bank then C_Bank = { FetchNumPurchasedBankTabs = function() return 0 end } end
+if not C_PaperDollInfo then
+	C_PaperDollInfo = {
+		GetInventorySlotInfo = function(name) if GetInventorySlotInfo then return GetInventorySlotInfo(name) end return nil, nil end,
+		GetTemporaryEnchantmentInfo = function() return nil end,
+	}
+end
+if not C_Sound then C_Sound = { GetSoundScaledVolume = function() return 1 end } end
+if not C_SuperTrack then
+	C_SuperTrack = {
+		GetSuperTrackedQuestID = function() return nil end,
+		SetSuperTrackedQuestID = function() end,
+	}
+end
+if not C_Texture then C_Texture = { GetAtlasInfo = function() return nil end } end
+if not C_TooltipInfo then
+	C_TooltipInfo = {
+		GetBagItem = function() return nil end,
+		GetInventoryItem = function() return nil end,
+	}
+end
+if not C_ToyBox then C_ToyBox = { GetToyFromIndex = function() return nil end } end
+if not C_TradeSkillUI then C_TradeSkillUI = { GetBaseProfessionInfo = function() return nil end } end
 if not Enum then
 	Enum = {
 		ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Artifact = 6, Heirloom = 7 },
@@ -565,6 +666,47 @@ local function _fg_clean_template(tpl)
 	return table.concat(keep, ", ")
 end
 
+local function _fg_dummy_anim()
+	return {
+		SetOrder = function() end, SetDuration = function() end, SetOffset = function() end,
+		SetFromAlpha = function() end, SetToAlpha = function() end, SetStartDelay = function() end,
+		SetEndDelay = function() end, SetSmoothing = function() end, SetChange = function() end,
+		SetScript = function() end,
+	}
+end
+
+local function _fg_dummy_animgroup()
+	return {
+		CreateAnimation = function() return _fg_dummy_anim() end,
+		Play = function() end, Stop = function() end, Finish = function() end,
+		IsPlaying = function() return false end, SetLooping = function() end,
+		SetToFinalAlpha = function() end, SetScript = function() end,
+	}
+end
+
+local function _fg_dummy_mask()
+	return {
+		SetTexture = function() end, SetPoint = function() end, ClearAllPoints = function() end,
+		SetAllPoints = function() end, SetSize = function() end, SetWidth = function() end,
+		SetHeight = function() end, Show = function() end, Hide = function() end,
+		SetShown = function() end, GetLeft = function() return nil end,
+		GetBottom = function() return nil end, GetWidth = function() return 0 end,
+		GetHeight = function() return 0 end,
+	}
+end
+
+local function _fg_get_rect(self)
+	if not (self.GetLeft and self.GetBottom and self.GetWidth and self.GetHeight) then return nil end
+	local l, b, w, h = self:GetLeft(), self:GetBottom(), self:GetWidth(), self:GetHeight()
+	if not l or not b then return nil end
+	return l, b, w or 0, h or 0
+end
+
+local function _fg_is_mouse_over(self)
+	if MouseIsOver then return MouseIsOver(self) end
+	return false
+end
+
 local function _fg_wrap_region(obj)
 	if not obj or type(obj) ~= "table" then return obj end
 	if obj.__fg_wrapped_region then return obj end
@@ -579,6 +721,26 @@ local function _fg_wrap_region(obj)
 			self:SetTexture(r or 1, g or 1, b or 1, a or 1)
 		end
 	end
+	if not obj.SetSize then
+		obj.SetSize = function(self, w, h)
+			if self.SetWidth and w then self:SetWidth(w) end
+			if self.SetHeight and h then self:SetHeight(h) end
+		end
+	end
+	if not obj.GetSize then
+		obj.GetSize = function(self)
+			return (self.GetWidth and self:GetWidth() or 0), (self.GetHeight and self:GetHeight() or 0)
+		end
+	end
+	if not obj.GetRect then obj.GetRect = _fg_get_rect end
+	if not obj.IsMouseOver then obj.IsMouseOver = _fg_is_mouse_over end
+	if not obj.AddMaskTexture then obj.AddMaskTexture = function() end end
+	if not obj.SetAtlas then obj.SetAtlas = function() return false end end
+	if not obj.SetMaxLines then obj.SetMaxLines = function() end end
+	if not obj.SetWordWrap then obj.SetWordWrap = function() end end
+	if not obj.SetIgnoreParentAlpha then obj.SetIgnoreParentAlpha = function() end end
+	if not obj.SetIgnoreParentScale then obj.SetIgnoreParentScale = function() end end
+	if not obj.CreateAnimationGroup then obj.CreateAnimationGroup = _fg_dummy_animgroup end
 	return obj
 end
 
@@ -649,6 +811,11 @@ local function _fg_wrap_frame(frame, isSecureBtn)
 	if not frame.SetUsingParentLevel then frame.SetUsingParentLevel = function() end end
 	if not frame.SetFixedFrameLevel then frame.SetFixedFrameLevel = function() end end
 	if not frame.SetFixedFrameStrata then frame.SetFixedFrameStrata = function() end end
+	if not frame.SetPassThroughButtons then frame.SetPassThroughButtons = function() end end
+	if not frame.GetRect then frame.GetRect = _fg_get_rect end
+	if not frame.IsMouseOver then frame.IsMouseOver = _fg_is_mouse_over end
+	if not frame.CreateMaskTexture then frame.CreateMaskTexture = _fg_dummy_mask end
+	if not frame.CreateAnimationGroup then frame.CreateAnimationGroup = _fg_dummy_animgroup end
 
 	-- Wrap SetScript so modern (self, event, ...) / (self, elapsed) / (self, button) handlers receive Lua 5.0 globals.
 	local origSetScript = frame.SetScript
@@ -671,10 +838,10 @@ local function _fg_wrap_frame(frame, isSecureBtn)
 			if type(fn) ~= "function" then return end
 			local prev = self.__fg_scripts and self.__fg_scripts[kind] or (origGetScript and origGetScript(self, kind))
 			if prev then
-				return self:SetScript(kind, function()
+				return self:SetScript(kind, function(...)
 					local a = arg or {}
-					prev(unpack(a))
-					fn(unpack(a))
+					prev(_fg_unpack(a))
+					fn(_fg_unpack(a))
 				end)
 			end
 			return self:SetScript(kind, fn)
@@ -716,3 +883,44 @@ if _orig_CreateFrame then
 		return _fg_wrap_frame(f, isSecure)
 	end
 end
+
+-- Patch base widget metatables so pre-existing Blizzard frames (UIParent, Minimap, ChatFrame1, etc.)
+-- also expose GetRect / IsMouseOver / SetShown / SetSize / GetSize / CreateMaskTexture / SetAtlas.
+pcall(function()
+	if not _orig_CreateFrame then return end
+	local function patchMeta(obj, isFrame)
+		local mt = obj and getmetatable(obj)
+		local idx = mt and mt.__index
+		if type(idx) ~= "table" then return end
+		if not idx.SetShown then idx.SetShown = function(self, on) if on then if self.Show then self:Show() end else if self.Hide then self:Hide() end end end end
+		if not idx.SetSize then idx.SetSize = function(self, w, h) if self.SetWidth and w then self:SetWidth(w) end; if self.SetHeight and h then self:SetHeight(h) end end end
+		if not idx.GetSize then idx.GetSize = function(self) return (self.GetWidth and self:GetWidth() or 0), (self.GetHeight and self:GetHeight() or 0) end end
+		if not idx.GetRect then idx.GetRect = _fg_get_rect end
+		if not idx.IsMouseOver then idx.IsMouseOver = _fg_is_mouse_over end
+		if not idx.SetIgnoreParentAlpha then idx.SetIgnoreParentAlpha = function() end end
+		if not idx.SetIgnoreParentScale then idx.SetIgnoreParentScale = function() end end
+		if not idx.CreateAnimationGroup then idx.CreateAnimationGroup = _fg_dummy_animgroup end
+		if isFrame then
+			if not idx.CreateMaskTexture then idx.CreateMaskTexture = _fg_dummy_mask end
+			if not idx.SetPassThroughButtons then idx.SetPassThroughButtons = function() end end
+			if not idx.SetClipsChildren then idx.SetClipsChildren = function() end end
+			if not idx.SetUsingParentLevel then idx.SetUsingParentLevel = function() end end
+			if not idx.SetFixedFrameLevel then idx.SetFixedFrameLevel = function() end end
+			if not idx.SetFixedFrameStrata then idx.SetFixedFrameStrata = function() end end
+			if not idx.RegisterUnitEvent then idx.RegisterUnitEvent = function(self, ev) if self.RegisterEvent and ev then self:RegisterEvent(ev) end end end
+		else
+			if not idx.AddMaskTexture then idx.AddMaskTexture = function() end end
+			if not idx.SetAtlas then idx.SetAtlas = function() return false end end
+			if not idx.SetMaxLines then idx.SetMaxLines = function() end end
+			if not idx.SetWordWrap then idx.SetWordWrap = function() end end
+			if not idx.SetColorTexture and idx.SetTexture then idx.SetColorTexture = function(self, r, g, b, a) self:SetTexture(r or 1, g or 1, b or 1, a or 1) end end
+		end
+	end
+	local sample = _orig_CreateFrame("Frame")
+	if sample then
+		patchMeta(sample, true)
+		patchMeta(sample:CreateTexture(), false)
+		patchMeta(sample:CreateFontString(), false)
+		sample:Hide()
+	end
+end)

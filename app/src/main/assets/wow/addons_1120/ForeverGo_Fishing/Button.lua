@@ -56,7 +56,7 @@ local function learn()
 
 	learned = spell
 	cast:SetAttribute("macrotext", spell and "/cast " .. spell or nil)
-	RegisterStateDriver(root, "line", spell and ("[@target,noexists,channeling:%s] reel; [@target,noexists,nocombat] fish; none"):format(spell) or "none")
+	RegisterStateDriver(root, "line", spell and string.format(("[@target,noexists,channeling:%s] reel; [@target,noexists,nocombat] fish; none"), spell) or "none")
 end
 learn()
 

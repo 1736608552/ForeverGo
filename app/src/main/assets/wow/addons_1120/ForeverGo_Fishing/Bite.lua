@@ -24,7 +24,7 @@ local function bite()
 	bitten = true
 	ear:Hide()
 	ns.HapticStrong()
-	log(("bite noticed at %.1f s"):format(GetTime() - began))
+	log(string.format(("bite noticed at %.1f s"), GetTime() - began))
 end
 
 local function number(v) return not (issecretvalue and issecretvalue(v)) and tonumber(v) or nil end
@@ -48,7 +48,7 @@ local function listen()
 		local ok, volume = pcall(C_Sound.GetSoundScaledVolume, n)
 		volume = ok and number(volume) or 0
 		if volume / full >= LOW and volume / full < HIGH then
-			log(("sound %.3f of %.3f"):format(volume, full))
+			log(string.format(("sound %.3f of %.3f"), volume, full))
 			return bite()
 		end
 	end
@@ -67,7 +67,7 @@ local function throw()
 	began, waited, first, bitten = GetTime(), 0, nil, false
 	full = math.max(share("Sound_MasterVolume") * (ns.FishingLoud() or share("Sound_SFXVolume")), 0.01)
 	ear:SetShown(ns.app.fishingBite and true or false)
-	log(("line out, volume %.2f"):format(full))
+	log(string.format(("line out, volume %.2f"), full))
 end
 
 root:HookScript("OnAttributeChanged", function(_, name, line)

@@ -70,8 +70,8 @@ local info, rights, pending, known = {}, {}, {}, {}
 local closes = setmetatable({}, { __mode = "k" })
 local current, dim, loggedIn, refresh, panelDown
 
-local function safe(fn )
-	local ok, err = pcall(fn, unpack(arg))
+local function safe(fn, ...)
+	local ok, err = pcall(fn, unpack(arg or {}))
 	if ok then return end
 
 	ns.Print("windows: " .. tostring(err))
@@ -117,7 +117,7 @@ local function closeButtonOf(frame, name)
 
 	for _, child in ipairs({ frame:GetChildren() }) do
 		local ok, childName = pcall(function() return child:GetName() end)
-		if ok and type(childName) == "string" and childName:find("CloseButton$") and isButton(child) then return child end
+		if ok and type(childName) == "string" and string.find(childName, "CloseButton$") and isButton(child) then return child end
 	end
 end
 
@@ -171,8 +171,8 @@ local function hitInsets(root, button)
 	end)
 	if not ok then return end
 
-	if name:find("ScrollUp") or name:find("ScrollDown") then return -HIT_INSET, -HIT_INSET, -HIT_INSET, -HIT_INSET end
-	if name:find("Tab%d") or name:find("TabButton") or name:find("ScrollBar") then return growThin(w, h) end
+	if string.find(name, "ScrollUp") or string.find(name, "ScrollDown") then return -HIT_INSET, -HIT_INSET, -HIT_INSET, -HIT_INSET end
+	if string.find(name, "Tab%d") or string.find(name, "TabButton") or string.find(name, "ScrollBar") then return growThin(w, h) end
 	if kind == "Slider" then return growThin(w, h) end
 
 	local small = w and h and w <= HIT_SMALL and h <= HIT_SMALL and (kind == "Button" or kind == "CheckButton")
@@ -449,7 +449,7 @@ local function note(name, what)
 
 	-- A window is fitted again at many events; only a different result is worth a line.
 	local entry = info[name]
-	local line = ("%s %s: %s"):format(name, what, ns.DebugBox(entry.frame))
+	local line = string.format(("%s %s: %s"), name, what, ns.DebugBox(entry.frame))
 	if line ~= entry.noted then ns.Debug("window", line) end
 	entry.noted = line
 end
@@ -478,7 +478,7 @@ local function apply(name, force)
 			return restore(name)
 		end
 		dockPanel(name)
-		note(name, (isMap(name) and "docked as a map" or "docked") .. (entry.share and (", size %.0f%%"):format(entry.share * 100) or ""))
+		note(name, (isMap(name) and "docked as a map" or "docked") .. (entry.share and string.format((", size %.0f%%"), entry.share * 100) or ""))
 	else
 		entry.applied = true
 		if math.abs(frame:GetScale() - POPUP_SCALE) > 0.001 then frame:SetScale(POPUP_SCALE) end
@@ -614,7 +614,7 @@ local function scanCloses()
 		-- Forbidden frames (Blizzard-only, e.g. the store) raise on any method call from addon code; IsForbidden is the one safe check.
 		local open = not (frame.IsForbidden and frame:IsForbidden())
 		local name = open and frame.GetName and frame:GetName()
-		local skip = not open or known[frame] or (name and (SKIP[name] or name:find("^Foreverywhere"))) or (misses[frame] and scans - misses[frame] < MISS_TICKS)
+		local skip = not open or known[frame] or (name and (SKIP[name] or string.find(name, "^Foreverywhere"))) or (misses[frame] and scans - misses[frame] < MISS_TICKS)
 		if not skip and frame.IsShown and frame:IsShown() then
 			local button = closeButtonOf(frame, name)
 			if not button then misses[frame] = scans elseif not closes[button] then safe(growClose, button, true) end

@@ -45,8 +45,8 @@ local editing = false
 local function anchor(frame, place)
 	local point, scale = place.point or "CENTER", place.scale or 1
 	local x, y = ns.Dp(place.x or 0), ns.Dp(place.y or 0)
-	if point:find("RIGHT") then x = -x end
-	if point:find("TOP") then y = -y end
+	if string.find(point, "RIGHT") then x = -x end
+	if string.find(point, "TOP") then y = -y end
 	frame:SetScale(scale)
 	frame:ClearAllPoints()
 	frame:SetPoint(point, UIParent, point, x / scale, y / scale)
@@ -66,8 +66,8 @@ api.put = put
 local function screenRect(place, w, h)
 	local W, H = ns.Screen()
 	local point, x, y = place.point or "CENTER", ns.Dp(place.x or 0), ns.Dp(place.y or 0)
-	local l = point:find("LEFT") and x or point:find("RIGHT") and W - x - w or W / 2 + x - w / 2
-	local t = point:find("TOP") and y or point:find("BOTTOM") and H - y - h or H / 2 - y - h / 2
+	local l = string.find(point, "LEFT") and x or string.find(point, "RIGHT") and W - x - w or W / 2 + x - w / 2
+	local t = string.find(point, "TOP") and y or string.find(point, "BOTTOM") and H - y - h or H / 2 - y - h / 2
 
 	return l, t
 end
@@ -315,7 +315,7 @@ function ns.RemoveQuick(i)
 	-- Outside Edit Mode a kept draft's quick places refer to the old numbering: they go (Edit Mode renumbers its own).
 	local draft = not editing and ns.char.draft
 	if type(draft) == "table" and type(draft.layout) == "table" then
-		for id in pairs(draft.layout) do if id:match("^quick:") then draft.layout[id] = nil end end
+		for id in pairs(draft.layout) do if string.match(id, "^quick:") then draft.layout[id] = nil end end
 	end
 	quickRegistered[n] = false
 
@@ -1100,15 +1100,15 @@ function api.RailDebug()
 		local ok, n = pcall(frame.GetName, frame)
 		return ok and n or tostring(frame)
 	end
-	local function str() return tostring((unpack(arg))) end
+	local function str(...) return tostring((unpack(arg or {}))) end
 	local function info(label, frame)
 		local l, b, w, h = frame:GetRect()
-		return ("%s: shown %s visible %s strata %s level %s alpha %s/%s size %sx%s rect %s,%s parent %s"):format(label, str(frame:IsShown()),
+		return string.format(("%s: shown %s visible %s strata %s level %s alpha %s/%s size %sx%s rect %s,%s parent %s"), label, str(frame:IsShown()),
 			str(frame:IsVisible()), str(frame:GetFrameStrata()), str(frame:GetFrameLevel()), str(frame:GetAlpha()),
 			str(frame:GetEffectiveAlpha()), tostring(w), tostring(h), tostring(l), tostring(b), name(frame:GetParent()))
 	end
 	return {
-		("rail open %s, combat %s, scrim %s"):format(tostring(not not ns.railOpen), tostring(not not InCombatLockdown()), tostring(scrim:GetTexture())),
+		string.format(("rail open %s, combat %s, scrim %s"), tostring(not not ns.railOpen), tostring(not not InCombatLockdown()), tostring(scrim:GetTexture())),
 		info("scrim", scrimFrame), info("rail", rail), info("scroll", scroll), info("outside", outside),
 	}
 end

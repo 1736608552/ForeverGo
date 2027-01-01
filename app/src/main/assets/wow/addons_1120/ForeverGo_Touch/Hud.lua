@@ -472,11 +472,11 @@ ns.Listen("PLAYER_ENTERING_WORLD", function() hookEditMode() request() end)
 ns.Listen("EDIT_MODE_LAYOUTS_UPDATED", settle)
 ns.Listen("PLAYER_SPECIALIZATION_CHANGED", request)
 ns.Listen("FWT_ENABLED", request)
-ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or key == "wheel" or key:find("^hud") then request() end end)
+ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or key == "wheel" or string.find(key, "^hud") then request() end end)
 ns.Listen("FWT_SCREEN", request)
 -- Upright the frames make room for a pet and a focus only while there is one.
 for _, event in ipairs(ns.app.fishing and { "UNIT_PET", "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end
-ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and name:lower() == "inputdeviceinterfacestyle" then request() end end)
+ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and string.lower(name) == "inputdeviceinterfacestyle" then request() end end)
 
 -- BagsBar and MicroMenuContainer stay parked on a hidden frame while the HUD is on; the Menu sheet and the Bags button replace
 -- them. SetParent only, out of combat. With the HUD off they go back where they were.
@@ -573,7 +573,7 @@ local mutedTips = {}
 local function pointsAtMicro(frame)
 	local region = frame.relativeRegion or (frame.GetPoint and select(2, frame:GetPoint(1)))
 	local name = region and region.GetName and region:GetName()
-	return type(name) == "string" and name:find("MicroButton") ~= nil
+	return type(name) == "string" and string.find(name, "MicroButton") ~= nil
 end
 
 local function muteTip(frame)
@@ -694,9 +694,9 @@ local XP_EVENTS = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", 
 local xpBar, xpMouse, xpShown, xpFillW = nil, {}, false, 0
 
 -- XP values are secret in combat on this client: a secret one keeps the last paint.
-local function secretXP()
-	for i = 1, select("#", unpack(arg)) do
-		if issecretvalue and issecretvalue((select(i, unpack(arg)))) then return true end
+local function secretXP(...)
+	for i = 1, select("#", unpack(arg or {})) do
+		if issecretvalue and issecretvalue((select(i, unpack(arg or {})))) then return true end
 	end
 
 	return false
@@ -1569,7 +1569,7 @@ function ns.HudPartyLines()
 		return ok and n or str(frame)
 	end
 	local raidStyle = EditModeManagerFrame and EditModeManagerFrame.UseRaidStylePartyFrames and select(2, pcall(EditModeManagerFrame.UseRaidStylePartyFrames, EditModeManagerFrame))
-	local lines = { ("group %s raid %s tab %s raidStyle %s combat %s"):format(str(IsInGroup and IsInGroup()), str(IsInRaid and IsInRaid()), str(ns.HudTab()), str(raidStyle), str(InCombatLockdown())) }
+	local lines = { string.format(("group %s raid %s tab %s raidStyle %s combat %s"), str(IsInGroup and IsInGroup()), str(IsInRaid and IsInRaid()), str(ns.HudTab()), str(raidStyle), str(InCombatLockdown())) }
 	for _, key in ipairs({ "PartyFrame", "CompactPartyFrame", "CompactRaidFrameContainer", "CompactRaidFrameManager" }) do
 		local f = _G[key]
 		if not f then
@@ -1577,13 +1577,13 @@ function ns.HudPartyLines()
 		else
 			local l, b, w, h = f:GetRect()
 			local point, rel, relPoint, x, y = f:GetPoint(1)
-			lines[_fg_len(lines) + 1] = ("%s: shown %s visible %s alpha %s/%s scale %s/%s rect %s,%s %sx%s point %s %s %s %s,%s parent %s"):format(key, str(f:IsShown()),
+			lines[_fg_len(lines) + 1] = string.format(("%s: shown %s visible %s alpha %s/%s scale %s/%s rect %s,%s %sx%s point %s %s %s %s,%s parent %s"), key, str(f:IsShown()),
 				str(f:IsVisible()), str(f:GetAlpha()), str(f:GetEffectiveAlpha()), str(f:GetScale()), str(f:GetEffectiveScale()), str(l), str(b), str(w), str(h),
 				str(point), name(rel), str(relPoint), str(x), str(y), name(f:GetParent()))
 		end
 	end
 	local r = ns.HudRects().party
-	lines[_fg_len(lines) + 1] = ("rect party l %s t %s w %s h %s scale %s"):format(str(r.l), str(r.t), str(r.w), str(r.h), str(r.scale or 1))
+	lines[_fg_len(lines) + 1] = string.format(("rect party l %s t %s w %s h %s scale %s"), str(r.l), str(r.t), str(r.w), str(r.h), str(r.scale or 1))
 	return lines
 end
 

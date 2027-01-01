@@ -17,8 +17,8 @@ local selected, register
 local function cluster(id, def)
 	if ns.Fixed(def) then return nil end
 	if id == "pet" then return "pet" end
-	if id:match("^quick:") then return "quick" end
-	if def.link == "wheel" or id:match("^key:") then return "wheel" end
+	if string.match(id, "^quick:") then return "quick" end
+	if def.link == "wheel" or string.match(id, "^key:") then return "wheel" end
 end
 
 local function defOf(id)
@@ -64,7 +64,7 @@ local function onGrid() return ns.GridEdit ~= nil and ns.Grid.On() end
 local function card(ui, def)
 	local id = def.id
 	ui.Section(def.name)
-	if id:match("^key:") then
+	if string.match(id, "^key:") then
 		ui.Info("Does", function() return DOES[id] or "" end, { desc = "The app's key: move and size it on the Layout page" })
 		return ui.Button("Close", function() select(nil) end)
 	end
@@ -80,7 +80,7 @@ local function card(ui, def)
 		})
 	end
 
-	local i = tonumber(id:match("^quick:(%d+)$"))
+	local i = tonumber(string.match(id, "^quick:(%d+)$"))
 	if i then
 		ui.Info("Action", function() return actionName(Buttons.QuickEntry(i)) end)
 		ui.Button("Change action", function() pick(def, placeQuick(i)) end)

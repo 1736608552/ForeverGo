@@ -26,7 +26,7 @@ local open = self:GetAttribute("open") == 1 and self:GetAttribute("state-combat"
 local first, mine
 for dozen = 1, 3 do
 	local page = view == 1 and dozen == 1 and 1 or 0
-	]] .. Wheel.SET_SNIPPET .. ([[
+	]] .. Wheel.SET_SNIPPET .. string.format(([[
 
 	if page == 0 then ap = self:GetAttribute("set" .. view .. "-" .. dozen) elseif ap > %d then own = false end
 	for i = 1, %d do
@@ -52,7 +52,7 @@ for dozen = 1, 3 do
 end
 self:SetAttribute("ap", first)
 self:SetAttribute("own", mine and 1 or 0)
-]]):format(OWN_SETS, DOZEN, DOZEN, DOZEN)
+]]), OWN_SETS, DOZEN, DOZEN, DOZEN)
 
 Bar.NEXT_SNIPPET = [[
 local grid = self:GetFrameRef("wheel")
@@ -227,7 +227,7 @@ end
 
 local function writeAttrs(s, n, entry)
 	local attrs = ns.Slotless.Attributes(entry)
-	for _, key in ipairs(KEYS) do header:SetAttribute(("s%d-%d-%s"):format(s, n, key), attrs[key]) end
+	for _, key in ipairs(KEYS) do header:SetAttribute(string.format(("s%d-%d-%s"), s, n, key), attrs[key]) end
 end
 
 local function showSet()
@@ -341,7 +341,7 @@ end)
 header:SetAttribute("_onstate-page", Bar.PAGE_SNIPPET)
 header:SetAttribute("_onstate-main", Bar.PAGE_SNIPPET)
 header:SetAttribute("_onstate-combat", Bar.PAGE_SNIPPET)
-for view, list in ipairs(SETS) do for dozen = 1, 3 do header:SetAttribute(("set%d-%d"):format(view, dozen), list[dozen]) end end
+for view, list in ipairs(SETS) do for dozen = 1, 3 do header:SetAttribute(string.format(("set%d-%d"), view, dozen), list[dozen]) end end
 header:SetAttribute("state-page", 1)
 RegisterStateDriver(header, "main", Wheel.MAIN_DRIVER)
 RegisterStateDriver(header, "combat", "[combat] 1; 0")
@@ -455,7 +455,7 @@ function Grid.Frame(id)
 	if id == "bags" then return ns.Buttons.bags end
 	if Wheel.targets[id] then return Wheel.targets[id] end
 
-	local kind, i = id:match("^(%a+)(%d+)$")
+	local kind, i = string.match(id, "^(%a+)(%d+)$")
 	i = tonumber(i)
 	return kind == "s" and Bar.buttons[i] or kind == "q" and ns.Buttons.quick[i] or nil
 end

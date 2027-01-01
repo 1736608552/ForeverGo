@@ -22,7 +22,7 @@ local function paint()
 	if not frame:IsShown() then return end
 
 	local name, _, rank, most = GetProfessionInfo((select(4, GetProfessions())))
-	frame.text:SetText(("%s %d/%d · %s"):format(name, rank, most, Row.T.counts:format(Row.Catches.caught, Row.Catches.away)))
+	frame.text:SetText(string.format(("%s %d/%d · %s"), name, rank, most, string.format(Row.T.counts, Row.Catches.caught, Row.Catches.away)))
 	frame:SetWidth(frame.text:GetStringWidth() + REACH)
 end
 

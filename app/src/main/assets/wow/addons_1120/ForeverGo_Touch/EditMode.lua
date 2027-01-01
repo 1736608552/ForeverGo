@@ -120,8 +120,8 @@ function EM.Anchor(l, t, r, b, W, H)
 end
 
 function EM.RectOf(point, x, y, w, h, W, H)
-	local l = point:find("LEFT") and x or point:find("RIGHT") and W - x - w or W / 2 + x - w / 2
-	local t = point:find("TOP") and y or point:find("BOTTOM") and H - y - h or H / 2 - y - h / 2
+	local l = string.find(point, "LEFT") and x or string.find(point, "RIGHT") and W - x - w or W / 2 + x - w / 2
+	local t = string.find(point, "TOP") and y or string.find(point, "BOTTOM") and H - y - h or H / 2 - y - h / 2
 
 	return l, t
 end
@@ -538,7 +538,7 @@ function EM.Reset(id)
 end
 
 function EM.Remove(id)
-	local index = S.open and id and id:match("^quick:(%d+)$")
+	local index = S.open and id and string.match(id, "^quick:(%d+)$")
 	if not index or not ns.RemoveQuick then return end
 
 	local i, n = tonumber(index), 0
@@ -551,7 +551,7 @@ function EM.Remove(id)
 	for j = i, n - 1 do snapshot["quick:" .. j] = snapshot["quick:" .. (j + 1)] end
 	snapshot["quick:" .. n] = nil
 	for k = _fg_len(S.undo), 1, -1 do
-		local j = tonumber(S.undo[k].id:match("^quick:(%d+)$"))
+		local j = tonumber(string.match(S.undo[k].id, "^quick:(%d+)$"))
 		if j == i then table.remove(S.undo, k) elseif j and j > i then S.undo[k].id = "quick:" .. (j - 1) end
 	end
 	S.structural, S.dirty = true, true
@@ -866,9 +866,9 @@ local function handOff()
 end
 
 function EM.ReloadText(names)
-	if _fg_len(names) == 1 then return ("Reload UI to apply the new %s position?"):format(names[1]) end
+	if _fg_len(names) == 1 then return string.format(("Reload UI to apply the new %s position?"), names[1]) end
 
-	return ("Reload UI to apply the new %s positions?"):format(table.concat(names, " and "))
+	return string.format(("Reload UI to apply the new %s positions?"), table.concat(names, " and "))
 end
 
 function EM.Save()

@@ -55,7 +55,7 @@ local function outline(parent, thick)
 		if i < 3 then e:SetHeight(d) else e:SetWidth(d) end
 		out[i] = e
 	end
-	out.Color = function() for _, e in ipairs(out) do e:SetColorTexture(unpack(arg)) end end
+	out.Color = function(...) for _, e in ipairs(out) do e:SetColorTexture(unpack(arg or {})) end end
 	return out
 end
 

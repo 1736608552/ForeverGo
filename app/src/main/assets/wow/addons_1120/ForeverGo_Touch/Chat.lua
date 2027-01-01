@@ -82,7 +82,7 @@ ns.Listen("FWT_READY", function() hook() typing = not not ACTIVE_CHAT_EDIT_BOX r
 ns.Listen("PLAYER_ENTERING_WORLD", function() hook() relayout() end)
 ns.Listen("EDIT_MODE_LAYOUTS_UPDATED", relayout)
 ns.Listen("FWT_ENABLED", request)
-ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or key:find("^chatPreview") then request() end end)
+ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or string.find(key, "^chatPreview") then request() end end)
 
 -- The app's touch stick drives a virtual pad named like this (evshim), and the client announces it as it connects. Not news on
 -- touch. A plain chat filter: no hook, nothing secure. Secret strings are left alone.
@@ -91,6 +91,6 @@ local addFilter = ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatF
 local function padNotice(_, _, msg)
 	if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return false end
 
-	return ns.Session() and msg:find(PAD_NAME, 1, true) ~= nil
+	return ns.Session() and string.find(msg, PAD_NAME, 1, true) ~= nil
 end
 if addFilter then addFilter("CHAT_MSG_SYSTEM", padNotice) end
