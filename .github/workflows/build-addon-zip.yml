@@ -29,16 +29,41 @@ jobs:
           (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing)
           ls -lh dist/
 
+      - name: Build FULL UI bundle (ForeverGo + DragonflightUI-Reforged + ModernSpellBook + ModernMapMarkers + ShaguPlates)
+        run: |
+          mkdir -p bundle
+          cp -r app/src/main/assets/wow/addons_1120/ForeverGo \
+                app/src/main/assets/wow/addons_1120/ForeverGo_Touch \
+                app/src/main/assets/wow/addons_1120/ForeverGo_Controller \
+                app/src/main/assets/wow/addons_1120/ForeverGo_Fishing bundle/
+          fetch_addon() {
+            local name="$1" url="$2" tmp
+            tmp=$(mktemp -d)
+            curl -sSL --fail -o "$tmp/a.zip" "$url"
+            unzip -q "$tmp/a.zip" -d "$tmp/ext"
+            local src
+            src=$(find "$tmp/ext" -maxdepth 1 -mindepth 1 -type d | head -n1)
+            cp -r "$src" "bundle/$name"
+            test -f "bundle/$name/$name.toc" || { echo "Missing $name.toc in bundle/$name"; ls -la "bundle/$name"; exit 1; }
+            rm -rf "$tmp"
+          }
+          fetch_addon "DragonflightUI-Reforged" "https://codeload.github.com/Stormhand-dev/DragonflightUI-Reforged/zip/refs/heads/main"
+          fetch_addon "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
+          fetch_addon "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
+          fetch_addon "ShaguPlates" "https://codeload.github.com/shagu/ShaguPlates/zip/refs/heads/master"
+          (cd bundle && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-FULL-UI-$TAG.zip" .)
+          ls -lh dist/
+
       - name: Publish addon release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           name: ForeverGo 1.18.1 插件热更包 (${{ env.TAG }})
           prerelease: true
-          files: dist/ForeverGo-addon-${{ env.TAG }}.zip
+          files: |
+            dist/ForeverGo-addon-${{ env.TAG }}.zip
+            dist/ForeverGo-FULL-UI-${{ env.TAG }}.zip
           body: |
-            仅包含 **380 KB 移植插件（`addons_1120`）**，用于快速热更（无需重装 230 MB APK）：
-            1. 在手机 `/sdcard/Capybara 1.18.1/Interface/AddOns/ForeverGo/` 下新建空文件 **`.dev`**（存在该文件时 App 启动不会覆盖你的插件目录）。
-            2. 将 `ForeverGo-addon-${{ env.TAG }}.zip` 解压覆盖到 `/sdcard/Capybara 1.18.1/Interface/AddOns/`。
-            3. 游戏内聊天框输入 **`/reload`**，3 秒生效！
-            （删除 `.dev` 文件即可恢复使用 APK 内置版本。）
+            包含两个压缩包，解压到 `/sdcard/Capybara 1.18.1/Interface/AddOns/` 后输入 `/reload` 生效（需存在 `ForeverGo/.dev` 文件防覆盖）：
+            - **`ForeverGo-FULL-UI-${{ env.TAG }}.zip`（一键完整现代 UI 整合包）**：ForeverGo 4 件套 + `DragonflightUI-Reforged`（巨龙时代风格头像/目标/小地图/施法条/经验条/边框）+ `ModernSpellBook`（正式服中文搜索技能书/天赋）+ `ModernMapMarkers`（世界地图副本/船只/飞艇标记）+ `ShaguPlates`（扁平红血条姓名板）。**首次使用请直接下这个！** 装完在 DragonflightUI-Reforged 设置里关掉 `bars`、`micro`、`chat` 即可。
+            - **`ForeverGo-addon-${{ env.TAG }}.zip`（约 400 KB 轻量热更包）**：仅 ForeverGo 4 件套，用于后续快速热更。

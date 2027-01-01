@@ -1289,6 +1289,33 @@ end)()
     #     - Wrap raw MinimapCluster children before calling GetRect()
     #     - Guard IsMouseOver() / GetRect() / GetEffectiveAlpha() on Blizzard frames
     if addon_name == "ForeverGo_Touch" and 'local MAIN_BARS = { "MainActionBar",' in text:
+        old_aura = (
+            'local function placeAura(frame, rect, W)\n'
+            '\tif not (frame and frame.SetPoint) or not ns.CanTouch(frame) then return end\n'
+            '\tif blzHider and frame:GetParent() == blzHider then return hideShield(frame) end'
+        )
+        new_aura = (
+            'local function placeAura(frame, rect, W)\n'
+            '\tif not (frame and frame.SetPoint) or not ns.CanTouch(frame) then return end\n'
+            '\tif blzHider and frame:GetParent() == blzHider then return hideShield(frame) end\n'
+            '\t-- On WoW 1.12.1 BuffFrame has no auraFrames array; anchor cleanly left of PetRing/Minimap so it never covers\n'
+            '\t-- the Minimap title ("银松森林") or jumps left/right when buff count changes.\n'
+            '\tif not frame.auraFrames then\n'
+            '\t\tif IsAddOnLoaded and (IsAddOnLoaded("DragonflightUI-Reforged") or IsAddOnLoaded("DragonflightReloaded")) then return end\n'
+            '\t\tif frame.SetClampedToScreen then frame:SetClampedToScreen(false) end\n'
+            '\t\tif frame.SetScale then frame:SetScale(0.85) end\n'
+            '\t\tlocal isDebuff = (frame == _G.DebuffFrame)\n'
+            '\t\tlocal offX, offY = -ns.Dp(255) / 0.85, (isDebuff and -ns.Dp(48) or -ns.Dp(6)) / 0.85\n'
+            '\t\tlocal _pt, _rel, _rp, _px, _py = frame:GetPoint(1)\n'
+            '\t\tif _pt ~= "TOPRIGHT" or _rel ~= UIParent or _rp ~= "TOPRIGHT" or not _px or not _py or math.abs(_px - offX) > 2 or math.abs(_py - offY) > 2 then\n'
+            '\t\t\tframe:ClearAllPoints()\n'
+            '\t\t\tframe:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", offX, offY)\n'
+            '\t\tend\n'
+            '\t\treturn\n'
+            '\tend'
+        )
+        if old_aura in text:
+            text = text.replace(old_aura, new_aura, 1)
         old_loot = (
             'local function placeLoot(rect)\n'
             '\tlocal loot = _G.LootFrame\n'

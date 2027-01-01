@@ -1163,6 +1163,21 @@ end
 local function placeAura(frame, rect, W)
 	if not (frame and frame.SetPoint) or not ns.CanTouch(frame) then return end
 	if blzHider and frame:GetParent() == blzHider then return hideShield(frame) end
+	-- On WoW 1.12.1 BuffFrame has no auraFrames array; anchor cleanly left of PetRing/Minimap so it never covers
+	-- the Minimap title ("银松森林") or jumps left/right when buff count changes.
+	if not frame.auraFrames then
+		if IsAddOnLoaded and (IsAddOnLoaded("DragonflightUI-Reforged") or IsAddOnLoaded("DragonflightReloaded")) then return end
+		if frame.SetClampedToScreen then frame:SetClampedToScreen(false) end
+		if frame.SetScale then frame:SetScale(0.85) end
+		local isDebuff = (frame == _G.DebuffFrame)
+		local offX, offY = -ns.Dp(255) / 0.85, (isDebuff and -ns.Dp(48) or -ns.Dp(6)) / 0.85
+		local _pt, _rel, _rp, _px, _py = frame:GetPoint(1)
+		if _pt ~= "TOPRIGHT" or _rel ~= UIParent or _rp ~= "TOPRIGHT" or not _px or not _py or math.abs(_px - offX) > 2 or math.abs(_py - offY) > 2 then
+			frame:ClearAllPoints()
+			frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", offX, offY)
+		end
+		return
+	end
 
 	captureChrome(frame)
 	-- The aura frame is wider than its row (stride cells) and clamped to the screen, so a row ending at the minimap would push
