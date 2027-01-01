@@ -416,7 +416,8 @@ petHold:SetAttribute("_onclick", [[
 	local ring = self:GetFrameRef("ring")
 	if ring:IsShown() then ring:Hide() else ring:Show() end
 ]])
-petHold:HookScript("PostClick", function()
+petHold:SetScript("OnClick", function()
+	if petRing:IsShown() then petRing:Hide() else petRing:Show() end
 	ns.char.petCollapsed = not petRing:IsShown()
 	ns.Dirty(true)
 end)
@@ -635,6 +636,11 @@ onRelease(bags)
 -- Without it, the backpack button, which opens only the combined bag or the backpack.
 local ALL_BAGS = "GamepadMainActionBarFramePageUnitShortcutsActionBarActionButton7"
 local ALL_BAGS_MACRO = "/click " .. ALL_BAGS .. " LeftButton 1"
+bags:SetScript("OnClick", function()
+	if IsBagOpen and IsBagOpen(0) and CloseAllBags then pcall(CloseAllBags)
+	elseif OpenAllBags then pcall(OpenAllBags)
+	elseif ToggleBackpack then pcall(ToggleBackpack) end
+end)
 bindSecure(bags, _G[ALL_BAGS] and {} or { "MainMenuBarBackpackButton" }, ALL_BAGS_MACRO)
 -- The same press as macro text, for Bags.lua.
 api.BAGS_MACRO = _G[ALL_BAGS] and ALL_BAGS_MACRO or "/click MainMenuBarBackpackButton"
@@ -735,6 +741,10 @@ gameMenu:SetAttribute("_onclick", [[
 	if menu and not PlayerInCombat() then menu:Show(true) end
 ]])
 local function tellCombat() if InCombatLockdown() then ns.Print("Game Menu: press Back in combat.") end end
+gameMenu:SetScript("OnClick", function()
+	if ToggleGameMenu then ToggleGameMenu()
+	elseif GameMenuFrame then if GameMenuFrame:IsShown() then HideUIPanel(GameMenuFrame) else ShowUIPanel(GameMenuFrame) end end
+end)
 gameMenu:HookScript("PostClick", tellCombat)
 
 -- The fishing layout has a gear too, and hides ns.Secure.
@@ -1021,11 +1031,22 @@ local function makeEntry(spec)
 	button:HookScript("OnMouseDown", function(_, mouse) if mouse == "RightButton" then startLift(spec.id) end end)
 	SecureHandlerWrapScript(button, "OnClick", rail, "return nil, true", HIDE_SNIPPET)
 	button:HookScript("PostClick", function()
+		rail:Hide()
 		mirror(false)
-		if spec.id == "forevergo" and ns.Hub then ns.Hub.Open() end
-		if spec.id == "quickoptions" then ns.BeaconMenu() end
-		if spec.id == "fishing" then ns.BeaconFishing() end
-		if spec.id == "spellbook" and ns.Book then ns.Book.Open() end
+		local id = spec.id
+		if id == "forevergo" and ns.Hub then ns.Hub.Open()
+		elseif id == "quickoptions" then ns.BeaconMenu()
+		elseif id == "fishing" then ns.BeaconFishing()
+		elseif id == "spellbook" then
+			if ns.Book and ns.Book.Open then ns.Book.Open() elseif ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell") end
+		elseif id == "character" and ToggleCharacter then ToggleCharacter("PaperDollFrame")
+		elseif id == "talents" and ToggleTalentFrame then ToggleTalentFrame()
+		elseif id == "map" and ToggleWorldMap then ToggleWorldMap()
+		elseif id == "quest" and ToggleQuestLog then ToggleQuestLog()
+		elseif id == "social" and ToggleFriendsFrame then ToggleFriendsFrame()
+		elseif id == "gamemenu" then
+			if ToggleGameMenu then ToggleGameMenu() elseif GameMenuFrame then ShowUIPanel(GameMenuFrame) end
+		end
 	end)
 
 	return button
@@ -1142,9 +1163,13 @@ menu:SetScript("PreClick", function() wasOpen = rail:IsShown() end)
 menu:HookScript("PostClick", function(_, mouse)
 	local stray = held
 	held = mouse == "RightButton"
-	if held then return tellCombat() end
+	if held then
+		rail:Hide(); mirror(false)
+		if ToggleGameMenu then ToggleGameMenu() elseif GameMenuFrame then ShowUIPanel(GameMenuFrame) end
+		return tellCombat()
+	end
 	if stray then return end
-	if wasOpen then return mirror(false) end
+	if wasOpen then rail:Hide(); return mirror(false) end
 
 	openRail()
 end)

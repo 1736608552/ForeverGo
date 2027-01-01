@@ -206,10 +206,13 @@ jobs:
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.35` — 双包 + **零报错后首轮界面精修**：修复宠物框与任务框重叠、优化任务框行距/留白与滚动条）
-            - **已验证 `alpha.34` 里程碑**：4 个内置插件在 WoW 1.12.1 / 1.18.1 上实现 **零 Lua 报错弹窗**！`BeaconReader` 正常解码（`bits=101`/`105`），原生底栏隐藏，玩家头像、任务框、小地图、技能轮盘、宠物环、精简聊天、摇杆、`Sft`/`Ctl`/`Alt`、语音、气泡、背包、齿轮、跳跃全部就绪！
-            - **修复 `PetFrame` 与 `Quests · 9` 重叠**：1.12.1 的 `PetFrame` 父框架为 `PlayerFrame`，导致 `MoveBlizz` 按局部缩放换算偏移并将其下移压到任务标题上；现先重挂至 `UIParent` 再定位（宽度 `60→80 dp`），与上方玩家框和下方任务框整齐分离。
-            - **优化 `Quests` 任务框显示**：针对 1.12.1 小字号紧凑 `ROW_DP`（`28→18`）、`GAP_DP`（`6→3`），取消 `wholeHeight()` 对后续任务的过度裁剪（不再把第 3 条及以后任务藏在空白区域下方），并将滚动条调细柔化（`BAR_DP 4→2.5`，透明度 `0.45`）。
+            ### 本版变更（`turtle-v0.1.0-alpha.36` — 双包 + **打通全套触控交互**：齿轮菜单全部功能可用、背包/游戏菜单/宠物环可用、1.12.1 现有动作条技能直显轮盘并可点击施法、顶部经验条与 Hub 背景显示）
+            - **已验证 `alpha.34`**：4 个内置插件已实现 **零 Lua 报错弹窗**，`BeaconReader` 正常解码（`bits=101`/`105`）。
+            - **彻底修复齿轮菜单点击无反应**：
+              - `Compat1120.lua` 补齐 `_fg_exec_secure` 的 `type="click"` 与 `/click`、`/use`、`/targetenemy`、`/targetfriend`、`/cleartarget`、`/assist`、`/pet*`、`/sit`、`/stand`、`/dismount` 指令；
+              - `Buttons.lua` 给齿轮（打开/收起/长按游戏菜单）、菜单栏每项（`Character` / `Talents` / `World Map` / `Quest Log` / `Social` / `Spellbook` / `ForeverGo Hub` / `Quick Options` / `Game Menu`，点击后自动收起菜单）、背包按钮（`OpenAllBags` / `ToggleBackpack`）与长按宠物头像收起/展开宠物环接入 1.12.1 原生函数。
+            - **打通 1·5·7 技能轮盘与翻页圆点**：`GetActionInfo` 不再固定返回 `nil`；`Wheel.lua` 在 1.12.1 下自动将当前动作条（`1..12` 及翻页）的现有技能图标、冷却与点击施法同步到轮盘上，并显示目标/友方/取消红 `X` 按钮。
+            - **补齐顶部经验条与 `Hub` 设置中心贴图**：为 `UI-HUD-ExperienceBar-*`、`bank-frame-background`、`common-sidetab*`、`checkbox-minimal`、`checkmark-minimal` 提供 1.12.1 纯色/状态条回退样式；保留 `alpha.35` 的宠物框重挂与任务框紧凑优化。
             - **双包同时发布**：默认包名 `app.wowforeverytouch.dev`（可覆盖升级）与定制包名 `com.seayoo.ggd`（独立安装），固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-*.apk

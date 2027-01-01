@@ -492,6 +492,151 @@ def transpile_lua(code, addon_name):
             'if region then if _fg_wrap_region then _fg_wrap_region(region) end; if region.SetAlpha then region:SetAlpha(0) elseif region.Hide then region:Hide() end end',
             1,
         )
+        # On 1.12.1, SecureHandlerStateTemplate snippets are no-ops: bind empty wheel slots directly to active action bar slots
+        # so existing spells show up on the 1-5-7 wheel with real icons, cooldowns, and one-tap casting.
+        old_showset = '''local function showSet()
+\tlocal ap, own = Wheel.Ap(), Wheel.Own()
+\tfor i, button in ipairs(buttons) do
+\t\tlocal slot = ap and (ap - 1) * BAR_SIZE + i
+\t\tlocal entry = own and Wheel.Entry(ap, i) or not own and slot and HasAction(slot) and { kind = "action", id = slot } or nil
+\t\tns.Slotless.Show(button, entry)
+\tend
+end'''
+        new_showset = '''local function showSet()
+\tlocal ap, own = Wheel.Ap(), Wheel.Own()
+\tfor i, button in ipairs(buttons) do
+\t\tlocal slot = ap and (ap - 1) * BAR_SIZE + i
+\t\tlocal entry = own and Wheel.Entry(ap, i) or nil
+\t\tif not entry and slot and HasAction and HasAction(slot) then entry = { kind = "action", id = slot } end
+\t\tif entry and entry.kind == "action" and entry.id then
+\t\t\tbutton:SetAttribute("type", "action")
+\t\t\tbutton:SetAttribute("action", entry.id)
+\t\telseif entry then
+\t\t\tlocal attrs = ns.Slotless.Attributes(entry)
+\t\t\tfor _, key in ipairs(KEYS) do button:SetAttribute(key, attrs[key]) end
+\t\telse
+\t\t\tbutton:SetAttribute("type", nil)
+\t\t\tbutton:SetAttribute("action", nil)
+\t\tend
+\t\tns.Slotless.Show(button, entry)
+\tend
+end'''
+        if old_showset in text:
+            text = text.replace(old_showset, new_showset, 1)
+        old_dot = 'dot:SetAttribute("_onclick", Wheel.DOT_SNIPPET)'
+        new_dot = (
+            'dot:SetAttribute("_onclick", Wheel.DOT_SNIPPET)\n'
+            '\tdot:SetScript("OnClick", function(self)\n'
+            '\t\tlocal p = self and self.GetID and self:GetID() or 1\n'
+            '\t\tif Wheel.SelectPage then Wheel.SelectPage(p) end\n'
+            '\tend)'
+        )
+        if old_dot in text:
+            text = text.replace(old_dot, new_dot, 1)
+        old_reapply = 'local function reapply()\n\theader:Execute(Wheel.PAGE_SNIPPET)\n\tshowSet()\nend'
+        new_reapply = (
+            'local function reapply()\n'
+            '\theader:Execute(Wheel.PAGE_SNIPPET)\n'
+            '\tshowSet()\n'
+            'end\n'
+            'function Wheel.SelectPage(p)\n'
+            '\tWheel.page = p\n'
+            '\theader:SetAttribute("state-page", p)\n'
+            '\tpaintDots(p)\n'
+            '\treapply()\n'
+            'end'
+        )
+        if old_reapply in text:
+            text = text.replace(old_reapply, new_reapply, 1)
+        old_tvis = 'RegisterStateDriver(button, "visibility", (Wheel.Shown() and place.visible ~= false) and "show" or "hide")'
+        new_tvis = (
+            'local _fg_tshow = Wheel.Shown() and place.visible ~= false\n'
+            '\tbutton:SetShown(_fg_tshow)\n'
+            '\tRegisterStateDriver(button, "visibility", _fg_tshow and "show" or "hide")'
+        )
+        if old_tvis in text:
+            text = text.replace(old_tvis, new_tvis, 1)
+    # 10b. In Buttons.lua on 1.12.1, wire real OnClick handlers because SecureHandler snippets are no-ops.
+    if addon_name == "ForeverGo_Touch" and 'local gameMenu = CreateFrame("Button", "ForeverGoGameMenu", UIParent, "SecureHandlerClickTemplate")' in text:
+        text = text.replace(
+            'gameMenu:HookScript("PostClick", tellCombat)',
+            'gameMenu:SetScript("OnClick", function()\n'
+            '\tif ToggleGameMenu then ToggleGameMenu()\n'
+            '\telseif GameMenuFrame then if GameMenuFrame:IsShown() then HideUIPanel(GameMenuFrame) else ShowUIPanel(GameMenuFrame) end end\n'
+            'end)\n'
+            'gameMenu:HookScript("PostClick", tellCombat)',
+            1,
+        )
+        text = text.replace(
+            'petHold:HookScript("PostClick", function()\n\tns.char.petCollapsed = not petRing:IsShown()\n\tns.Dirty(true)\nend)',
+            'petHold:SetScript("OnClick", function()\n'
+            '\tif petRing:IsShown() then petRing:Hide() else petRing:Show() end\n'
+            '\tns.char.petCollapsed = not petRing:IsShown()\n'
+            '\tns.Dirty(true)\n'
+            'end)',
+            1,
+        )
+        text = text.replace(
+            'local ALL_BAGS_MACRO = "/click " .. ALL_BAGS .. " LeftButton 1"',
+            'local ALL_BAGS_MACRO = "/click " .. ALL_BAGS .. " LeftButton 1"\n'
+            'bags:SetScript("OnClick", function()\n'
+            '\tif IsBagOpen and IsBagOpen(0) and CloseAllBags then pcall(CloseAllBags)\n'
+            '\telseif OpenAllBags then pcall(OpenAllBags)\n'
+            '\telseif ToggleBackpack then pcall(ToggleBackpack) end\n'
+            'end)',
+            1,
+        )
+        old_entry_post = '''\tbutton:HookScript("PostClick", function()
+\t\tmirror(false)
+\t\tif spec.id == "forevergo" and ns.Hub then ns.Hub.Open() end
+\t\tif spec.id == "quickoptions" then ns.BeaconMenu() end
+\t\tif spec.id == "fishing" then ns.BeaconFishing() end
+\t\tif spec.id == "spellbook" and ns.Book then ns.Book.Open() end
+\tend)'''
+        new_entry_post = '''\tbutton:HookScript("PostClick", function()
+\t\trail:Hide()
+\t\tmirror(false)
+\t\tlocal id = spec.id
+\t\tif id == "forevergo" and ns.Hub then ns.Hub.Open()
+\t\telseif id == "quickoptions" then ns.BeaconMenu()
+\t\telseif id == "fishing" then ns.BeaconFishing()
+\t\telseif id == "spellbook" then
+\t\t\tif ns.Book and ns.Book.Open then ns.Book.Open() elseif ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell") end
+\t\telseif id == "character" and ToggleCharacter then ToggleCharacter("PaperDollFrame")
+\t\telseif id == "talents" and ToggleTalentFrame then ToggleTalentFrame()
+\t\telseif id == "map" and ToggleWorldMap then ToggleWorldMap()
+\t\telseif id == "quest" and ToggleQuestLog then ToggleQuestLog()
+\t\telseif id == "social" and ToggleFriendsFrame then ToggleFriendsFrame()
+\t\telseif id == "gamemenu" then
+\t\t\tif ToggleGameMenu then ToggleGameMenu() elseif GameMenuFrame then ShowUIPanel(GameMenuFrame) end
+\t\tend
+\tend)'''
+        if old_entry_post in text:
+            text = text.replace(old_entry_post, new_entry_post, 1)
+        old_menu_post = '''menu:HookScript("PostClick", function(_, mouse)
+\tlocal stray = held
+\theld = mouse == "RightButton"
+\tif held then return tellCombat() end
+\tif stray then return end
+\tif wasOpen then return mirror(false) end
+
+\topenRail()
+end)'''
+        new_menu_post = '''menu:HookScript("PostClick", function(_, mouse)
+\tlocal stray = held
+\theld = mouse == "RightButton"
+\tif held then
+\t\trail:Hide(); mirror(false)
+\t\tif ToggleGameMenu then ToggleGameMenu() elseif GameMenuFrame then ShowUIPanel(GameMenuFrame) end
+\t\treturn tellCombat()
+\tend
+\tif stray then return end
+\tif wasOpen then rail:Hide(); return mirror(false) end
+
+\topenRail()
+end)'''
+        if old_menu_post in text:
+            text = text.replace(old_menu_post, new_menu_post, 1)
     # 11. In Beacon.lua, guard `ns.Wheel.Shown` so Beacon keeps painting even if Wheel load is interrupted.
     if addon_name == "ForeverGo" and "ns.BeaconCells, ns.BeaconPayload = lineCells, payload" in text:
         text = text.replace(
@@ -591,6 +736,12 @@ end'''
         text = text.replace(
             'local PET_W_DP = 60',
             'local PET_W_DP = 80',
+            1,
+        )
+        # Render a real blue/purple XP fill bar on WoW 1.12.1 (UI-HUD-ExperienceBar-* atlases do not exist).
+        text = text.replace(
+            'fill:SetStatusBarTexture(rested and "UI-HUD-ExperienceBar-Fill-Rested" or "UI-HUD-ExperienceBar-Fill-Experience")',
+            'fill:SetStatusBarTexture([[Interface\\TargetingFrame\\UI-StatusBar]])\n\tif rested then fill:SetStatusBarColor(0.0, 0.39, 0.88, 0.95) else fill:SetStatusBarColor(0.58, 0.0, 0.55, 0.95) end',
             1,
         )
     # 12b. Guard IsMouseOver() in Bags.lua on raw Blizzard container frames.

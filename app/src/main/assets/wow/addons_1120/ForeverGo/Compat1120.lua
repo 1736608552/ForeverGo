@@ -219,7 +219,14 @@ if not GetNumGroupMembers then
 		return 0
 	end
 end
-if not GetActionInfo then GetActionInfo = function() return nil end end
+if not GetActionInfo then
+	GetActionInfo = function(slot)
+		if slot and HasAction and HasAction(slot) then
+			return "action", slot
+		end
+		return nil
+	end
+end
 if not GetInventoryItemCooldown then GetInventoryItemCooldown = function() return 0, 0, 0 end end
 if not GetInventoryItemID then
 	GetInventoryItemID = function(unit, slot)
@@ -249,7 +256,18 @@ if not SpellCanTargetItem then SpellCanTargetItem = function() return false end 
 if not UnitCastingInfo then UnitCastingInfo = function() return nil end end
 if not UnitGUID then UnitGUID = function() return nil end end
 if not UnitIsGameObject then UnitIsGameObject = function() return false end end
-if not RegisterStateDriver then RegisterStateDriver = function() end end
+if not RegisterStateDriver then
+	RegisterStateDriver = function(frame, state, values)
+		if state == "visibility" and frame and frame.SetShown then
+			local v = tostring(values or "")
+			if v == "show" or string.find(v, "hide;%s*show") then
+				frame:SetShown(true)
+			elseif v == "hide" then
+				frame:SetShown(false)
+			end
+		end
+	end
+end
 if not UnregisterStateDriver then UnregisterStateDriver = function() end end
 if not CreateColor then
 	CreateColor = function(r, g, b, a)
@@ -728,21 +746,68 @@ local function _fg_exec_secure(btn)
 				UseContainerItem(tonumber(bag), tonumber(slot))
 			end
 		end
+	elseif t == "click" then
+		local target = attrs["clickbutton"] or attrs["clickbutton1"]
+		if type(target) == "string" then target = getglobal(target) end
+		if target then
+			if target.Click then
+				pcall(target.Click, target)
+			elseif target.__fg_scripts and target.__fg_scripts["OnClick"] then
+				pcall(target.__fg_scripts["OnClick"], target, "LeftButton")
+			end
+		end
 	elseif t == "macro" then
 		local txt = attrs["macrotext"] or attrs["macrotext1"]
 		if txt and RunMacroText then
 			pcall(RunMacroText, tostring(txt))
-		elseif txt and DEFAULT_CHAT_FRAME then
+		elseif txt then
 			local line
 			for line in string.gfind(tostring(txt), "[^\r\n]+") do
-				if string.find(line, "^/cast%s+") and CastSpellByName then
+				line = string.gsub(line, "^%s*(.-)%s*$", "%1")
+				if string.find(line, "^/click%s+") then
+					local rest = string.gsub(line, "^/click%s+", "")
+					local _, _, fname = string.find(rest, "^([^%s]+)")
+					local f = fname and getglobal(fname)
+					if f then
+						if f.Click then pcall(f.Click, f)
+						elseif f.__fg_scripts and f.__fg_scripts["OnClick"] then pcall(f.__fg_scripts["OnClick"], f, "LeftButton") end
+					end
+				elseif string.find(line, "^/cast%s+") and CastSpellByName then
 					CastSpellByName(string.gsub(line, "^/cast%s+", ""))
+				elseif string.find(line, "^/targetenemy") and TargetNearestEnemy then
+					TargetNearestEnemy()
+				elseif string.find(line, "^/targetfriend") and TargetNearestFriend then
+					TargetNearestFriend()
+				elseif string.find(line, "^/cleartarget") and ClearTarget then
+					ClearTarget()
 				elseif string.find(line, "^/target%s+") and TargetByName then
 					TargetByName(string.gsub(line, "^/target%s+", ""))
+				elseif string.find(line, "^/assist") and AssistUnit then
+					AssistUnit("target")
 				elseif string.find(line, "^/startattack") and AttackTarget then
 					AttackTarget()
+				elseif string.find(line, "^/stopattack") and ClearTarget then
+					-- no StopAttack in 1.12.1; leave target intact
 				elseif string.find(line, "^/stopcasting") and SpellStopCasting then
 					SpellStopCasting()
+				elseif string.find(line, "^/petattack") and PetAttack then
+					PetAttack()
+				elseif string.find(line, "^/petfollow") and PetFollow then
+					PetFollow()
+				elseif string.find(line, "^/petstay") and PetWait then
+					PetWait()
+				elseif string.find(line, "^/petpassive") and PetPassiveMode then
+					PetPassiveMode()
+				elseif string.find(line, "^/petdefensive") and PetDefensiveMode then
+					PetDefensiveMode()
+				elseif string.find(line, "^/petaggressive") and PetAggressiveMode then
+					PetAggressiveMode()
+				elseif string.find(line, "^/sit") and SitOrStand then
+					SitOrStand()
+				elseif string.find(line, "^/stand") and SitOrStand then
+					SitOrStand()
+				elseif string.find(line, "^/dismount") and CancelPlayerBuff then
+					pcall(CancelPlayerBuff, 0)
 				end
 			end
 		end
@@ -940,12 +1005,28 @@ local _FG_ATLAS_FALLBACK = {
 	["gamepad-actionbar-circleslot-dropshadow"] = [[Interface\AddOns\ForeverGo\Art\slot_shadow]],
 	["talents-node-circle-yellow"] = [[Interface\AddOns\ForeverGo\Art\slot_ring]],
 	["talents-node-circle-red"] = [[Interface\AddOns\ForeverGo\Art\slot_ring_selected]],
+	-- Hub & XP bar fallbacks (modern Retail atlases absent in WoW 1.12.1)
+	["bank-frame-background"] = { 0.06, 0.06, 0.08, 0.94 },
+	["UI-Character-Info-Title"] = { 0.12, 0.11, 0.10, 0.95 },
+	["common-sidetab"] = { 0.14, 0.13, 0.12, 0.92 },
+	["common-sidetab-selected"] = { 0.30, 0.24, 0.12, 0.98 },
+	["common-sidetab-hover"] = { 0.25, 0.21, 0.14, 0.65 },
+	["checkbox-minimal"] = { 0.18, 0.18, 0.20, 0.95 },
+	["checkmark-minimal"] = { 0.95, 0.78, 0.25, 1.0 },
+	["communities-icon-notification"] = { 0.95, 0.25, 0.20, 1.0 },
+	["UI-HUD-ExperienceBar-Background"] = { 0.0, 0.0, 0.0, 0.60 },
+	["UI-HUD-ExperienceBar-Fill-Prediction"] = { 0.0, 0.39, 0.88, 0.45 },
+	["ui-hud-experiencebar-divider"] = { 0.0, 0.0, 0.0, 0.45 },
 }
 
 local function _fg_set_atlas(self, name)
 	local tex = name and _FG_ATLAS_FALLBACK[name]
 	if tex and self.SetTexture then
-		self:SetTexture(tex)
+		if type(tex) == "table" then
+			self:SetTexture(tex[1], tex[2], tex[3], tex[4] or 1)
+		else
+			self:SetTexture(tex)
+		end
 		return true
 	end
 	return false

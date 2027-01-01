@@ -719,7 +719,8 @@ local function paintXP()
 
 	local rested = type(rest) == "number" and rest > 0
 	local fill = xpBar.fill
-	fill:SetStatusBarTexture(rested and "UI-HUD-ExperienceBar-Fill-Rested" or "UI-HUD-ExperienceBar-Fill-Experience")
+	fill:SetStatusBarTexture([[Interface\TargetingFrame\UI-StatusBar]])
+	if rested then fill:SetStatusBarColor(0.0, 0.39, 0.88, 0.95) else fill:SetStatusBarColor(0.58, 0.0, 0.55, 0.95) end
 	fill:SetMinMaxValues(0, max)
 	fill:SetValue(cur)
 	xpBar.rested:SetShown(rested)

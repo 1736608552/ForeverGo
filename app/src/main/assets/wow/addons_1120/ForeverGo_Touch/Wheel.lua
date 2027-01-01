@@ -1019,7 +1019,9 @@ local function applyTarget(button, place, id)
 	button:SetSize(d, d)
 	Slot.Size(button, d, button.iconInset)
 	Link.Anchor(button, place)
-	RegisterStateDriver(button, "visibility", (Wheel.Shown() and place.visible ~= false) and "show" or "hide")
+	local _fg_tshow = Wheel.Shown() and place.visible ~= false
+	button:SetShown(_fg_tshow)
+	RegisterStateDriver(button, "visibility", _fg_tshow and "show" or "hide")
 end
 
 for _, kind in ipairs({ "enemy", "friend", "clear" }) do
@@ -1125,6 +1127,10 @@ for p = 1, MAX_PAGES do
 	dot:RegisterForClicks("LeftButtonUp")
 	dot:SetFrameRef("wheel", header)
 	dot:SetAttribute("_onclick", Wheel.DOT_SNIPPET)
+	dot:SetScript("OnClick", function(self)
+		local p = self and self.GetID and self:GetID() or 1
+		if Wheel.SelectPage then Wheel.SelectPage(p) end
+	end)
 	local color = DOT_COLORS[p]
 	local function disc(layer)
 		local tex, mask = dot:CreateTexture(nil, layer), dot:CreateMaskTexture()
@@ -1319,7 +1325,18 @@ local function showSet()
 	local ap, own = Wheel.Ap(), Wheel.Own()
 	for i, button in ipairs(buttons) do
 		local slot = ap and (ap - 1) * BAR_SIZE + i
-		local entry = own and Wheel.Entry(ap, i) or not own and slot and HasAction(slot) and { kind = "action", id = slot } or nil
+		local entry = own and Wheel.Entry(ap, i) or nil
+		if not entry and slot and HasAction and HasAction(slot) then entry = { kind = "action", id = slot } end
+		if entry and entry.kind == "action" and entry.id then
+			button:SetAttribute("type", "action")
+			button:SetAttribute("action", entry.id)
+		elseif entry then
+			local attrs = ns.Slotless.Attributes(entry)
+			for _, key in ipairs(KEYS) do button:SetAttribute(key, attrs[key]) end
+		else
+			button:SetAttribute("type", nil)
+			button:SetAttribute("action", nil)
+		end
 		ns.Slotless.Show(button, entry)
 	end
 end
@@ -1328,6 +1345,12 @@ Wheel.ShowSet = showSet
 local function reapply()
 	header:Execute(Wheel.PAGE_SNIPPET)
 	showSet()
+end
+function Wheel.SelectPage(p)
+	Wheel.page = p
+	header:SetAttribute("state-page", p)
+	paintDots(p)
+	reapply()
 end
 
 -- One undo per user action. Both halves of a swap are written before the secure page is refreshed.
