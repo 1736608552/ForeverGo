@@ -43,7 +43,7 @@ class LoginVault(context: Context) {
         val idx = slot.coerceIn(0, MAX_SLOTS - 1)
         val raw = prefs.getString(slotKey(idx), null)
             ?: if (idx == 0) prefs.getString(KEY_SEALED, null) else null
-            ?: return null
+        if (raw == null) return null
         val json = JSONObject(String(open(Base64.decode(raw, Base64.NO_WRAP))))
         return json.getString("email") to json.getString("password")
     }
