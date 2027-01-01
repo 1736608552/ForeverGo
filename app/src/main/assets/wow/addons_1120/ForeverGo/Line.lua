@@ -42,8 +42,8 @@ local function place()
 	line:SetHeight(size)
 	for at in pairs(cells) do placeCell(at, size) end
 end
-line:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", 0, 0)
-line:SetPoint("BOTTOMRIGHT", nil, "BOTTOMRIGHT", 0, 0)
+line:SetPoint("BOTTOMLEFT", WorldFrame or UIParent, "BOTTOMLEFT", 0, 0)
+line:SetPoint("BOTTOMRIGHT", WorldFrame or UIParent, "BOTTOMRIGHT", 0, 0)
 
 -- Takes `count` pixels from `first` on. The function it returns paints them, 0 to 7 each: red * 4 + green * 2 + blue. nil blanks them,
 -- and the line hides once nobody uses it.

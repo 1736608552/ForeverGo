@@ -188,11 +188,14 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版关键修复（`turtle-v0.1.0-alpha.19` — 修复 4 个内置插件 Lua 5.0 崩溃，恢复游戏内手机触控布局）
-            - **根治 `Core.lua:148: attempt to index local 'event' (a string value)` 报错**：WoW 1.12.1 / 1.18.1 的 Lua 5.0 沙盒禁用 `string` metatable `__index` 覆写，因此所有字符串方法调用都会崩溃。本次改造 `tools/port_addons_1120.py`，将全部 **232 处** `:format/:find/:match/:lower/:sub/:gsub/:byte/:gmatch/:rep` 词法级重写为 `string.*`（`gmatch` → `string.gfind`），并正确处理链式调用与嵌套表达式。
-            - **修复变参 `unpack(arg)` 在 Lua 5.0 下恒为 `nil` 的隐患**：保留全部 `function(..., ...)` 参数列表中的 `...`（Lua 5.0 仅在保留 `...` 时才会创建隐式 `arg` 表），同时为 `unpack(arg)` 加上 `or {}` 保护，并在 `Compat1120.lua` 新增支持区间参数的 `_fg_unpack(t, i, j)`，修复 `print`/`select`/`securecall`/`hooksecurefunc`/`HookScript` 与 `string.match` 的变参解包。
-            - **补齐 `Compat1120.lua` 缺失的现代 UI 方法与 `C_*` 桩**：补充 `CreateMaskTexture`/`AddMaskTexture`/`GetMouseFoci`/`RegisterStateDriver`/`GetRect`/`IsMouseOver`/`SetAtlas`/`CreateAnimationGroup`/`issecretvalue`、`C_ActionBar`/`C_PaperDollInfo`/`C_TradeSkillUI`/`C_TooltipInfo`/`C_SuperTrack`/`C_Sound`/`C_Texture`/`C_ToyBox`/`C_Bank`/`C_PetInfo` 等，并尝试为原生 `Frame`/`Texture`/`FontString` metatable 挂载基础兼容方法。
-            - **保留 `alpha.18` 全部能力**：启动自动登录密码回车修复（`targetExecutable.equals("wow")`）、水豚服官方 1.18.1 插件库（541 款 + 国内 CDN 加速 + 中文简介）、2 个账号加密切换、主页标题「魔兽世界(水豚服)」、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
+            ### 本版关键修复（`turtle-v0.1.0-alpha.20` — 根治 `FrameXML.log` 中 3 处剩余 Lua 5.0 阻塞，恢复 `ForeverGo_Touch` 加载）
+            - **已验证 `alpha.19` 自动登录已生效**：诊断日志确认 `TurtleAutoLogin: armed` 与 `firing (receiver=true, prefilled=true)` 已触发，`Core.lua:148` 报错已消失。
+            - **修复 `FrameXML.log` 实锤的 3 个精确阻塞**：
+              1. `Debug.lua:14`（`0x44`）与 `Beacon.lua:8`（`0x47`）：Lua 5.0 不支持 `0x` 十六进制字面量（报 `unexpected symbol near '3'`），在 `tools/port_addons_1120.py` 中自动转为十进制（`68` / `71`）。
+              2. `Line.lua:19-20`：`SetSnapToPixelGrid` / `SetTexelSnappingBias` 在 1.12.1 缺失，已补齐到 `Compat1120.lua` 并同时将全 55 个文件扫描出的现代控件缺失方法（`CreateLine`/`SetHorizTile`/`SetVertTile`/`SetDesaturation`/`SetRotation`/`GetAtlas`/`GetEffectiveAlpha`/`SetEnabled`/`EnableMouseMotion`/`SetPropagateMouseClicks`/`SetSwipeTexture`/`SetSwipeColor`/`SetDrawBling`/`SetUseCircularEdge`/`IsOwned`/`GetOwner`/`SetSpellByID`/`SetItemByID` 等）统一挂载到 `Frame`/`Button`/`CheckButton`/`Cooldown`/`EditBox`/`StatusBar`/`ScrollFrame`/`GameTooltip`/`Texture`/`FontString` metatable。
+              3. `Line.lua:45-46`：`SetPoint(..., nil, ...)` 在 1.12.1 不兼容，改为锚定 `WorldFrame or UIParent`。
+            - **确保 `ForeverGo_Touch` 必然启用并输出加载状态**：`C_AddOns.LoadAddOn` 前先调用 `EnableAddOn(name)`，`Core.lua` 在加载成功时打印 `loaded ForeverGo_Touch`，并在 `PLAYER_LOGIN` 兜底重试。
+            - **保留 `alpha.19` 全部能力**：232 处字符串方法重写为 `string.*`、保留变参 `...` 与 `_fg_unpack`、水豚服官方 1.18.1 插件库、2 个账号加密切换、主页标题「魔兽世界(水豚服)」、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256

@@ -280,6 +280,7 @@ local function loadMode(mode)
 	local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
 	local ok, loaded, reason = pcall(load, loadedAddon)
 	if not (ok and loaded) then return ns.Print(string.format(("%s did not load: %s"), loadedAddon, tostring(ok and reason or loaded))) end
+	ns.Print("loaded " .. loadedAddon)
 	if mode ~= "touch" or not app.fishing then return end
 
 	ok, loaded, reason = pcall(load, "ForeverGo_Fishing")
@@ -562,6 +563,10 @@ function ns.ScreenChanged()
 end
 
 ns.Listen("PLAYER_LOGIN", function()
+	if not loadedAddon then
+		loadMode(bootKind())
+		if ns.db then ns.Fire("FWT_READY") end
+	end
 	if not (screenInfo.follows and UpdateWindow and C_Timer) then return end
 
 	loadedAt = padScreen and GetTime()

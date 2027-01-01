@@ -314,7 +314,11 @@ end
 -- C_AddOns shim
 if not C_AddOns then
 	C_AddOns = {
-		LoadAddOn = function(name) if LoadAddOn then return LoadAddOn(name) end return nil, "MISSING" end,
+		LoadAddOn = function(name)
+			if EnableAddOn then pcall(EnableAddOn, name) end
+			if LoadAddOn then return LoadAddOn(name) end
+			return nil, "MISSING"
+		end,
 		IsAddOnLoaded = function(name) if IsAddOnLoaded then return IsAddOnLoaded(name) end return nil end,
 		EnableAddOn = function(name) if EnableAddOn then return EnableAddOn(name) end end,
 		DisableAddOn = function(name) if DisableAddOn then return DisableAddOn(name) end end,
@@ -692,6 +696,16 @@ local function _fg_dummy_mask()
 		SetShown = function() end, GetLeft = function() return nil end,
 		GetBottom = function() return nil end, GetWidth = function() return 0 end,
 		GetHeight = function() return 0 end,
+		SetSnapToPixelGrid = function() end, SetTexelSnappingBias = function() end,
+	}
+end
+
+local function _fg_dummy_line()
+	return {
+		SetColorTexture = function() end, SetTexture = function() end, SetVertexColor = function() end,
+		SetThickness = function() end, SetStartPoint = function() end, SetEndPoint = function() end,
+		SetAlpha = function() end, Show = function() end, Hide = function() end,
+		SetShown = function() end, SetDrawLayer = function() end,
 	}
 end
 
@@ -707,40 +721,130 @@ local function _fg_is_mouse_over(self)
 	return false
 end
 
-local function _fg_wrap_region(obj)
-	if not obj or type(obj) ~= "table" then return obj end
-	if obj.__fg_wrapped_region then return obj end
-	obj.__fg_wrapped_region = 1
-	if not obj.SetShown then
-		obj.SetShown = function(self, on)
-			if on then if self.Show then self:Show() end else if self.Hide then self:Hide() end end
-		end
-	end
+local function _fg_set_enabled(self, on)
+	if on then if self.Enable then self:Enable() end else if self.Disable then self:Disable() end end
+end
+
+local function _fg_get_effective_alpha(self)
+	return self.GetAlpha and self:GetAlpha() or 1
+end
+
+local function _fg_set_shown(self, on)
+	if on then if self.Show then self:Show() end else if self.Hide then self:Hide() end end
+end
+
+local function _fg_set_size(self, w, h)
+	if self.SetWidth and w then self:SetWidth(w) end
+	if self.SetHeight and h then self:SetHeight(h) end
+end
+
+local function _fg_get_size(self)
+	return (self.GetWidth and self:GetWidth() or 0), (self.GetHeight and self:GetHeight() or 0)
+end
+
+local function _fg_noop() end
+local function _fg_false() return false end
+local function _fg_nil() return nil end
+local function _fg_zero() return 0 end
+
+local function _fg_apply_region_shims(obj)
+	if not obj.SetShown then obj.SetShown = _fg_set_shown end
 	if not obj.SetColorTexture and obj.SetTexture then
 		obj.SetColorTexture = function(self, r, g, b, a)
 			self:SetTexture(r or 1, g or 1, b or 1, a or 1)
 		end
 	end
-	if not obj.SetSize then
-		obj.SetSize = function(self, w, h)
-			if self.SetWidth and w then self:SetWidth(w) end
-			if self.SetHeight and h then self:SetHeight(h) end
-		end
-	end
-	if not obj.GetSize then
-		obj.GetSize = function(self)
-			return (self.GetWidth and self:GetWidth() or 0), (self.GetHeight and self:GetHeight() or 0)
-		end
-	end
+	if not obj.SetSize then obj.SetSize = _fg_set_size end
+	if not obj.GetSize then obj.GetSize = _fg_get_size end
 	if not obj.GetRect then obj.GetRect = _fg_get_rect end
 	if not obj.IsMouseOver then obj.IsMouseOver = _fg_is_mouse_over end
-	if not obj.AddMaskTexture then obj.AddMaskTexture = function() end end
-	if not obj.SetAtlas then obj.SetAtlas = function() return false end end
-	if not obj.SetMaxLines then obj.SetMaxLines = function() end end
-	if not obj.SetWordWrap then obj.SetWordWrap = function() end end
-	if not obj.SetIgnoreParentAlpha then obj.SetIgnoreParentAlpha = function() end end
-	if not obj.SetIgnoreParentScale then obj.SetIgnoreParentScale = function() end end
+	if not obj.GetEffectiveAlpha then obj.GetEffectiveAlpha = _fg_get_effective_alpha end
+	if not obj.IsForbidden then obj.IsForbidden = _fg_false end
+	if not obj.IsProtected then obj.IsProtected = _fg_false end
+	if not obj.AddMaskTexture then obj.AddMaskTexture = _fg_noop end
+	if not obj.RemoveMaskTexture then obj.RemoveMaskTexture = _fg_noop end
+	if not obj.SetAtlas then obj.SetAtlas = _fg_false end
+	if not obj.GetAtlas then obj.GetAtlas = _fg_nil end
+	if not obj.SetSnapToPixelGrid then obj.SetSnapToPixelGrid = _fg_noop end
+	if not obj.SetTexelSnappingBias then obj.SetTexelSnappingBias = _fg_noop end
+	if not obj.SetHorizTile then obj.SetHorizTile = _fg_noop end
+	if not obj.SetVertTile then obj.SetVertTile = _fg_noop end
+	if not obj.SetDesaturation then obj.SetDesaturation = _fg_noop end
+	if not obj.SetRotation then obj.SetRotation = _fg_noop end
+	if not obj.SetMaxLines then obj.SetMaxLines = _fg_noop end
+	if not obj.SetWordWrap then obj.SetWordWrap = _fg_noop end
+	if not obj.SetIndentedWordWrap then obj.SetIndentedWordWrap = _fg_noop end
+	if not obj.SetIgnoreParentAlpha then obj.SetIgnoreParentAlpha = _fg_noop end
+	if not obj.SetIgnoreParentScale then obj.SetIgnoreParentScale = _fg_noop end
+	if not obj.SetVertexOffset then obj.SetVertexOffset = _fg_noop end
 	if not obj.CreateAnimationGroup then obj.CreateAnimationGroup = _fg_dummy_animgroup end
+end
+
+local function _fg_apply_frame_shims(frame)
+	if not frame.SetShown then frame.SetShown = _fg_set_shown end
+	if not frame.SetSize then frame.SetSize = _fg_set_size end
+	if not frame.GetSize then frame.GetSize = _fg_get_size end
+	if not frame.GetRect then frame.GetRect = _fg_get_rect end
+	if not frame.IsMouseOver then frame.IsMouseOver = _fg_is_mouse_over end
+	if not frame.GetEffectiveAlpha then frame.GetEffectiveAlpha = _fg_get_effective_alpha end
+	if not frame.SetIgnoreParentAlpha then frame.SetIgnoreParentAlpha = _fg_noop end
+	if not frame.SetIgnoreParentScale then frame.SetIgnoreParentScale = _fg_noop end
+	if not frame.SetEnabled then frame.SetEnabled = _fg_set_enabled end
+	if not frame.EnableMouseMotion then frame.EnableMouseMotion = _fg_noop end
+	if not frame.SetMouseClickEnabled then frame.SetMouseClickEnabled = _fg_noop end
+	if not frame.SetMouseMotionEnabled then frame.SetMouseMotionEnabled = _fg_noop end
+	if not frame.SetPropagateKeyboardInput then frame.SetPropagateKeyboardInput = _fg_noop end
+	if not frame.SetPropagateMouseClicks then frame.SetPropagateMouseClicks = _fg_noop end
+	if not frame.SetPropagateMouseMotion then frame.SetPropagateMouseMotion = _fg_noop end
+	if not frame.SetPassThroughButtons then frame.SetPassThroughButtons = _fg_noop end
+	if not frame.SetClipsChildren then frame.SetClipsChildren = _fg_noop end
+	if not frame.SetUsingParentLevel then frame.SetUsingParentLevel = _fg_noop end
+	if not frame.SetFixedFrameLevel then frame.SetFixedFrameLevel = _fg_noop end
+	if not frame.SetFixedFrameStrata then frame.SetFixedFrameStrata = _fg_noop end
+	if not frame.SetClampRectInsets then frame.SetClampRectInsets = _fg_noop end
+	if not frame.SetResizeBounds then frame.SetResizeBounds = _fg_noop end
+	if not frame.IsProtected then frame.IsProtected = _fg_false end
+	if not frame.IsForbidden then frame.IsForbidden = _fg_false end
+	if not frame.IsMaximized then frame.IsMaximized = _fg_false end
+	if not frame.IsInDefaultPosition then frame.IsInDefaultPosition = _fg_false end
+	if not frame.Execute then frame.Execute = _fg_noop end
+	if not frame.SetFrameRef then frame.SetFrameRef = _fg_noop end
+	if not frame.WrapScript then frame.WrapScript = _fg_noop end
+	if not frame.SetSwipeTexture then frame.SetSwipeTexture = _fg_noop end
+	if not frame.SetSwipeColor then frame.SetSwipeColor = _fg_noop end
+	if not frame.SetDrawBling then frame.SetDrawBling = _fg_noop end
+	if not frame.SetDrawEdge then frame.SetDrawEdge = _fg_noop end
+	if not frame.SetDrawSwipe then frame.SetDrawSwipe = _fg_noop end
+	if not frame.SetUseCircularEdge then frame.SetUseCircularEdge = _fg_noop end
+	if not frame.SetHideCountdownNumbers then frame.SetHideCountdownNumbers = _fg_noop end
+	if not frame.SetCooldownFromDurationObject then frame.SetCooldownFromDurationObject = _fg_noop end
+	if not frame.CreateMaskTexture then frame.CreateMaskTexture = _fg_dummy_mask end
+	if not frame.CreateLine then frame.CreateLine = _fg_dummy_line end
+	if not frame.CreateAnimationGroup then frame.CreateAnimationGroup = _fg_dummy_animgroup end
+	if not frame.RegisterUnitEvent then
+		frame.RegisterUnitEvent = function(self, ev)
+			if self.RegisterEvent and ev then self:RegisterEvent(ev) end
+		end
+	end
+	if not frame.GetFading then frame.GetFading = _fg_false end
+	if not frame.SetFading then frame.SetFading = _fg_noop end
+	if not frame.GetOwner then frame.GetOwner = _fg_nil end
+	if not frame.IsOwned then frame.IsOwned = _fg_false end
+	if not frame.SetSpellByID then frame.SetSpellByID = _fg_noop end
+	if not frame.SetItemByID then frame.SetItemByID = _fg_noop end
+	if not frame.SetUnitAuraByAuraInstanceID then frame.SetUnitAuraByAuraInstanceID = _fg_noop end
+	if not frame.SetUnitDebuffByAuraInstanceID then frame.SetUnitDebuffByAuraInstanceID = _fg_noop end
+	if not frame.SetMaxBuffs then frame.SetMaxBuffs = _fg_noop end
+	if not frame.SetMaxDebuffs then frame.SetMaxDebuffs = _fg_noop end
+	if not frame.SetHorizontalScroll then frame.SetHorizontalScroll = _fg_noop end
+	if not frame.GetHorizontalScroll then frame.GetHorizontalScroll = _fg_zero end
+end
+
+local function _fg_wrap_region(obj)
+	if not obj or type(obj) ~= "table" then return obj end
+	if obj.__fg_wrapped_region then return obj end
+	obj.__fg_wrapped_region = 1
+	_fg_apply_region_shims(obj)
 	return obj
 end
 
@@ -762,13 +866,6 @@ local function _fg_wrap_frame(frame, isSecureBtn)
 	frame.__fg_wrapped = 1
 	frame.__fg_attrs = {}
 
-	if not frame.SetShown then
-		frame.SetShown = function(self, on)
-			if on then if self.Show then self:Show() end else if self.Hide then self:Hide() end end
-		end
-	end
-	if not frame.SetIgnoreParentAlpha then frame.SetIgnoreParentAlpha = function() end end
-	if not frame.SetIgnoreParentScale then frame.SetIgnoreParentScale = function() end end
 	if not frame.RegisterForClicks then frame.RegisterForClicks = function() end end
 	if not frame.SetAttribute then
 		frame.SetAttribute = function(self, k, v)
@@ -781,41 +878,11 @@ local function _fg_wrap_frame(frame, isSecureBtn)
 			return self.__fg_attrs and self.__fg_attrs[k] or nil
 		end
 	end
-	if not frame.Execute then frame.Execute = function() end end
-	if not frame.SetFrameRef then frame.SetFrameRef = function() end end
-	if not frame.WrapScript then frame.WrapScript = function() end end
-	if not frame.SetPropagateKeyboardInput then frame.SetPropagateKeyboardInput = function() end end
-	if not frame.IsProtected then frame.IsProtected = function() return false end end
-	if not frame.IsForbidden then frame.IsForbidden = function() return false end end
 	if not frame.RegisterEvent and type(frame.RegisterEvent) ~= "function" then frame.RegisterEvent = function() end end
 	if not frame.UnregisterEvent and type(frame.UnregisterEvent) ~= "function" then frame.UnregisterEvent = function() end end
-	if not frame.RegisterUnitEvent then
-		frame.RegisterUnitEvent = function(self, ev)
-			if self.RegisterEvent and ev then self:RegisterEvent(ev) end
-		end
-	end
-	if not frame.GetSize then
-		frame.GetSize = function(self)
-			return (self.GetWidth and self:GetWidth() or 0), (self.GetHeight and self:GetHeight() or 0)
-		end
-	end
-	if not frame.SetSize then
-		frame.SetSize = function(self, w, h)
-			if self.SetWidth and w then self:SetWidth(w) end
-			if self.SetHeight and h then self:SetHeight(h) end
-		end
-	end
 	if not frame.SetPoint then frame.SetPoint = function() end end
 	if not frame.SetScale then frame.SetScale = function() end end
-	if not frame.SetClipsChildren then frame.SetClipsChildren = function() end end
-	if not frame.SetUsingParentLevel then frame.SetUsingParentLevel = function() end end
-	if not frame.SetFixedFrameLevel then frame.SetFixedFrameLevel = function() end end
-	if not frame.SetFixedFrameStrata then frame.SetFixedFrameStrata = function() end end
-	if not frame.SetPassThroughButtons then frame.SetPassThroughButtons = function() end end
-	if not frame.GetRect then frame.GetRect = _fg_get_rect end
-	if not frame.IsMouseOver then frame.IsMouseOver = _fg_is_mouse_over end
-	if not frame.CreateMaskTexture then frame.CreateMaskTexture = _fg_dummy_mask end
-	if not frame.CreateAnimationGroup then frame.CreateAnimationGroup = _fg_dummy_animgroup end
+	_fg_apply_frame_shims(frame)
 
 	-- Wrap SetScript so modern (self, event, ...) / (self, elapsed) / (self, button) handlers receive Lua 5.0 globals.
 	local origSetScript = frame.SetScript
@@ -884,43 +951,31 @@ if _orig_CreateFrame then
 	end
 end
 
--- Patch base widget metatables so pre-existing Blizzard frames (UIParent, Minimap, ChatFrame1, etc.)
--- also expose GetRect / IsMouseOver / SetShown / SetSize / GetSize / CreateMaskTexture / SetAtlas.
+-- Patch base widget metatables so pre-existing Blizzard frames (UIParent, Minimap, ChatFrame1, GameTooltip, etc.)
+-- also expose modern Frame/Region/Texture/FontString/Button/Cooldown methods.
 pcall(function()
 	if not _orig_CreateFrame then return end
 	local function patchMeta(obj, isFrame)
 		local mt = obj and getmetatable(obj)
 		local idx = mt and mt.__index
 		if type(idx) ~= "table" then return end
-		if not idx.SetShown then idx.SetShown = function(self, on) if on then if self.Show then self:Show() end else if self.Hide then self:Hide() end end end end
-		if not idx.SetSize then idx.SetSize = function(self, w, h) if self.SetWidth and w then self:SetWidth(w) end; if self.SetHeight and h then self:SetHeight(h) end end end
-		if not idx.GetSize then idx.GetSize = function(self) return (self.GetWidth and self:GetWidth() or 0), (self.GetHeight and self:GetHeight() or 0) end end
-		if not idx.GetRect then idx.GetRect = _fg_get_rect end
-		if not idx.IsMouseOver then idx.IsMouseOver = _fg_is_mouse_over end
-		if not idx.SetIgnoreParentAlpha then idx.SetIgnoreParentAlpha = function() end end
-		if not idx.SetIgnoreParentScale then idx.SetIgnoreParentScale = function() end end
-		if not idx.CreateAnimationGroup then idx.CreateAnimationGroup = _fg_dummy_animgroup end
 		if isFrame then
-			if not idx.CreateMaskTexture then idx.CreateMaskTexture = _fg_dummy_mask end
-			if not idx.SetPassThroughButtons then idx.SetPassThroughButtons = function() end end
-			if not idx.SetClipsChildren then idx.SetClipsChildren = function() end end
-			if not idx.SetUsingParentLevel then idx.SetUsingParentLevel = function() end end
-			if not idx.SetFixedFrameLevel then idx.SetFixedFrameLevel = function() end end
-			if not idx.SetFixedFrameStrata then idx.SetFixedFrameStrata = function() end end
-			if not idx.RegisterUnitEvent then idx.RegisterUnitEvent = function(self, ev) if self.RegisterEvent and ev then self:RegisterEvent(ev) end end end
+			_fg_apply_frame_shims(idx)
 		else
-			if not idx.AddMaskTexture then idx.AddMaskTexture = function() end end
-			if not idx.SetAtlas then idx.SetAtlas = function() return false end end
-			if not idx.SetMaxLines then idx.SetMaxLines = function() end end
-			if not idx.SetWordWrap then idx.SetWordWrap = function() end end
-			if not idx.SetColorTexture and idx.SetTexture then idx.SetColorTexture = function(self, r, g, b, a) self:SetTexture(r or 1, g or 1, b or 1, a or 1) end end
+			_fg_apply_region_shims(idx)
 		end
 	end
-	local sample = _orig_CreateFrame("Frame")
-	if sample then
-		patchMeta(sample, true)
-		patchMeta(sample:CreateTexture(), false)
-		patchMeta(sample:CreateFontString(), false)
-		sample:Hide()
+	local ftypes = { "Frame", "Button", "CheckButton", "Cooldown", "EditBox", "StatusBar", "ScrollFrame", "GameTooltip" }
+	local i
+	for i = 1, table.getn(ftypes) do
+		local ok, sample = pcall(_orig_CreateFrame, ftypes[i])
+		if ok and sample then
+			patchMeta(sample, true)
+			if i == 1 then
+				patchMeta(sample:CreateTexture(), false)
+				patchMeta(sample:CreateFontString(), false)
+			end
+			sample:Hide()
+		end
 	end
 end)

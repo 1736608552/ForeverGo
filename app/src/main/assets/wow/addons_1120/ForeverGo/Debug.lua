@@ -11,7 +11,7 @@ if not ns.app then return end
 -- Combat, health and spells never go out live (Beacon.lua says why): they are private lines, only in the saved copy.
 -- Never log chat, mail, typed text or a name.
 local FIRST, CELLS, BYTES = 58, 320, 120
-local HEADER, MAGIC, VERSION, NO_START = 5, 0x44, 3, 255
+local HEADER, MAGIC, VERSION, NO_START = 5, 68, 3, 255
 local TEXT = BYTES - HEADER - 2
 -- Each frame of the log stays for two pictures: one the app misses would lose its lines.
 local HOLD, SYNC_EVERY = 2, 10

@@ -5,7 +5,7 @@ if not ns.app then return end
 -- says that the interface is on screen), the 11 bytes of payload(), and sums() of all that.
 -- The client runs Lua 5.1: no bit operators, so bits are plain arithmetic.
 local PAYLOAD, UI, FIRST, CELLS, BYTES = 25, 11, 2, 56, 21
-local MAGIC, VERSION = 0x47, 3
+local MAGIC, VERSION = 71, 3
 local DOCK_STEPS, HOVER_TICK = 63, 0.03
 local ALERT_KIND = {
 	CHAT_MSG_WHISPER = 0, CHAT_MSG_BN_WHISPER = 0,

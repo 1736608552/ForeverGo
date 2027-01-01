@@ -9,6 +9,7 @@ Handles:
   and rewrites `...` inside function bodies to `unpack(arg or {})`
 - `#expr` -> `_fg_len(expr)`
 - `a % b` -> `math.mod(a, b)`
+- `0x...` hex numeric literals -> decimal (Lua 5.0 does not support hex literals)
 - `expr:method(...)` -> `string.<method>(expr, ...)` for string methods (`gmatch` -> `string.gfind`)
   since WoW 1.12.1 disables string metatable `__index` overrides
 - Rewrites `.toc` Interface to `11200` and inserts `Compat1120.lua` right after `Settings.lua` in `ForeverGo.toc`
@@ -365,6 +366,12 @@ def transpile_lua(code, addon_name):
     tokens = list(tokenize("".join(t for _, t in tokens)))
     tokens = rewrite_string_methods(tokens)
 
+    # 5b. Convert Lua 5.1+ hex numeric literals (`0x44`, `0x47`) to decimal for Lua 5.0.
+    tokens = [
+        ("num", str(int(t, 16))) if k == "num" and (t.startswith("0x") or t.startswith("0X")) else (k, t)
+        for k, t in tokens
+    ]
+
     # 6. Keep `...` inside `function(...)` parameter lists (Lua 5.0 ONLY creates `arg` when `...` is kept!),
     #    and rewrite `...` inside function bodies to `unpack(arg or {})`.
     out = []
@@ -401,6 +408,26 @@ def transpile_lua(code, addon_name):
     # 7. Clean `{ unpack(arg or {}) }` -> `(arg or {})`.
     text = text.replace("{ unpack(arg or {}) }", "(arg or {})")
     text = text.replace("{unpack(arg or {})}", "(arg or {})")
+    # 8. WoW 1.12.1 rejects `SetPoint(..., nil, ...)` in Line.lua; anchor to WorldFrame instead.
+    text = text.replace(
+        'line:SetPoint("BOTTOMLEFT", nil, "BOTTOMLEFT", 0, 0)',
+        'line:SetPoint("BOTTOMLEFT", WorldFrame or UIParent, "BOTTOMLEFT", 0, 0)',
+    )
+    text = text.replace(
+        'line:SetPoint("BOTTOMRIGHT", nil, "BOTTOMRIGHT", 0, 0)',
+        'line:SetPoint("BOTTOMRIGHT", WorldFrame or UIParent, "BOTTOMRIGHT", 0, 0)',
+    )
+    # 9. In Core.lua on 1.12.1, log mode addon load status and retry once on PLAYER_LOGIN if ADDON_LOADED missed it.
+    if addon_name == "ForeverGo" and "local loadedAddon" in text and "loadMode(bootKind())" in text:
+        text = text.replace(
+            'if not (ok and loaded) then return ns.Print(string.format(("%s did not load: %s"), loadedAddon, tostring(ok and reason or loaded))) end',
+            'if not (ok and loaded) then return ns.Print(string.format(("%s did not load: %s"), loadedAddon, tostring(ok and reason or loaded))) end\n\tns.Print("loaded " .. loadedAddon)',
+        )
+        text = text.replace(
+            'ns.Listen("PLAYER_LOGIN", function()',
+            'ns.Listen("PLAYER_LOGIN", function()\n\tif not loadedAddon then\n\t\tloadMode(bootKind())\n\t\tif ns.db then ns.Fire("FWT_READY") end\n\tend',
+            1,
+        )
     return text
 
 
