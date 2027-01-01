@@ -605,7 +605,7 @@ end)'''
         )
         text = text.replace(
             '\tfor p, dot in ipairs(dots) do RegisterStateDriver(dot, "visibility", (geo.pages > 1 and p <= geo.pages) and "show" or "hide") end',
-            '\tfor p, dot in ipairs(dots) do RegisterStateDriver(dot, "visibility", (geo.pages > 1 and p <= geo.pages) and "show" or "hide") end\n\tfor _, kind in ipairs({ "enemy", "friend", "clear" }) do\n\t\tlocal tb, tp = targets[kind], ns.Place("target:" .. kind)\n\t\tif tb then tb:SetShown(wheelOn() and (not tp or tp.visible ~= false)) end\n\tend',
+            '\tfor p, dot in ipairs(dots) do RegisterStateDriver(dot, "visibility", (geo.pages > 1 and p <= geo.pages) and "show" or "hide") end\n\tfor _, kind in ipairs({ "enemy", "friend", "clear" }) do\n\t\tlocal tb, tp = targets[kind], ns.Place("target:" .. kind)\n\t\tif tb then\n\t\t\ttb:SetFrameStrata("MEDIUM"); tb:SetFrameLevel(header:GetFrameLevel() + 6)\n\t\t\tif tp then applyTarget(tb, tp, "target:" .. kind) end\n\t\t\ttb:SetShown(wheelOn() and (not tp or tp.visible ~= false))\n\t\tend\n\tend',
             1,
         )
     # 10b. In Buttons.lua on 1.12.1, wire real OnClick handlers because SecureHandler snippets are no-ops.
@@ -730,12 +730,10 @@ end)'''
 \t\tif texture and button.icon then
 \t\t\tif _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 \t\tend
-\t\tif not Slot.Secret(isActive) then Slot.Selected(button, isActive == 1 or isActive == true) end
+\t\tif not Slot.Secret(isActive) then Slot.Selected(button, isActive == 1 or isActive == true or autoCastEnabled == 1 or autoCastEnabled == true) end
 \t\tif bname then
 \t\t\tlocal ac = _G[bname .. "AutoCast"]
-\t\t\tif ac then
-\t\t\t\tif autoCastEnabled == 1 or autoCastEnabled == true then ac:Show() else ac:Hide() end
-\t\t\tend
+\t\t\tif ac then ac:Hide() end
 \t\tend
 \t\tif not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
 \t\tSlot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
@@ -1040,8 +1038,18 @@ end'''
     #     Also give Spellbook a visible slate background + fallback Close button on 1.12.1 (SettingsFrameTemplate is stripped).
     if addon_name == "ForeverGo_Touch" and 'local close = hub.ClosePanelButton' in text:
         text = text.replace(
+            'nine:SetFrameLevel(hub:GetFrameLevel() + 2)',
+            'if nine then nine:SetFrameLevel(hub:GetFrameLevel() + 2) end',
+            1,
+        )
+        text = text.replace(
             'hub.ClosePanelButton:SetFrameLevel(nine:GetFrameLevel() + 1)',
             'if hub.ClosePanelButton and nine then hub.ClosePanelButton:SetFrameLevel(nine:GetFrameLevel() + 1) end',
+            1,
+        )
+        text = text.replace(
+            'local title = nine.Text',
+            'local title = (nine and nine.Text) or hub:CreateFontString(nil, "OVERLAY", "GameFontNormal")',
             1,
         )
         text = text.replace(

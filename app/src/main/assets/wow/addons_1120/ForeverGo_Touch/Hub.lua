@@ -402,10 +402,10 @@ local function addPortrait()
 	holder:SetSize(1, 1)
 	holder:SetPoint("TOPLEFT")
 	holder:SetFrameLevel(hub:GetFrameLevel() + 1)
-	nine:SetFrameLevel(hub:GetFrameLevel() + 2)
+	if nine then nine:SetFrameLevel(hub:GetFrameLevel() + 2) end
 	if hub.ClosePanelButton and nine then hub.ClosePanelButton:SetFrameLevel(nine:GetFrameLevel() + 1) end
 	hub.crest = ns.CrestPortrait(holder)
-	local title = nine.Text
+	local title = (nine and nine.Text) or hub:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:ClearAllPoints()
 	title:SetPoint("TOP", 0, -5)
 	title:SetPoint("RIGHT", -24, 0)

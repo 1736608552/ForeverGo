@@ -1533,7 +1533,11 @@ local function syncDrivers()
 	for p, dot in ipairs(dots) do RegisterStateDriver(dot, "visibility", (geo.pages > 1 and p <= geo.pages) and "show" or "hide") end
 	for _, kind in ipairs({ "enemy", "friend", "clear" }) do
 		local tb, tp = targets[kind], ns.Place("target:" .. kind)
-		if tb then tb:SetShown(wheelOn() and (not tp or tp.visible ~= false)) end
+		if tb then
+			tb:SetFrameStrata("MEDIUM"); tb:SetFrameLevel(header:GetFrameLevel() + 6)
+			if tp then applyTarget(tb, tp, "target:" .. kind) end
+			tb:SetShown(wheelOn() and (not tp or tp.visible ~= false))
+		end
 	end
 	header:SetAttribute("flick", (GetCVarBool("lockActionBars") and not editing) and 1 or 0)
 	header:SetAttribute("lock", (ns.Get("lockButtons") and not editing) and 1 or 0)

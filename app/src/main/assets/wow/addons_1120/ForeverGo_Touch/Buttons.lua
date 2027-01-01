@@ -467,12 +467,10 @@ local function updatePet()
 		if texture and button.icon then
 			if _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 		end
-		if not Slot.Secret(isActive) then Slot.Selected(button, isActive == 1 or isActive == true) end
+		if not Slot.Secret(isActive) then Slot.Selected(button, isActive == 1 or isActive == true or autoCastEnabled == 1 or autoCastEnabled == true) end
 		if bname then
 			local ac = _G[bname .. "AutoCast"]
-			if ac then
-				if autoCastEnabled == 1 or autoCastEnabled == true then ac:Show() else ac:Hide() end
-			end
+			if ac then ac:Hide() end
 		end
 		if not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
 		Slot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
