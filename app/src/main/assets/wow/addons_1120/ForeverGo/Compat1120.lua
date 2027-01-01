@@ -980,14 +980,16 @@ local function _fg_get_size(self)
 	return (self.GetWidth and self:GetWidth() or 0), (self.GetHeight and self:GetHeight() or 0)
 end
 
--- Clip any icon texture into a true hardware-masked circle on WoW 1.12.1 (which lacks MaskTexture/AddMaskTexture).
+-- Clip icon textures into a hardware-masked circle on WoW 1.12.1 (which lacks MaskTexture/AddMaskTexture).
+-- Guard SetPortraitToTexture strictly to Interface\Icons\* paths (passing non-Icon BLP/TGA paths like Crest.tga or
+-- UI-GroupLoot-Pass-Up can render black or trigger ERROR #132 on WoW 1.12.1).
 function _fg_set_round_icon(tex, path)
 	if not tex then return end
 	if not path then
 		if tex.SetTexture then tex:SetTexture(nil) end
 		return
 	end
-	if SetPortraitToTexture then
+	if type(path) == "string" and SetPortraitToTexture and string.find(string.lower(path), "interface\\icons\\", 1, true) then
 		local ok = pcall(SetPortraitToTexture, tex, path)
 		if ok then
 			if tex.SetTexCoord then tex:SetTexCoord(0, 1, 0, 1) end
@@ -1327,10 +1329,16 @@ function _fg_wrap_frame(frame, isSecureBtn)
 			local s = self.__fg_scripts
 			local pre, userFn, post = s["PreClick"], s["OnClick"], s["PostClick"]
 			return pcall(origSetScript, self, "OnClick", function()
-				if pre then pcall(pre, this, arg1, arg2) end
+				if pre then
+					local ok, err = pcall(pre, this, arg1, arg2)
+					if not ok and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffff4040FG PreClick:|r " .. tostring(err)) end
+				end
 				if isSecureBtn then _fg_exec_secure(this) end
 				if userFn then userFn(this, arg1, arg2) end
-				if post then pcall(post, this, arg1, arg2) end
+				if post then
+					local ok, err = pcall(post, this, arg1, arg2)
+					if not ok and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffff4040FG PostClick:|r " .. tostring(err)) end
+				end
 			end)
 		end
 		frame.SetScript = function(self, kind, fn)

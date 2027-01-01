@@ -458,12 +458,10 @@ local function updatePet()
 		local bname = button.GetName and button:GetName()
 		if bname then
 			local nt2 = _G[bname .. "NormalTexture2"]
-			if nt2 then nt2:SetTexture(nil); nt2:Hide() end
+			if nt2 and nt2.SetAlpha then nt2:SetAlpha(0) end
 			local acable = _G[bname .. "AutoCastable"]
-			if acable then acable:Hide() end
+			if acable and acable.SetAlpha then acable:SetAlpha(0) end
 		end
-		if button.SetNormalTexture then button:SetNormalTexture("") end
-		if button.SetPushedTexture then button:SetPushedTexture("") end
 		local name, _, texture, isToken, isActive, autoCastAllowed, autoCastEnabled = GetPetActionInfo(i)
 		if isToken and texture and _G[texture] then texture = _G[texture] end
 		if texture and button.icon then
@@ -473,12 +471,7 @@ local function updatePet()
 		if bname then
 			local ac = _G[bname .. "AutoCast"]
 			if ac then
-				if autoCastEnabled == 1 or autoCastEnabled == true then
-					ac:ClearAllPoints(); ac:SetPoint("CENTER", button, "CENTER", 0, 0)
-					ac:Show()
-				else
-					ac:Hide()
-				end
+				if autoCastEnabled == 1 or autoCastEnabled == true then ac:Show() else ac:Hide() end
 			end
 		end
 		if not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
@@ -665,7 +658,7 @@ bags:SetScript("OnClick", function()
 	elseif OpenAllBags then pcall(OpenAllBags)
 	elseif ToggleBackpack then pcall(ToggleBackpack) end
 end)
-bindSecure(bags, _G[ALL_BAGS] and {} or { "MainMenuBarBackpackButton" }, ALL_BAGS_MACRO)
+-- Handled directly by bags:SetScript("OnClick") on 1.12.1 to avoid OPEN->CLOSE double-toggle.
 -- The same press as macro text, for Bags.lua.
 api.BAGS_MACRO = _G[ALL_BAGS] and ALL_BAGS_MACRO or "/click MainMenuBarBackpackButton"
 linkedElement("bags", "Bags", bags, SIZE, LINKED.bags)
@@ -813,6 +806,8 @@ if hasAtlas(VIGNETTE) then
 	local row = (info.topTexCoord + info.bottomTexCoord) / 2
 	scrim:SetTexture(info.file)
 	scrim:SetTexCoord(info.rightTexCoord, info.leftTexCoord, row, row)
+else
+	scrim:SetTexture(0, 0, 0, 0.58)
 end
 
 local railEntries = {}
@@ -1052,7 +1047,7 @@ local function makeEntry(spec)
 	onRelease(button)
 	button:HookScript("OnMouseDown", function(_, mouse) if mouse == "RightButton" then startLift(spec.id) end end)
 	SecureHandlerWrapScript(button, "OnClick", rail, "return nil, true", HIDE_SNIPPET)
-	button:HookScript("PostClick", function()
+	button:SetScript("OnClick", function()
 		rail:Hide()
 		mirror(false)
 		local id = spec.id
@@ -1060,7 +1055,13 @@ local function makeEntry(spec)
 		elseif id == "quickoptions" then ns.BeaconMenu()
 		elseif id == "fishing" then ns.BeaconFishing()
 		elseif id == "spellbook" then
-			if ns.Book and ns.Book.Open then ns.Book.Open() elseif ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell") end
+			if ns.Book and ns.Book.Open then
+				local ok, err = pcall(ns.Book.Open)
+				if not ok and ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell") end
+			elseif ToggleSpellBook then
+				ToggleSpellBook(BOOKTYPE_SPELL or "spell")
+			end
+		elseif id == "professions" and ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell")
 		elseif id == "character" and ToggleCharacter then ToggleCharacter("PaperDollFrame")
 		elseif id == "talents" and ToggleTalentFrame then ToggleTalentFrame()
 		elseif id == "map" and ToggleWorldMap then ToggleWorldMap()
@@ -1088,7 +1089,8 @@ local function layoutRail()
 		local spec = specs[id]
 		if not EXTRAS[id] or exists(spec.names) then
 			railEntries[id] = railEntries[id] or makeEntry(spec)
-			if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end
+			-- On 1.12.1 rail buttons call Toggle* directly inside OnClick; clear secure attrs to prevent OPEN->CLOSE double-toggle.
+			if railEntries[id] then railEntries[id]:SetAttribute("type", nil); railEntries[id]:SetAttribute("clickbutton", nil); railEntries[id]:SetAttribute("macrotext", nil) end
 			if id == "character" then paintIcon(railEntries[id].icon, spec) end
 			if id == "fishing" then
 				railEntries[id].text:SetText(spec.name .. (ns.Fishing() and ": on" or ""))

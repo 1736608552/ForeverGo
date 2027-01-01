@@ -645,7 +645,7 @@ end)'''
 \t\tif spec.id == "fishing" then ns.BeaconFishing() end
 \t\tif spec.id == "spellbook" and ns.Book then ns.Book.Open() end
 \tend)'''
-        new_entry_post = '''\tbutton:HookScript("PostClick", function()
+        new_entry_post = '''\tbutton:SetScript("OnClick", function()
 \t\trail:Hide()
 \t\tmirror(false)
 \t\tlocal id = spec.id
@@ -653,7 +653,13 @@ end)'''
 \t\telseif id == "quickoptions" then ns.BeaconMenu()
 \t\telseif id == "fishing" then ns.BeaconFishing()
 \t\telseif id == "spellbook" then
-\t\t\tif ns.Book and ns.Book.Open then ns.Book.Open() elseif ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell") end
+\t\t\tif ns.Book and ns.Book.Open then
+\t\t\t\tlocal ok, err = pcall(ns.Book.Open)
+\t\t\t\tif not ok and ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell") end
+\t\t\telseif ToggleSpellBook then
+\t\t\t\tToggleSpellBook(BOOKTYPE_SPELL or "spell")
+\t\t\tend
+\t\telseif id == "professions" and ToggleSpellBook then ToggleSpellBook(BOOKTYPE_SPELL or "spell")
 \t\telseif id == "character" and ToggleCharacter then ToggleCharacter("PaperDollFrame")
 \t\telseif id == "talents" and ToggleTalentFrame then ToggleTalentFrame()
 \t\telseif id == "map" and ToggleWorldMap then ToggleWorldMap()
@@ -665,6 +671,21 @@ end)'''
 \tend)'''
         if old_entry_post in text:
             text = text.replace(old_entry_post, new_entry_post, 1)
+        text = text.replace(
+            'if not NO_BINDING[id] then bindSecure(railEntries[id], spec.names, spec.macro) end',
+            '-- On 1.12.1 rail buttons call Toggle* directly inside OnClick; clear secure attrs to prevent OPEN->CLOSE double-toggle.\n\t\t\tif railEntries[id] then railEntries[id]:SetAttribute("type", nil); railEntries[id]:SetAttribute("clickbutton", nil); railEntries[id]:SetAttribute("macrotext", nil) end',
+            1,
+        )
+        text = text.replace(
+            'bindSecure(bags, _G[ALL_BAGS] and {} or { "MainMenuBarBackpackButton" }, ALL_BAGS_MACRO)',
+            '-- Handled directly by bags:SetScript("OnClick") on 1.12.1 to avoid OPEN->CLOSE double-toggle.',
+            1,
+        )
+        text = text.replace(
+            'scrim:SetTexCoord(info.rightTexCoord, info.leftTexCoord, row, row)\nend',
+            'scrim:SetTexCoord(info.rightTexCoord, info.leftTexCoord, row, row)\nelse\n\tscrim:SetTexture(0, 0, 0, 0.58)\nend',
+            1,
+        )
         old_menu_post = '''menu:HookScript("PostClick", function(_, mouse)
 \tlocal stray = held
 \theld = mouse == "RightButton"
@@ -700,12 +721,10 @@ end)'''
 \t\tlocal bname = button.GetName and button:GetName()
 \t\tif bname then
 \t\t\tlocal nt2 = _G[bname .. "NormalTexture2"]
-\t\t\tif nt2 then nt2:SetTexture(nil); nt2:Hide() end
+\t\t\tif nt2 and nt2.SetAlpha then nt2:SetAlpha(0) end
 \t\t\tlocal acable = _G[bname .. "AutoCastable"]
-\t\t\tif acable then acable:Hide() end
+\t\t\tif acable and acable.SetAlpha then acable:SetAlpha(0) end
 \t\tend
-\t\tif button.SetNormalTexture then button:SetNormalTexture("") end
-\t\tif button.SetPushedTexture then button:SetPushedTexture("") end
 \t\tlocal name, _, texture, isToken, isActive, autoCastAllowed, autoCastEnabled = GetPetActionInfo(i)
 \t\tif isToken and texture and _G[texture] then texture = _G[texture] end
 \t\tif texture and button.icon then
@@ -715,12 +734,7 @@ end)'''
 \t\tif bname then
 \t\t\tlocal ac = _G[bname .. "AutoCast"]
 \t\t\tif ac then
-\t\t\t\tif autoCastEnabled == 1 or autoCastEnabled == true then
-\t\t\t\t\tac:ClearAllPoints(); ac:SetPoint("CENTER", button, "CENTER", 0, 0)
-\t\t\t\t\tac:Show()
-\t\t\t\telse
-\t\t\t\t\tac:Hide()
-\t\t\t\tend
+\t\t\t\tif autoCastEnabled == 1 or autoCastEnabled == true then ac:Show() else ac:Hide() end
 \t\t\tend
 \t\tend
 \t\tif not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
@@ -1009,6 +1023,22 @@ end'''
     # 13. Lua 5.0 enforces a 32-upvalue limit per function (luac5.4 allows 60).
     #     Trim Spellbook.lua `build()` (34 -> <=29) and Hud.lua `ns.HudRects()` (41 -> <=14).
     #     Also give Spellbook a visible slate background + fallback Close button on 1.12.1 (SettingsFrameTemplate is stripped).
+    if addon_name == "ForeverGo_Touch" and 'local close = hub.ClosePanelButton' in text:
+        text = text.replace(
+            'hub.ClosePanelButton:SetFrameLevel(nine:GetFrameLevel() + 1)',
+            'if hub.ClosePanelButton and nine then hub.ClosePanelButton:SetFrameLevel(nine:GetFrameLevel() + 1) end',
+            1,
+        )
+        text = text.replace(
+            'underlay:SetColorTexture(0, 0, 0, 1)',
+            'underlay:SetColorTexture(0.06, 0.06, 0.09, 0.94)',
+            1,
+        )
+        text = text.replace(
+            'local close = hub.ClosePanelButton\n\tclose:SetScript("OnClick", function() Hub.Close() end)',
+            'local close = hub.ClosePanelButton or CreateFrame("Button", nil, hub, "UIPanelCloseButton")\n\tclose:SetScript("OnClick", function() Hub.Close() end)',
+            1,
+        )
     if addon_name == "ForeverGo_Touch" and 'if kind == "summonmount" then return mountEntry(id) end' in text:
         text = text.replace(
             '\tif kind == "summonmount" then return mountEntry(id) end',
