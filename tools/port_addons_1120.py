@@ -509,6 +509,34 @@ def transpile_lua(code, addon_name):
             'local MAIN_BARS = { "MainActionBar", "MainMenuBar", "BonusActionBarFrame", "PetActionBarFrame", "ShapeshiftBarFrame",',
             1,
         )
+    # 13. Lua 5.0 enforces a 32-upvalue limit per function (luac5.4 allows 60).
+    #     Trim Spellbook.lua `build()` (34 -> <=29) and Hud.lua `ns.HudRects()` (41 -> <=14).
+    if addon_name == "ForeverGo_Touch" and "local function build()\n\tif book then return end" in text and "FOREVERGO_BOOK" not in text:
+        shadow = (
+            'local function build()\n'
+            '\tif book then return end\n'
+            '\tlocal HOT_ATLAS, GHOST_ALPHA, COMBAT_ICON = "gamepad-actionbar-circleslot-border-hover", 0.9, "UI-HUD-UnitFrame-Player-CombatIcon"\n'
+            '\tlocal TAB_PRESS = [[Interface\\Buttons\\ButtonHilight-Square]]\n'
+            '\tlocal Book, ns = _G.ForeverGoUI.Book, _G.ForeverGoUI\n'
+        )
+        text = text.replace("local function build()\n\tif book then return end\n", shadow, 1)
+    if addon_name == "ForeverGo_Touch" and "function ns.HudRects()" in text:
+        hkeys = [
+            "AURA_MINIMAP_GAP_DP", "BUFF_MAX", "BUFF_PER_ROW", "BUFF_ROWS",
+            "CAST_Y_DP", "CHAT_H_DP", "DEBUFF_MAX", "DEBUFF_PER_ROW", "DEBUFF_ROWS",
+            "MIC_LEFT_DP", "MIC_SIZE_DP", "MINIMAP_DP", "MINIMAP_EDGE_R_DP", "MINIMAP_EDGE_T_DP",
+            "PET_W_DP", "PLAYER_W_DP", "PORTRAIT_X", "STICK_REST_X_FRAC", "STICK_REST_Y_FRAC",
+            "STICK_R_DP", "STICK_ZONE_H_FRAC", "STICK_ZONE_W_FRAC", "TABS_H_DP", "TABS_W_DP",
+            "TRACKER_W_DP", "UNIT_GAP_DP", "UNIT_H", "UNIT_W", "XP_H_DP",
+        ]
+        table_decl = "local _HC = { " + ", ".join(f"{k} = {k}" for k in hkeys) + " }\nfunction ns.HudRects()"
+        idx_start = text.index("function ns.HudRects()")
+        idx_end = text.index("\nend\n", idx_start)
+        body = text[idx_start:idx_end]
+        for k in hkeys:
+            body = re.sub(rf'(?<![.\w:]){k}\b', f'_HC.{k}', body)
+        body = body.replace("function ns.HudRects()", table_decl, 1)
+        text = text[:idx_start] + body + text[idx_end:]
     return text
 
 

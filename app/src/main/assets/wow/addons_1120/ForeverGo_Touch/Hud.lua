@@ -320,60 +320,61 @@ local function uprightRects(g)
 	}
 end
 
+local _HC = { AURA_MINIMAP_GAP_DP = AURA_MINIMAP_GAP_DP, BUFF_MAX = BUFF_MAX, BUFF_PER_ROW = BUFF_PER_ROW, BUFF_ROWS = BUFF_ROWS, CAST_Y_DP = CAST_Y_DP, CHAT_H_DP = CHAT_H_DP, DEBUFF_MAX = DEBUFF_MAX, DEBUFF_PER_ROW = DEBUFF_PER_ROW, DEBUFF_ROWS = DEBUFF_ROWS, MIC_LEFT_DP = MIC_LEFT_DP, MIC_SIZE_DP = MIC_SIZE_DP, MINIMAP_DP = MINIMAP_DP, MINIMAP_EDGE_R_DP = MINIMAP_EDGE_R_DP, MINIMAP_EDGE_T_DP = MINIMAP_EDGE_T_DP, PET_W_DP = PET_W_DP, PLAYER_W_DP = PLAYER_W_DP, PORTRAIT_X = PORTRAIT_X, STICK_REST_X_FRAC = STICK_REST_X_FRAC, STICK_REST_Y_FRAC = STICK_REST_Y_FRAC, STICK_R_DP = STICK_R_DP, STICK_ZONE_H_FRAC = STICK_ZONE_H_FRAC, STICK_ZONE_W_FRAC = STICK_ZONE_W_FRAC, TABS_H_DP = TABS_H_DP, TABS_W_DP = TABS_W_DP, TRACKER_W_DP = TRACKER_W_DP, UNIT_GAP_DP = UNIT_GAP_DP, UNIT_H = UNIT_H, UNIT_W = UNIT_W, XP_H_DP = XP_H_DP }
 function ns.HudRects()
 	local g = ns.Grid()
 	if ns.Fishing() then return uprightRects(g) end
 
-	local pw, ph = ns.Dp(PLAYER_W_DP), ns.Dp(PLAYER_W_DP) * UNIT_H / UNIT_W
+	local pw, ph = ns.Dp(_HC.PLAYER_W_DP), ns.Dp(_HC.PLAYER_W_DP) * _HC.UNIT_H / _HC.UNIT_W
 	local player = box(playerLeft(g), unitTop(g), pw, ph)
-	local stickTop = g.h * (1 - STICK_ZONE_H_FRAC)
-	local mini = ns.Dp(MINIMAP_DP)
+	local stickTop = g.h * (1 - _HC.STICK_ZONE_H_FRAC)
+	local mini = ns.Dp(_HC.MINIMAP_DP)
 	local mw = _G.Minimap and _G.Minimap.GetWidth and _G.Minimap:GetWidth()
 	local art = type(mw) == "number" and mw > 0 and minimapArt(mini / mw)
 	-- Without a measured art box the frame keeps the grid's corner.
-	local minimap = art and box(g.w - ns.Dp(MINIMAP_EDGE_R_DP) - mini, ns.Dp(MINIMAP_EDGE_T_DP), mini, mini) or box(g.w - g.R - mini, g.T, mini, mini)
+	local minimap = art and box(g.w - ns.Dp(_HC.MINIMAP_EDGE_R_DP) - mini, ns.Dp(_HC.MINIMAP_EDGE_T_DP), mini, mini) or box(g.w - g.R - mini, g.T, mini, mini)
 	if art then minimap.frameR, minimap.frameT, minimap.artL = minimap.r + art.dr, minimap.t - art.dt, minimap.r - art.w end
 	local miniL = minimap.artL or minimap.l
-	local target = box(player.r + ns.Dp(UNIT_GAP_DP), player.t, pw, ph)
-	local xp = box(0, 0, (ns.Screen()), ns.Dp(XP_H_DP))
-	local auraR = miniL - ns.Dp(AURA_MINIMAP_GAP_DP)
+	local target = box(player.r + ns.Dp(_HC.UNIT_GAP_DP), player.t, pw, ph)
+	local xp = box(0, 0, (ns.Screen()), ns.Dp(_HC.XP_H_DP))
+	local auraR = miniL - ns.Dp(_HC.AURA_MINIMAP_GAP_DP)
 	local auraW = auraR - target.r - g.gap
-	local buff = auraBox(_G.BuffFrame, BUFF_PER_ROW, BUFF_MAX, BUFF_ROWS, auraR, g.T, auraW)
-	local debuff = auraBox(_G.DebuffFrame, DEBUFF_PER_ROW, DEBUFF_MAX, DEBUFF_ROWS, auraR, buff.b + g.gap, auraW)
-	local trackerL = player.l + PORTRAIT_X * pw / UNIT_W
+	local buff = auraBox(_G.BuffFrame, _HC.BUFF_PER_ROW, _HC.BUFF_MAX, _HC.BUFF_ROWS, auraR, g.T, auraW)
+	local debuff = auraBox(_G.DebuffFrame, _HC.DEBUFF_PER_ROW, _HC.DEBUFF_MAX, _HC.DEBUFF_ROWS, auraR, buff.b + g.gap, auraW)
+	local trackerL = player.l + _HC.PORTRAIT_X * pw / _HC.UNIT_W
 	local petFrame = _G.PetFrame
 	local petNW, petNH = petFrame and petFrame.GetWidth and petFrame:GetWidth(), petFrame and petFrame.GetHeight and petFrame:GetHeight()
-	local petW = ns.Dp(PET_W_DP)
+	local petW = ns.Dp(_HC.PET_W_DP)
 	local pet = box(trackerL, player.b, petW, type(petNW) == "number" and petNW > 0 and petW * (petNH or 0) / petNW or 0)
 	local playerNW = _G.PlayerFrame and _G.PlayerFrame.GetWidth and _G.PlayerFrame:GetWidth()
 	-- It inherits PlayerFrame's scale through the container.
 	if pet.h > 0 and type(playerNW) == "number" and playerNW > 0 then pet.scale = petW / (petNW * pw / playerNW) end
-	local tabs = box(g.L, player.b + g.gap, ns.Dp(TABS_W_DP), ns.Dp(TABS_H_DP))
+	local tabs = box(g.L, player.b + g.gap, ns.Dp(_HC.TABS_W_DP), ns.Dp(_HC.TABS_H_DP))
 	-- Under the tabs' row and clear of the tracker column, which reaches past the target's left edge on the cutout side.
-	local focus = box(math.max(target.l, g.L + ns.Dp(TRACKER_W_DP) + g.gap), tabs.b + g.gap, pw, ph)
+	local focus = box(math.max(target.l, g.L + ns.Dp(_HC.TRACKER_W_DP) + g.gap), tabs.b + g.gap, pw, ph)
 	-- Solo there are no tabs: the tracker starts right under the player.
 	local grouped = not split() and IsInGroup and IsInGroup()
 	local columnTop = grouped and tabs.b + g.gap or player.b + g.gap
-	local tracker = box(trackerL, columnTop, ns.Dp(TRACKER_W_DP), stickTop - g.gap - columnTop)
+	local tracker = box(trackerL, columnTop, ns.Dp(_HC.TRACKER_W_DP), stickTop - g.gap - columnTop)
 	local party = box(g.L, columnTop, tracker.w, tracker.h)
 	party.scale = ns.HudGroupScale() / 100
 	local raid
 	if split() then party, raid = groupBoxes(tracker, stickTop, g.w, g.h) end
-	local chatLeft = ns.Dp(MIC_LEFT_DP + MIC_SIZE_DP) + g.cluster
-	local chatH = ns.Dp(CHAT_H_DP)
+	local chatLeft = ns.Dp(_HC.MIC_LEFT_DP + _HC.MIC_SIZE_DP) + g.cluster
+	local chatH = ns.Dp(_HC.CHAT_H_DP)
 	local chatW = math.max(ns.Dp(80), chatEnd(g, chatLeft, chatH) - chatLeft)
 	local chat = box(chatLeft, g.h - g.B - chatH, chatW, chatH)
 	local castW, castH = frameSize("PlayerCastingBarFrame")
-	local cast = box((g.w - castW) / 2, g.h - ns.Dp(CAST_Y_DP) - castH, castW, castH)
+	local cast = box((g.w - castW) / 2, g.h - ns.Dp(_HC.CAST_Y_DP) - castH, castW, castH)
 	-- Loot: top centre under the minimap row, far from the wheel.
 	local lootW, lootH = frameSize("LootFrame")
 	local loot = box((g.w - lootW) / 2, minimap.b + g.gap, lootW, lootH)
 	-- Leave vehicle: centred over the idle stick, a gap above its ring.
 	local sl, st, sr, sb = ns.Rect("stick")
-	if not sl then sl, st, sr, sb = 0, stickTop, g.w * STICK_ZONE_W_FRAC, g.h end
+	if not sl then sl, st, sr, sb = 0, stickTop, g.w * _HC.STICK_ZONE_W_FRAC, g.h end
 	local zoneH = sb - st
-	local restX, restY = sl + (sr - sl) * STICK_REST_X_FRAC, st + zoneH * STICK_REST_Y_FRAC
-	local stickR = ns.Dp(STICK_R_DP) * zoneH / (g.h * STICK_ZONE_H_FRAC)
+	local restX, restY = sl + (sr - sl) * _HC.STICK_REST_X_FRAC, st + zoneH * _HC.STICK_REST_Y_FRAC
+	local stickR = ns.Dp(_HC.STICK_R_DP) * zoneH / (g.h * _HC.STICK_ZONE_H_FRAC)
 	local vw, vh = frameSize("MainMenuBarVehicleLeaveButton")
 	local vehicle = box(restX - vw / 2, restY - stickR - g.gap - vh, vw, vh)
 

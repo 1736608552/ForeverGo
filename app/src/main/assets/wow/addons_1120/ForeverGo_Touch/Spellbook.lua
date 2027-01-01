@@ -1019,6 +1019,9 @@ end
 
 local function build()
 	if book then return end
+	local HOT_ATLAS, GHOST_ALPHA, COMBAT_ICON = "gamepad-actionbar-circleslot-border-hover", 0.9, "UI-HUD-UnitFrame-Player-CombatIcon"
+	local TAB_PRESS = [[Interface\Buttons\ButtonHilight-Square]]
+	local Book, ns = _G.ForeverGoUI.Book, _G.ForeverGoUI
 
 	book = CreateFrame("Frame", "ForeverGoBook", UIParent, "SettingsFrameTemplate")
 	layer = ns.Layer(book)
