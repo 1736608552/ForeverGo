@@ -487,7 +487,7 @@ ns.Listen("PET_BAR_UPDATE_COOLDOWN", updatePet)
 ns.Listen("UNIT_PORTRAIT_UPDATE", updatePet)
 ns.Listen("UNIT_MODEL_CHANGED", updatePet)
 -- 1.12.1 crisp circular rotating gold autocast comet ring (replaces broken square white $parentAutoCast model).
-(function()
+do
 	local spinAngle = 0
 	local spinFrame = CreateFrame("Frame", nil, petRing)
 	local function ensureSparks(btn)
@@ -528,7 +528,7 @@ ns.Listen("UNIT_MODEL_CHANGED", updatePet)
 			end
 		end
 	end)
-end)()
+end
 
 -- PetActionBarMixin:OnUpdate's range poll, which runs only for the stock bar's own buttons: the native dot on ours. A child
 -- frame of ours, so it stops while the pet ring is hidden or collapsed.

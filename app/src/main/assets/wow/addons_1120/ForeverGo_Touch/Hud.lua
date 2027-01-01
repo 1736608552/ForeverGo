@@ -1170,15 +1170,26 @@ local function placeAura(frame, rect, W)
 		if frame.SetClampedToScreen then frame:SetClampedToScreen(false) end
 		if frame.SetScale then frame:SetScale(0.68) end
 		local isDebuff = (frame == _G.DebuffFrame)
-		local offX, offY = -ns.Dp(255) / 0.68, (isDebuff and -ns.Dp(40) or -ns.Dp(6)) / 0.68
+		local offX, offY = -ns.Dp(265) / 0.68, (isDebuff and -ns.Dp(40) or -ns.Dp(6)) / 0.68
 		local _pt, _rel, _rp, _px, _py = frame:GetPoint(1)
 		if _pt ~= "TOPRIGHT" or _rel ~= UIParent or _rp ~= "TOPRIGHT" or not _px or not _py or math.abs(_px - offX) > 2 or math.abs(_py - offY) > 2 then
 			frame:ClearAllPoints()
 			frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", offX, offY)
 		end
-		for _bi = 0, 23 do
+		-- In WoW 1.12.1 BuffButton0 is anchored directly to MinimapCluster/UIParent, not BuffFrame.
+		if not isDebuff and _G.BuffButton0 and _G.BuffButton0.SetPoint then
+			local _b0 = _G.BuffButton0
+			if _b0.SetScale then _b0:SetScale(0.72) end
+			local bx, by = -ns.Dp(265) / 0.72, -ns.Dp(6) / 0.72
+			local bp, br, brp, bpx, bpy = _b0:GetPoint(1)
+			if bp ~= "TOPRIGHT" or br ~= UIParent or brp ~= "TOPRIGHT" or not bpx or not bpy or math.abs(bpx - bx) > 2 or math.abs(bpy - by) > 2 then
+				_b0:ClearAllPoints()
+				_b0:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", bx, by)
+			end
+		end
+		for _bi = 1, 23 do
 			local _bb = _G["BuffButton" .. _bi]
-			if _bb and _bb.SetScale then _bb:SetScale(1.0) end
+			if _bb and _bb.SetScale then _bb:SetScale(0.72) end
 		end
 		return
 	end
