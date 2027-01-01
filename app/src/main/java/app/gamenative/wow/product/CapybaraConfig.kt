@@ -17,7 +17,7 @@ object CapybaraConfig {
     const val FLAVOR_DIR = "_classic_era_"
     const val EXE_NAME = "WowClassic.exe"
     const val DEFAULT_FOLDER = "Capybara 1.14.2"
-    const val DISPLAY_NAME = "水豚服 1.14.2"
+    const val DISPLAY_NAME = "魔兽世界(水豚服)"
     const val INTERFACE_NUMBER = 11402
     val INTERFACE_RANGE = 11400..11499
 

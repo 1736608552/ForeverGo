@@ -236,7 +236,7 @@ private fun HomeHeader() {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val franchise = Fw.Label.copy(fontSize = 11.sp, color = Fw.Bone, shadow = HeroTextShadow)
                 Text(stringResource(R.string.fw_home_franchise).uppercase(), style = franchise, maxLines = 1, modifier = Modifier.capBox(franchise.fontSize, 0.5.dp))
-                Text(app.gamenative.wow.product.CapybaraConfig.DISPLAY_NAME, style = Fw.Hero.copy(shadow = HeroTextShadow), maxLines = 1, modifier = Modifier.capBox(Fw.Hero.fontSize, 0.5.dp))
+                Text("魔兽世界(水豚服)", style = Fw.Hero.copy(shadow = HeroTextShadow), maxLines = 1, modifier = Modifier.capBox(Fw.Hero.fontSize, 0.5.dp))
             }
         }
 
