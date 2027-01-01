@@ -2020,7 +2020,7 @@ fun XServerScreen(
                                 // Vanilla 1.12.1 WoW.exe often reports title "World of Warcraft" / class "GxWindowClass",
                                 // so match on isGameWindow instead of exact WM_NAME/WM_CLASS == "wow".
                                 if (!turtleAutoLoginFired &&
-                                    targetExecutable.equals("wow.exe", ignoreCase = true) &&
+                                    targetExecutable.equals("wow", ignoreCase = true) &&
                                     app.gamenative.ui.screen.wow.BattleNetSignIn.isTurtleAutoLogin(context)
                                 ) {
                                     val saved = app.gamenative.ui.screen.wow.BattleNetSignIn.load(context)
