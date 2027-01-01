@@ -953,7 +953,10 @@ end)'''
 \t\tif texture and button.icon then
 \t\t\tif _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 \t\tend
-\t\tif not Slot.Secret(isActive) then Slot.Selected(button, isActive == 1 or isActive == true or autoCastEnabled == 1 or autoCastEnabled == true) end
+\t\tlocal _fg_acOn = (autoCastEnabled == 1 or autoCastEnabled == true)
+\t\tlocal _fg_actOn = (isActive == 1 or isActive == true)
+\t\tif not Slot.Secret(isActive) then Slot.Selected(button, _fg_actOn or _fg_acOn) end
+\t\tbutton.__fg_acSpin = _fg_acOn
 \t\tif bname then
 \t\t\tlocal ac = _G[bname .. "AutoCast"]
 \t\t\tif ac then ac:Hide() end
@@ -963,6 +966,55 @@ end)'''
 \tend'''
         if old_pet_upd in text:
             text = text.replace(old_pet_upd, new_pet_upd, 1)
+        old_pet_model = 'ns.Listen("UNIT_MODEL_CHANGED", updatePet)'
+        new_pet_model = (
+            'ns.Listen("UNIT_MODEL_CHANGED", updatePet)\n'
+            '-- 1.12.1 crisp circular rotating gold autocast comet ring (replaces broken square white $parentAutoCast model).\n'
+            '(function()\n'
+            '\tlocal spinAngle = 0\n'
+            '\tlocal spinFrame = CreateFrame("Frame", nil, petRing)\n'
+            '\tlocal function ensureSparks(btn)\n'
+            '\t\tif btn.__fg_sparks then return btn.__fg_sparks end\n'
+            '\t\tlocal t = {}\n'
+            '\t\tfor k = 1, 6 do\n'
+            '\t\t\tlocal s = btn:CreateTexture(nil, "OVERLAY", nil, 7)\n'
+            '\t\t\ts:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\slot_disc]])\n'
+            '\t\t\ts:SetBlendMode("ADD")\n'
+            '\t\t\tlocal tail = math.mod(k - 1, 3)\n'
+            '\t\t\tlocal sz = 5.2 - tail * 1.1\n'
+            '\t\t\ts:SetVertexColor(1, 0.88 - tail * 0.12, 0.30, 1.0 - tail * 0.28)\n'
+            '\t\t\ts:SetWidth(sz)\n'
+            '\t\t\ts:SetHeight(sz)\n'
+            '\t\t\ts:Hide()\n'
+            '\t\t\tt[k] = s\n'
+            '\t\tend\n'
+            '\t\tbtn.__fg_sparks = t\n'
+            '\t\treturn t\n'
+            '\tend\n'
+            '\tspinFrame:SetScript("OnUpdate", function(_, dt)\n'
+            '\t\tspinAngle = spinAngle + (dt or 0) * 3.2\n'
+            '\t\tfor _, btn in pairs(pet) do\n'
+            '\t\t\tif btn and btn.__fg_acSpin and btn:IsShown() then\n'
+            '\t\t\t\tlocal sp = ensureSparks(btn)\n'
+            '\t\t\t\tlocal r = ((btn.GetWidth and btn:GetWidth()) or 26) * 0.49\n'
+            '\t\t\t\tfor k = 1, 6 do\n'
+            '\t\t\t\t\tlocal arm = (k <= 3) and 0 or math.pi\n'
+            '\t\t\t\t\tlocal tail = math.mod(k - 1, 3)\n'
+            '\t\t\t\t\tlocal a = spinAngle + arm - tail * 0.24\n'
+            '\t\t\t\t\tlocal s = sp[k]\n'
+            '\t\t\t\t\ts:ClearAllPoints()\n'
+            '\t\t\t\t\ts:SetPoint("CENTER", btn, "CENTER", r * math.cos(a), r * math.sin(a))\n'
+            '\t\t\t\t\ts:Show()\n'
+            '\t\t\t\tend\n'
+            '\t\t\telseif btn and btn.__fg_sparks then\n'
+            '\t\t\t\tfor k = 1, 6 do btn.__fg_sparks[k]:Hide() end\n'
+            '\t\t\tend\n'
+            '\t\tend\n'
+            '\tend)\n'
+            'end)()'
+        )
+        if old_pet_model in text:
+            text = text.replace(old_pet_model, new_pet_model, 1)
         # Position PetRing cleanly to the LEFT of the Minimap (matching home 1.jpg), zero overlap with Minimap or Spellwheel.
         text = text.replace(
             'default = { point = "TOPRIGHT", x = 8, y = 120, scale = 1, visible = true },',

@@ -467,7 +467,10 @@ local function updatePet()
 		if texture and button.icon then
 			if _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
 		end
-		if not Slot.Secret(isActive) then Slot.Selected(button, isActive == 1 or isActive == true or autoCastEnabled == 1 or autoCastEnabled == true) end
+		local _fg_acOn = (autoCastEnabled == 1 or autoCastEnabled == true)
+		local _fg_actOn = (isActive == 1 or isActive == true)
+		if not Slot.Secret(isActive) then Slot.Selected(button, _fg_actOn or _fg_acOn) end
+		button.__fg_acSpin = _fg_acOn
 		if bname then
 			local ac = _G[bname .. "AutoCast"]
 			if ac then ac:Hide() end
@@ -483,6 +486,49 @@ for _, event in ipairs(PET_UPDATE_EVENTS) do ns.Listen(event, updatePet) end
 ns.Listen("PET_BAR_UPDATE_COOLDOWN", updatePet)
 ns.Listen("UNIT_PORTRAIT_UPDATE", updatePet)
 ns.Listen("UNIT_MODEL_CHANGED", updatePet)
+-- 1.12.1 crisp circular rotating gold autocast comet ring (replaces broken square white $parentAutoCast model).
+(function()
+	local spinAngle = 0
+	local spinFrame = CreateFrame("Frame", nil, petRing)
+	local function ensureSparks(btn)
+		if btn.__fg_sparks then return btn.__fg_sparks end
+		local t = {}
+		for k = 1, 6 do
+			local s = btn:CreateTexture(nil, "OVERLAY", nil, 7)
+			s:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]])
+			s:SetBlendMode("ADD")
+			local tail = math.mod(k - 1, 3)
+			local sz = 5.2 - tail * 1.1
+			s:SetVertexColor(1, 0.88 - tail * 0.12, 0.30, 1.0 - tail * 0.28)
+			s:SetWidth(sz)
+			s:SetHeight(sz)
+			s:Hide()
+			t[k] = s
+		end
+		btn.__fg_sparks = t
+		return t
+	end
+	spinFrame:SetScript("OnUpdate", function(_, dt)
+		spinAngle = spinAngle + (dt or 0) * 3.2
+		for _, btn in pairs(pet) do
+			if btn and btn.__fg_acSpin and btn:IsShown() then
+				local sp = ensureSparks(btn)
+				local r = ((btn.GetWidth and btn:GetWidth()) or 26) * 0.49
+				for k = 1, 6 do
+					local arm = (k <= 3) and 0 or math.pi
+					local tail = math.mod(k - 1, 3)
+					local a = spinAngle + arm - tail * 0.24
+					local s = sp[k]
+					s:ClearAllPoints()
+					s:SetPoint("CENTER", btn, "CENTER", r * math.cos(a), r * math.sin(a))
+					s:Show()
+				end
+			elseif btn and btn.__fg_sparks then
+				for k = 1, 6 do btn.__fg_sparks[k]:Hide() end
+			end
+		end
+	end)
+end)()
 
 -- PetActionBarMixin:OnUpdate's range poll, which runs only for the stock bar's own buttons: the native dot on ours. A child
 -- frame of ours, so it stops while the pet ring is hidden or collapsed.
