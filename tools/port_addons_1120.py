@@ -1002,7 +1002,7 @@ end)'''
     # 10c. In Hud.lua on 1.12.1, overlay home-1.jpg-style HP/MP % + values on PlayerFrame/TargetFrame/PetFrame,
     #      plus Minimap clock + FPS + player coordinates pills (absent from stock 1.12.1 Blizzard UI).
     if addon_name == "ForeverGo_Touch" and 'local MAIN_BARS = { "MainActionBar",' in text and "_fg_polish_1120" not in text:
-        polish = '''
+        polish = r'''
 -- _fg_polish_1120: Bring stock 1.12.1 Player/Target/Pet bars & Minimap closer to official home 1.jpg.
 (function()
 	local function addBarText(bar, size)
@@ -1105,7 +1105,7 @@ end)'''
 		for _, r in ipairs(regions) do
 			if r and r.GetObjectType and r:GetObjectType() == "Texture" and r.GetTexture then
 				local okT, tex = pcall(r.GetTexture, r)
-				if okT and tex == "Interface\\TargetingFrame\\UI-TargetingFrame-Flash" then return true end
+				if okT and tex == [[Interface\TargetingFrame\UI-TargetingFrame-Flash]] then return true end
 			end
 		end
 		return false
@@ -1152,25 +1152,25 @@ end)'''
 				end
 			end
 		end
-		hpBar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+		hpBar:SetStatusBarTexture([[Interface\Buttons\WHITE8X8]])
 		hpBar:ClearAllPoints()
 		hpBar:SetPoint("CENTER", plate, "CENTER", -10, -4)
 		hpBar:SetWidth(96)
 		hpBar:SetHeight(11)
 		local bg = hpBar:CreateTexture(nil, "BACKGROUND")
-		bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+		bg:SetTexture([[Interface\Buttons\WHITE8X8]])
 		bg:SetVertexColor(0.08, 0.08, 0.08, 0.85)
 		bg:SetPoint("TOPLEFT", hpBar, "TOPLEFT", -1, 1)
 		bg:SetPoint("BOTTOMRIGHT", hpBar, "BOTTOMRIGHT", 1, -1)
 		local border = CreateFrame("Frame", nil, hpBar)
 		border:SetPoint("TOPLEFT", hpBar, "TOPLEFT", -1, 1)
 		border:SetPoint("BOTTOMRIGHT", hpBar, "BOTTOMRIGHT", 1, -1)
-		local bTop = border:CreateTexture(nil, "BORDER"); bTop:SetTexture("Interface\\Buttons\\WHITE8X8"); bTop:SetVertexColor(0, 0, 0, 1); bTop:SetHeight(1); bTop:SetPoint("TOPLEFT", border, "TOPLEFT", 0, 0); bTop:SetPoint("TOPRIGHT", border, "TOPRIGHT", 0, 0)
-		local bBot = border:CreateTexture(nil, "BORDER"); bBot:SetTexture("Interface\\Buttons\\WHITE8X8"); bBot:SetVertexColor(0, 0, 0, 1); bBot:SetHeight(1); bBot:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 0, 0); bBot:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, 0)
-		local bLeft = border:CreateTexture(nil, "BORDER"); bLeft:SetTexture("Interface\\Buttons\\WHITE8X8"); bLeft:SetVertexColor(0, 0, 0, 1); bLeft:SetWidth(1); bLeft:SetPoint("TOPLEFT", border, "TOPLEFT", 0, 0); bLeft:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 0, 0)
-		local bRight = border:CreateTexture(nil, "BORDER"); bRight:SetTexture("Interface\\Buttons\\WHITE8X8"); bRight:SetVertexColor(0, 0, 0, 1); bRight:SetWidth(1); bRight:SetPoint("TOPRIGHT", border, "TOPRIGHT", 0, 0); bRight:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, 0)
+		local bTop = border:CreateTexture(nil, "BORDER"); bTop:SetTexture([[Interface\Buttons\WHITE8X8]]); bTop:SetVertexColor(0, 0, 0, 1); bTop:SetHeight(1); bTop:SetPoint("TOPLEFT", border, "TOPLEFT", 0, 0); bTop:SetPoint("TOPRIGHT", border, "TOPRIGHT", 0, 0)
+		local bBot = border:CreateTexture(nil, "BORDER"); bBot:SetTexture([[Interface\Buttons\WHITE8X8]]); bBot:SetVertexColor(0, 0, 0, 1); bBot:SetHeight(1); bBot:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 0, 0); bBot:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, 0)
+		local bLeft = border:CreateTexture(nil, "BORDER"); bLeft:SetTexture([[Interface\Buttons\WHITE8X8]]); bLeft:SetVertexColor(0, 0, 0, 1); bLeft:SetWidth(1); bLeft:SetPoint("TOPLEFT", border, "TOPLEFT", 0, 0); bLeft:SetPoint("BOTTOMLEFT", border, "BOTTOMLEFT", 0, 0)
+		local bRight = border:CreateTexture(nil, "BORDER"); bRight:SetTexture([[Interface\Buttons\WHITE8X8]]); bRight:SetVertexColor(0, 0, 0, 1); bRight:SetWidth(1); bRight:SetPoint("TOPRIGHT", border, "TOPRIGHT", 0, 0); bRight:SetPoint("BOTTOMRIGHT", border, "BOTTOMRIGHT", 0, 0)
 		local hpText = hpBar:CreateFontString(nil, "OVERLAY")
-		if hpText.SetFont then hpText:SetFont(STANDARD_TEXT_FONT or "Fonts\\ZYHei.TTF", 9, "OUTLINE") end
+		if hpText.SetFont then hpText:SetFont(STANDARD_TEXT_FONT or [[Fonts\ZYHei.TTF]], 9, "OUTLINE") end
 		hpText:SetPoint("RIGHT", hpBar, "RIGHT", -3, 0)
 		hpText:SetTextColor(1, 1, 1)
 		if nameFS then
@@ -1178,19 +1178,19 @@ end)'''
 			nameFS:SetPoint("LEFT", hpBar, "LEFT", 3, 0)
 			nameFS:SetPoint("RIGHT", hpText, "LEFT", -2, 0)
 			if nameFS.SetJustifyH then nameFS:SetJustifyH("LEFT") end
-			if nameFS.SetFont then nameFS:SetFont(STANDARD_TEXT_FONT or "Fonts\\ZYHei.TTF", 9, "OUTLINE") end
+			if nameFS.SetFont then nameFS:SetFont(STANDARD_TEXT_FONT or [[Fonts\ZYHei.TTF]], 9, "OUTLINE") end
 			nameFS:SetTextColor(1, 1, 1)
 		end
 		if levelFS then
 			local lvBox = plate:CreateTexture(nil, "BACKGROUND")
-			lvBox:SetTexture("Interface\\Buttons\\WHITE8X8")
+			lvBox:SetTexture([[Interface\Buttons\WHITE8X8]])
 			lvBox:SetVertexColor(0.08, 0.08, 0.08, 0.88)
 			lvBox:SetWidth(18)
 			lvBox:SetHeight(13)
 			lvBox:SetPoint("LEFT", hpBar, "RIGHT", 3, 0)
 			levelFS:ClearAllPoints()
 			levelFS:SetPoint("CENTER", lvBox, "CENTER", 0, 0)
-			if levelFS.SetFont then levelFS:SetFont(STANDARD_TEXT_FONT or "Fonts\\ZYHei.TTF", 9, "OUTLINE") end
+			if levelFS.SetFont then levelFS:SetFont(STANDARD_TEXT_FONT or [[Fonts\ZYHei.TTF]], 9, "OUTLINE") end
 		elseif bossIcon then
 			bossIcon:ClearAllPoints()
 			bossIcon:SetPoint("LEFT", hpBar, "RIGHT", 3, 0)
