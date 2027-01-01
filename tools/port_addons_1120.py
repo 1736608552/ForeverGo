@@ -595,7 +595,7 @@ end)'''
             text = text.replace(old_tvis, new_tvis, 1)
         text = text.replace(
             'button.icon:SetTexture(TARGET_FALLBACK[kind] or CLEAR_ICON)',
-            'if _fg_set_round_icon then _fg_set_round_icon(button.icon, TARGET_FALLBACK[kind] or CLEAR_ICON) else button.icon:SetTexture(TARGET_FALLBACK[kind] or CLEAR_ICON) end',
+            'if kind == "enemy" then button.icon:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\icon_target_enemy]]); button.icon:SetTexCoord(0, 1, 0, 1) elseif kind == "friend" then button.icon:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\icon_target_friend]]); button.icon:SetTexCoord(0, 1, 0, 1) elseif kind == "clear" then button.icon:SetTexture([[Interface\\AddOns\\ForeverGo\\Art\\icon_clear]]); button.icon:SetTexCoord(0, 1, 0, 1) else button.icon:SetTexture(TARGET_FALLBACK[kind] or CLEAR_ICON) end',
             1,
         )
         text = text.replace(
@@ -759,10 +759,25 @@ end)'''
             '\tif spec.glyph then icon:SetTexture(spec.icon); return icon:SetVertexColor(1, 0.82, 0) end\n\tif _fg_set_round_icon then _fg_set_round_icon(icon, spec.icon) else icon:SetTexture(spec.icon); crop(icon) end',
             1,
         )
-        # Clip Jump / Chat Bubble key faces into perfect circles inside their bronze ring (fixes square orange wing button!).
+        # Clip Jump / Chat Bubble key faces and use official-style custom TGA icons generated under ForeverGo\Art\.
+        text = text.replace(
+            'JUMP = { atlas = "gamepad-ability-icon-jump", texture = [[Interface\\Icons\\Ability_Rogue_Sprint]] },',
+            'JUMP = { atlas = "gamepad-ability-icon-jump", texture = [[Interface\\AddOns\\ForeverGo\\Art\\icon_jump]] },',
+            1,
+        )
+        text = text.replace(
+            'CHAT = { texture = [[Interface\\ChatFrame\\UI-ChatIcon-Chat-Up]], inset = 0.2 },',
+            'CHAT = { texture = [[Interface\\AddOns\\ForeverGo\\Art\\icon_chat]], inset = 0 },',
+            1,
+        )
+        text = text.replace(
+            'local MENU_ATLAS, MENU_FILE, MENU_INSET = "questlog-icon-setting", [[Interface\\Icons\\INV_Misc_Gear_01]], 0.2',
+            'local MENU_ATLAS, MENU_FILE, MENU_INSET = "questlog-icon-setting", [[Interface\\AddOns\\ForeverGo\\Art\\icon_cog]], 0',
+            1,
+        )
         text = text.replace(
             'if art.atlas and (hasAtlas(art.atlas) or not art.texture) then icon:SetAtlas(art.atlas) else icon:SetTexture(art.texture) crop(icon) end',
-            'if art.atlas and hasAtlas(art.atlas) then icon:SetAtlas(art.atlas) elseif _fg_set_round_icon then _fg_set_round_icon(icon, art.texture) else icon:SetTexture(art.texture); crop(icon) end',
+            'if art.atlas and hasAtlas(art.atlas) then icon:SetAtlas(art.atlas) elseif type(art.texture) == "string" and string.find(art.texture, "AddOns\\\\ForeverGo\\\\Art\\\\", 1, true) then icon:SetTexture(art.texture); icon:SetTexCoord(0, 1, 0, 1) elseif _fg_set_round_icon then _fg_set_round_icon(icon, art.texture) else icon:SetTexture(art.texture); crop(icon) end',
             1,
         )
     # 10c. In Hud.lua on 1.12.1, overlay home-1.jpg-style HP/MP % + values on PlayerFrame/TargetFrame/PetFrame,

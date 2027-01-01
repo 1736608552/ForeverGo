@@ -19,13 +19,13 @@ local SIZE = 36
 -- Use has none: it lies over the main button. Nor has the mic: the app draws it (VoiceTalkButton.kt), the same with a controller.
 -- Jump is the crossbar's reserved Jump slot (SpecialActionIcon on the black disc).
 local KEY_ICONS = {
-	JUMP = { atlas = "gamepad-ability-icon-jump", texture = [[Interface\Icons\Ability_Rogue_Sprint]] },
-	CHAT = { texture = [[Interface\ChatFrame\UI-ChatIcon-Chat-Up]], inset = 0.2 },
+	JUMP = { atlas = "gamepad-ability-icon-jump", texture = [[Interface\AddOns\ForeverGo\Art\icon_jump]] },
+	CHAT = { texture = [[Interface\AddOns\ForeverGo\Art\icon_chat]], inset = 0 },
 }
 local KEY_FILL = { JUMP = 0.9, CHAT = 1 }
 -- Menu: the settings cog of Blizzard's dropdown settings button (SharedUIPanelTemplates.xml), Bags: the gamepad radial's bag glyph.
 -- Both on the black disc of a reserved crossbar slot.
-local MENU_ATLAS, MENU_FILE, MENU_INSET = "questlog-icon-setting", [[Interface\Icons\INV_Misc_Gear_01]], 0.2
+local MENU_ATLAS, MENU_FILE, MENU_INSET = "questlog-icon-setting", [[Interface\AddOns\ForeverGo\Art\icon_cog]], 0
 -- The cog's measured centre (alpha centroid of questlogframe.blp 15x16 at 7.52, 7.84; questlogframe2x.blp 30x32 at 15.03, 15.77):
 -- about 0.8% of the glyph above its box centre, so it moves down that much (0.6 d tall at MENU_INSET 0.2: -0.005 d).
 local MENU_DY = -0.005
@@ -1265,7 +1265,7 @@ local function keyFace(holder, art)
 	face:EnableMouse(false)
 	face:SetPoint("CENTER")
 	local icon = Slot.Skin(face).icon
-	if art.atlas and hasAtlas(art.atlas) then icon:SetAtlas(art.atlas) elseif _fg_set_round_icon then _fg_set_round_icon(icon, art.texture) else icon:SetTexture(art.texture); crop(icon) end
+	if art.atlas and hasAtlas(art.atlas) then icon:SetAtlas(art.atlas) elseif type(art.texture) == "string" and string.find(art.texture, "AddOns\\ForeverGo\\Art\\", 1, true) then icon:SetTexture(art.texture); icon:SetTexCoord(0, 1, 0, 1) elseif _fg_set_round_icon then _fg_set_round_icon(icon, art.texture) else icon:SetTexture(art.texture); crop(icon) end
 
 	return face
 end

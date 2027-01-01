@@ -1038,7 +1038,7 @@ for _, kind in ipairs({ "enemy", "friend", "clear" }) do
 	elseif TARGET_ART[kind] and Slot.Atlas(TARGET_ART[kind]) then
 		button.icon:SetAtlas(TARGET_ART[kind])
 	else
-		if _fg_set_round_icon then _fg_set_round_icon(button.icon, TARGET_FALLBACK[kind] or CLEAR_ICON) else button.icon:SetTexture(TARGET_FALLBACK[kind] or CLEAR_ICON) end
+		if kind == "enemy" then button.icon:SetTexture([[Interface\AddOns\ForeverGo\Art\icon_target_enemy]]); button.icon:SetTexCoord(0, 1, 0, 1) elseif kind == "friend" then button.icon:SetTexture([[Interface\AddOns\ForeverGo\Art\icon_target_friend]]); button.icon:SetTexCoord(0, 1, 0, 1) elseif kind == "clear" then button.icon:SetTexture([[Interface\AddOns\ForeverGo\Art\icon_clear]]); button.icon:SetTexCoord(0, 1, 0, 1) else button.icon:SetTexture(TARGET_FALLBACK[kind] or CLEAR_ICON) end
 	end
 	targets[kind] = button
 	local x, y = Wheel.TargetOffset(kind)

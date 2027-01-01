@@ -998,7 +998,13 @@ function _fg_set_round_icon(tex, path)
 	end
 	if tex.SetTexture then
 		tex:SetTexture(path)
-		if tex.SetTexCoord then tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+		if tex.SetTexCoord then
+			if type(path) == "string" and string.find(string.lower(path), "addons\\forevergo\\art\\", 1, true) then
+				tex:SetTexCoord(0, 1, 0, 1)
+			else
+				tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			end
+		end
 	end
 end
 
@@ -1044,6 +1050,12 @@ local _FG_ATLAS_FALLBACK = {
 	["gamepad-actionbar-circleslot-dropshadow"] = [[Interface\AddOns\ForeverGo\Art\slot_shadow]],
 	["talents-node-circle-yellow"] = [[Interface\AddOns\ForeverGo\Art\slot_ring]],
 	["talents-node-circle-red"] = [[Interface\AddOns\ForeverGo\Art\slot_ring_selected]],
+	-- Official icon fallbacks (exact original atlas names from ForeverGo_Touch)
+	["gamepad-ability-icon-jump"] = [[Interface\AddOns\ForeverGo\Art\icon_jump]],
+	["gamepad-targeting-hostile"] = [[Interface\AddOns\ForeverGo\Art\icon_target_enemy]],
+	["gamepad-targeting-friendly"] = [[Interface\AddOns\ForeverGo\Art\icon_target_friend]],
+	["128-redbutton-exit"] = [[Interface\AddOns\ForeverGo\Art\icon_clear]],
+	["questlog-icon-setting"] = [[Interface\AddOns\ForeverGo\Art\icon_cog]],
 	-- Hub & XP bar fallbacks (modern Retail atlases absent in WoW 1.12.1)
 	["bank-frame-background"] = { 0.06, 0.06, 0.08, 0.94 },
 	["UI-Character-Info-Title"] = { 0.12, 0.11, 0.10, 0.95 },
