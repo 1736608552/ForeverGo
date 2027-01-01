@@ -107,8 +107,14 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
 
     override fun hideKeyboard() = onHideKeyboard()
 
+    private val useWasdStick: Boolean by lazy {
+        runCatching {
+            app.gamenative.wow.product.InstallRegistry(touchpadView.context).active()?.product?.isLegacyVanilla == true
+        }.getOrDefault(false)
+    }
+
     override fun leftStick(x: Float, y: Float) {
-        if (app.gamenative.wow.product.InstallRegistry.active()?.product?.isLegacyVanilla == true) {
+        if (useWasdStick) {
             if (!enabled || TouchSession.mode != SessionMode.TOUCH) {
                 releaseWasd()
                 return

@@ -188,11 +188,12 @@ jobs:
           body: |
             面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`，包名 `app.wowforeverytouch.dev`）。
 
-            ### 本版关键修复（`turtle-v0.1.0-alpha.26` — 修复虚拟摇杆不能控制角色 + `Wheel.lua:1131` 全部单参数 `SetPoint`）
-            - **已验证 `alpha.25` 重大突破**：`BeaconReader: line in 1472x644, levels 000000 and 101010` **1:1 解码成功！** 左侧虚拟摇杆 + `Sft`/`Ctl`/`Alt` + 语音按钮已全部正常弹出！
-            - **根治「有方向轮盘但不能控制角色」**：WoW 1.12.1 / 水豚服 1.18.1 没有原生手柄摇杆 API（此前摇杆发送的是 `evshim` 虚拟手柄轴，1.12.1 客户端直接忽略）。现于 `XServerTouchSink.kt` 中为 `TURTLE`（`isLegacyVanilla`）将虚拟摇杆直接映射为 **`W / A / S / D` 键盘按键**（死区 `0.25`，仅在状态变化时注入，松手/切后台自动释放）。
-            - **根治 `Wheel.lua:1131: Usage: <unnamed>:SetPoint("point" [, region or nil] [, "relativePoint"] [, offsetX, offsetY])`**：在 `Compat1120.lua` 统一包装 `SetPoint` 与 `SetAllPoints`，自动展开全部 **16 处**单参数 `SetPoint("CENTER")` / `SetPoint("TOPLEFT")` 并跳过 `_fg_dummy_mask()` 伪表锚点（同时避免 `TouchCore.lua:156/162` 报错）。
-            - **保留 `alpha.25` 全部能力**：`Beacon` 1:1 解码、自动登录输密码回车、4 张深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、19 个 WoW 2.0+ 全局 API 桩、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
+            ### 本版关键修复（`turtle-v0.1.0-alpha.27` — 修正 `alpha.26` 一行编译笔误，同时上线摇杆 `WASD` 移动与 `Wheel.lua:1131` 修复）
+            - **修正 `XServerTouchSink.kt:111`**：`InstallRegistry` 是类不是单例，改为 `InstallRegistry(touchpadView.context).active()`（`by lazy` 缓存）。
+            - **包含 `alpha.26` 全部修复**：
+              1. **虚拟摇杆直接映射 `W / A / S / D`**：解决水豚服 1.18.1（`1.12.1` 无原生手柄 API）有方向轮盘但不能控制角色移动的问题（死区 `0.25`，仅状态变化注入，松手/切后台自动释放）。
+              2. **修复 `Wheel.lua:1131` 全部 16 处单参数 `SetPoint("CENTER")` / `SetAllPoints(mask)`**：统一在 `Compat1120.lua` 展开并跳过 `_fg_dummy_mask()` 伪表锚点，让 `Wheel.lua` / `Buttons.lua` / `Hud.lua` / `Quests.lua` / `Bags.lua` / `Windows.lua` 完整加载，对齐原版右下角技能轮盘 + 宠物环 + 任务栏 + 隐藏原版底栏布局！
+            - **保留 `alpha.25` 全部能力**：`Beacon` 1:1 解码（左侧 `Sft`/`Ctl`/`Alt` + 摇杆 + 语音键已实测弹出）、自动登录输密码回车、4 张深铜色圆形 `.tga` 贴图、`CooldownFrame_SetTimer`、19 个 WoW 2.0+ 全局 API 桩、水豚服官方 1.18.1 插件库、2 个账号加密切换、内置 `FEXCore-2612.wcp`、固定签名（`306862f7...`）。
           files: |
             dist/*-${{ env.TAG }}-debug.apk
             dist/*-${{ env.TAG }}-debug.apk.sha256
