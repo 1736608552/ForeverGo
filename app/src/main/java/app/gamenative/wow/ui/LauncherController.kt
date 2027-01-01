@@ -99,6 +99,8 @@ class LauncherController(
         private set
     var hasSavedLogin by mutableStateOf(BattleNetSignIn.load(context) != null)
         private set
+    var savedAccountName by mutableStateOf(BattleNetSignIn.load(context)?.email)
+        private set
 
     var isLaunching by mutableStateOf(false)
         private set
@@ -298,9 +300,15 @@ class LauncherController(
         if (!files.hasStorageAccess) needsStoragePermission = true else if (ok) checkVersionStatus()
     }
 
+    fun refreshLoginState() {
+        val login = BattleNetSignIn.load(context)
+        hasSavedLogin = login != null
+        savedAccountName = login?.email
+    }
+
     fun onLoginSaved(login: BattleNetSignIn.Login) {
         if (BattleNetSignIn.save(context, login)) {
-            hasSavedLogin = true
+            refreshLoginState()
         } else {
             errorMessage = context.getString(R.string.fw_error_save_login)
         }
@@ -310,7 +318,7 @@ class LauncherController(
         BattleNetSignIn.forget(context)
         BattleNetSignIn.removeLoginFile(File(gamePath))
         app.gamenative.ui.screen.wow.auth.BattleNetBrowserLogin.signOut()
-        hasSavedLogin = false
+        refreshLoginState()
     }
 
     private suspend fun fetchVersionStatus() {

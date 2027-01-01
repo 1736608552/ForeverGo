@@ -101,7 +101,7 @@ fun AccountScreen(launcher: LauncherController, onBack: () -> Unit, onEditLogin:
     FwPage(if (isTurtle) "水豚服账号" else stringResource(R.string.fw_account), onBack = null) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (isTurtle) {
-                LoginSection(launcher, onEditLogin)
+                TurtleAccountsSection(launcher)
             } else if (maxWidth < 560.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     LoginSection(launcher, onEditLogin)
@@ -138,6 +138,87 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun SectionCard(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().fwCard().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TurtleAccountsSection(launcher: LauncherController) = Section("水豚服 1.18.1 双账号（自动跳过登录）") {
+    val context = LocalContext.current
+    var rev by remember { mutableStateOf(0) }
+    var editingSlot by remember { mutableStateOf<Int?>(null) }
+    val activeSlot = remember(rev) { app.gamenative.ui.screen.wow.BattleNetSignIn.activeSlot(context) }
+    val slot0 = remember(rev) { app.gamenative.ui.screen.wow.BattleNetSignIn.loadSlot(context, 0) }
+    val slot1 = remember(rev) { app.gamenative.ui.screen.wow.BattleNetSignIn.loadSlot(context, 1) }
+    val slots = listOf(slot0, slot1)
+
+    Text(
+        "最多加密保存 2 个账号（Android Keystore AES-256-GCM，不写明文密码文件）。选中「当前使用」的账号会在启动游戏时自动预填账号名并输入密码回车直达选角；断线重登也可点快捷菜单「一键登录」。",
+        style = Fw.Data,
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        slots.forEachIndexed { idx, login ->
+            val isActive = idx == activeSlot && login != null
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (isActive) {
+                        Icon(FwIcons.Checked, contentDescription = null, tint = Fw.Ok, modifier = Modifier.size(19.dp))
+                    } else {
+                        Icon(FwIcons.Account, contentDescription = null, tint = Fw.Ash, modifier = Modifier.size(19.dp))
+                    }
+                    Text(
+                        when {
+                            login == null -> "账号 ${idx + 1} · 未保存"
+                            isActive -> "账号 ${idx + 1} · ${login.email}（当前使用）"
+                            else -> "账号 ${idx + 1} · ${login.email}"
+                        },
+                        style = Fw.RowTitle,
+                    )
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (login == null) {
+                        FwButton("添加账号", { editingSlot = idx }, small = true)
+                    } else {
+                        if (!isActive) {
+                            FwButton("切换到此账号", {
+                                app.gamenative.ui.screen.wow.BattleNetSignIn.setActiveSlot(context, idx)
+                                launcher.refreshLoginState()
+                                rev++
+                            }, small = true)
+                        }
+                        FwButton("修改", { editingSlot = idx }, kind = FwButtonKind.Ghost, small = true)
+                        FwButton("删除", {
+                            app.gamenative.ui.screen.wow.BattleNetSignIn.forgetSlot(context, idx)
+                            launcher.refreshLoginState()
+                            rev++
+                        }, kind = FwButtonKind.Danger, small = true)
+                    }
+                }
+            }
+        }
+    }
+
+    editingSlot?.let { slot ->
+        val existing = slots.getOrNull(slot)
+        app.gamenative.ui.screen.wow.BattleNetCredentialDialog(
+            title = "设置水豚服账号 ${slot + 1}",
+            initialEmail = existing?.email.orEmpty(),
+            message = "账号密码使用 Android Keystore 加密保存在本机，不会写入明文文件。",
+            onDismiss = { editingSlot = null },
+            onConfirm = { next ->
+                if (app.gamenative.ui.screen.wow.BattleNetSignIn.saveSlot(context, slot, next)) {
+                    // Activate immediately when saving into an empty primary slot or the first saved account.
+                    if (slots.none { it != null } || slot == activeSlot) {
+                        app.gamenative.ui.screen.wow.BattleNetSignIn.setActiveSlot(context, slot)
+                    }
+                    launcher.refreshLoginState()
+                    rev++
+                }
+                editingSlot = null
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

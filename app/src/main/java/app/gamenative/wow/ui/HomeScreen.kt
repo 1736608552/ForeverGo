@@ -284,7 +284,8 @@ private fun BoxScope.Shortcuts(
                 title = if (isTurtle) "水豚服账号" else stringResource(R.string.fw_battle_net_login),
                 icon = FwIcons.Account,
                 detail = if (isTurtle) {
-                    if (launcher.hasSavedLogin) "已加密保存（进游戏一键登录）" else "保存账号密码，免弹输入法"
+                    val acct = launcher.savedAccountName
+                    if (acct != null) "当前：$acct（点击切换）" else "保存最多 2 个账号，自动登录"
                 } else {
                     stringResource(loginTileRes(browserLogin, launcher.hasSavedLogin))
                 },

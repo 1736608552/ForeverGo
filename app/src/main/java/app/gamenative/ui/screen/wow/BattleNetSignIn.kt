@@ -71,6 +71,36 @@ object BattleNetSignIn {
         prefs(context).edit().clear().commit()
     }
 
+    fun activeSlot(context: Context): Int = LoginVault(context).activeSlot()
+
+    fun setActiveSlot(context: Context, slot: Int) {
+        LoginVault(context).setActiveSlot(slot)
+    }
+
+    fun loadSlot(context: Context, slot: Int): Login? {
+        migrateLegacy(context)
+        return try {
+            LoginVault(context).loadSlot(slot)?.let { (email, password) -> Login(email, password) }
+        } catch (e: Exception) {
+            Timber.w(e, "Saved login slot %d unreadable, clearing it", slot)
+            LoginVault(context).clearSlot(slot)
+            null
+        }
+    }
+
+    fun saveSlot(context: Context, slot: Int, login: Login): Boolean = try {
+        LoginVault(context).saveSlot(slot, login.email, login.password)
+        prefs(context).edit().clear().commit()
+        true
+    } catch (e: Exception) {
+        Timber.e(e, "Couldn't save login slot %d", slot)
+        false
+    }
+
+    fun forgetSlot(context: Context, slot: Int) {
+        LoginVault(context).clearSlot(slot)
+    }
+
     /** Moves a login saved by the original app (plain-text email, AES-CBC password) into the vault. */
     private fun migrateLegacy(context: Context) {
         val prefs = prefs(context)
@@ -207,8 +237,11 @@ object BattleNetSignIn {
 fun BattleNetCredentialDialog(
     onDismiss: () -> Unit,
     onConfirm: (BattleNetSignIn.Login) -> Unit,
+    title: String? = null,
+    initialEmail: String = "",
+    message: String? = null,
 ) {
-    var email by remember { mutableStateOf("") }
+    var email by remember(initialEmail) { mutableStateOf(initialEmail) }
     var password by remember { mutableStateOf("") }
     val emailFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -219,8 +252,8 @@ fun BattleNetCredentialDialog(
     }
     ForeverGoTheme {
         FwDialog(
-            title = stringResource(R.string.fw_battle_net_login),
-            message = stringResource(R.string.fw_saved_encrypted_on_this_device_wow_will),
+            title = title ?: stringResource(R.string.fw_battle_net_login),
+            message = message ?: stringResource(R.string.fw_saved_encrypted_on_this_device_wow_will),
             confirm = stringResource(R.string.fw_save),
             onConfirm = { onConfirm(BattleNetSignIn.Login(email.trim(), password)) },
             onDismiss = onDismiss,

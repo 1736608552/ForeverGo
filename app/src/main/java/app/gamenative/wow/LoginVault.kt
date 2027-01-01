@@ -27,21 +27,48 @@ import org.json.JSONObject
 class LoginVault(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun load(): Pair<String, String>? {
-        val sealed = prefs.getString(KEY_SEALED, null) ?: return null
-        val json = JSONObject(String(open(Base64.decode(sealed, Base64.NO_WRAP))))
+    fun load(): Pair<String, String>? = loadSlot(activeSlot())
+
+    fun save(email: String, password: String) = saveSlot(activeSlot(), email, password)
+
+    fun clear() = clearSlot(activeSlot())
+
+    fun activeSlot(): Int = prefs.getInt(KEY_ACTIVE_SLOT, 0).coerceIn(0, MAX_SLOTS - 1)
+
+    fun setActiveSlot(slot: Int) {
+        prefs.edit().putInt(KEY_ACTIVE_SLOT, slot.coerceIn(0, MAX_SLOTS - 1)).commit()
+    }
+
+    fun loadSlot(slot: Int): Pair<String, String>? {
+        val idx = slot.coerceIn(0, MAX_SLOTS - 1)
+        val raw = prefs.getString(slotKey(idx), null)
+            ?: if (idx == 0) prefs.getString(KEY_SEALED, null) else null
+            ?: return null
+        val json = JSONObject(String(open(Base64.decode(raw, Base64.NO_WRAP))))
         return json.getString("email") to json.getString("password")
     }
 
-    fun save(email: String, password: String) {
+    fun saveSlot(slot: Int, email: String, password: String) {
+        val idx = slot.coerceIn(0, MAX_SLOTS - 1)
         val json = JSONObject().put("email", email).put("password", password).toString().toByteArray()
-        prefs.edit().clear().putString(KEY_SEALED, Base64.encodeToString(seal(json), Base64.NO_WRAP)).commit()
+        val editor = prefs.edit().putString(slotKey(idx), Base64.encodeToString(seal(json), Base64.NO_WRAP))
+        if (idx == 0) editor.remove(KEY_SEALED)
+        editor.commit()
         json.fill(0)
     }
 
-    fun clear() {
-        prefs.edit().clear().commit()
+    fun clearSlot(slot: Int) {
+        val idx = slot.coerceIn(0, MAX_SLOTS - 1)
+        val editor = prefs.edit().remove(slotKey(idx))
+        if (idx == 0) editor.remove(KEY_SEALED)
+        editor.commit()
+        if (activeSlot() == idx) {
+            val other = (0 until MAX_SLOTS).firstOrNull { it != idx && runCatching { loadSlot(it) }.getOrNull() != null }
+            if (other != null) setActiveSlot(other)
+        }
     }
+
+    private fun slotKey(slot: Int) = "sealed_slot_$slot"
 
     private fun seal(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -70,9 +97,11 @@ class LoginVault(context: Context) {
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply { init(spec) }.generateKey()
     }
 
-    private companion object {
-        const val PREFS = "battle_net_vault"
-        const val KEY_SEALED = "sealed"
+    companion object {
+        const val MAX_SLOTS = 2
+        private const val PREFS = "battle_net_vault"
+        private const val KEY_SEALED = "sealed"
+        private const val KEY_ACTIVE_SLOT = "active_slot"
         const val KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "foreverywhere_battle_net_v2"
         const val OLD_KEY_ALIAS = "foreverywhere_battle_net"
