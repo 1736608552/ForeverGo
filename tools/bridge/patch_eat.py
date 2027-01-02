@@ -50,7 +50,7 @@ def align_up(v, a):
 
 class PE32:
     def __init__(self, data):
-        self.d = data
+        self.d = bytearray(data)
         assert len(self.d) > 0x100 and self.d[:2] == b"MZ", "not MZ"
         self.lfanew = self.u32(0x3C)
         assert self.d[self.lfanew:self.lfanew + 4] == b"PE\0\0", "not PE"
