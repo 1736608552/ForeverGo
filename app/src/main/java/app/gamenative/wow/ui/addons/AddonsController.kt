@@ -9,6 +9,7 @@ import app.gamenative.BuildConfig
 import app.gamenative.R
 import app.gamenative.utils.Net
 import app.gamenative.wow.addons.AddonAutoUpdate
+import app.gamenative.wow.addons.BuiltInAddonUpdater
 import app.gamenative.wow.addons.AddonCategory
 import app.gamenative.wow.addons.AddonDb
 import app.gamenative.wow.addons.AddonFlavor
@@ -84,6 +85,9 @@ internal fun rowStatus(listing: AddonListing, job: AddonJob?): RowStatus {
 /** CurseForge project of Forever Smart Graphics, the addon the Addons screen recommends. */
 private const val SMART_GRAPHICS_ID = "1812448"
 
+/** Job key of the built-in addon hot update; not a provider listing, so it never shows up as a loose job row. */
+internal const val BUILT_IN_HOT_KEY = "builtin:hot"
+
 /** Coming back to the app within this time doesn't look for updates again. */
 private const val AUTO_UPDATE_PAUSE_MS = 15 * 60_000L
 
@@ -138,6 +142,7 @@ class AddonsController internal constructor(
     private val context: Context,
     private val providers: List<AddonProvider> = addonProviders(BuildConfig.CURSEFORGE_API_KEY, BuildConfig.CURSEFORGE_PROXY, version.addonTarget()),
     private val gameRunning: () -> Boolean = { false },
+    private val builtInHotUpdater: BuiltInAddonUpdater = BuiltInAddonUpdater(),
 ) {
     /** The addons of one of the app's own installs. */
     constructor(gameRoot: File, product: WowProduct, scope: CoroutineScope, context: Context, gameRunning: () -> Boolean) :
@@ -191,6 +196,29 @@ class AddonsController internal constructor(
     val updates get() = installed?.count { it.updateAvailable }
 
     fun jobFor(listing: AddonListing): AddonJob? = jobs[keyOf(listing)]
+
+    /** 1.12 bundles addons_1120, which can also be hot-updated from a release zip. */
+    val supportsBuiltInHot: Boolean get() = version == GameVersion.TURTLE
+
+    val builtInJob: AddonJob? get() = jobs[BUILT_IN_HOT_KEY]
+
+    /** Tag of the active hot update (e.g. `addon-v33`), or null when running the APK's bundled folders. */
+    var builtInHotTag by mutableStateOf<String?>(null)
+        private set
+
+    /** Downloads the newest release's plugin zip and swaps the built-in folders in, without reinstalling the APK. */
+    fun updateBuiltIn() {
+        if (!supportsBuiltInHot || builtInJob?.active == true) return
+        val title = context.getString(R.string.fw_builtin_hot_title)
+        startJob(BUILT_IN_HOT_KEY, title, update = true, retry = { updateBuiltIn() }) { step ->
+            builtInHotUpdater.hotUpdate(
+                addonsDir = addonsDir,
+                cacheDir = context.cacheDir,
+                onDownload = { bytes, total -> step(AddonManager.Step.Downloading(bytes, total)) },
+                onUnpack = { step(AddonManager.Step.Unpacking) },
+            )
+        }
+    }
 
     /** True once the installed list is read, CurseForge is on, and Forever Smart Graphics isn't in it. */
     val recommendedMissing get() = curseForgeEnabled && installed?.none { it.remote.provider == ProviderIds.CURSEFORGE && it.remote.projectId == SMART_GRAPHICS_ID } == true
@@ -534,7 +562,10 @@ class AddonsController internal constructor(
         reading = true
         readJob = scope.launch {
             installed = try {
-                withContext(Dispatchers.IO) { manager.installed() }
+                withContext(Dispatchers.IO) {
+                    builtInHotTag = runCatching { BuiltInAddonUpdater.activeHotTag(addonsDir) }.getOrNull()
+                    manager.installed()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

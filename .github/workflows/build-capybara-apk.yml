@@ -179,7 +179,7 @@ jobs:
             echo "::warning::CAPYBARA_DEBUG_KEYSTORE_BASE64 secret is not set; using an ephemeral debug keystore (upgrades will show signature mismatch -7)."
           fi
 
-      - name: Build ForeverGo Dev APKs (default + com.seayoo.ggd + Steam community package)
+      - name: Build ForeverGo Dev APKs (default + Steam community package)
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           mkdir -p dist
@@ -216,9 +216,7 @@ jobs:
 
           # 1) Default package name: app.wowforeverytouch.dev
           build_one "" ""
-          # 2) Custom package name: com.seayoo.ggd
-          build_one "-com.seayoo.ggd" "com.seayoo.ggd"
-          # 3) Steam community package name: com.valvesoftware.android.steam.community
+          # 2) Steam community package name: com.valvesoftware.android.steam.community (com.seayoo.ggd dropped)
           build_one "-com.valvesoftware.android.steam.community" "com.valvesoftware.android.steam.community"
 
           # Plugin zip with all 7 bundled addons (no .dev marker, DragonflightUI is released by the app installer on install).
@@ -245,12 +243,16 @@ jobs:
             dist/ForeverGo-*-debug.apk.sha256
             dist/ForeverGo-addon-${{ env.TAG }}.zip
           body: |
-            面向 **水豚服 / 乌龟服（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 的测试版（内置 **7 个触控/合并背包插件 + 安装时释放巨龙插件 DragonflightUI-Reforged 汉化版** + **交互桥接 ClassicAPI v1.27.9 + 代理 d3d9.dll**），**同版三个包名**：
+            面向 **水豚服 / 乌龟服（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 的测试版（内置 **7 个触控/合并背包插件 + 安装时释放巨龙插件 DragonflightUI-Reforged 汉化版** + **交互桥接 ClassicAPI v1.27.9 + 代理 d3d9.dll**），**同版两个包名**（`com.seayoo.ggd` 自本版起不再编译）：
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（直接覆盖安装，保留数据与设置）
             - **Steam 社区包名（`com.valvesoftware.android.steam.community`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.valvesoftware.android.steam.community-debug.apk`（新包名独立安装，游戏在公共目录无需重拷，画质/按键设置需重调一次）
-            - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`
 
-            ### 本版变更（内置合并背包与巨龙插件 + 镜头左右键规格 + 滚动/图标/任务框修复）
+            ### 本版变更（内置插件一键热更新 + 停止编译 seayoo 包）
+            0. **App 内置插件新增“热更新”按钮**：在 App 的「插件」页，4 个内置插件（ForeverGo 四件套）每行末尾都有「更新」按钮，列表顶部还有「内置插件热更新」卡片；详情页的「内置」禁用按钮也改为「热更新」。点击后自动拉取本仓库最新发布的 `ForeverGo-addon-*.zip`（8 分片并行下载，gh-proxy/ghproxy 镜像兜底），覆盖写入游戏 `Interface/AddOns` 的 ForeverGo 四件套 + ModernSpellBook + ModernMapMarkers + Bagnon（自动保留 `Settings.lua` 与配置）。热更后输入 `/reload` 即可生效，不用再重新编译/下载 263 MB 的 APK；下次升级 APK 时自动切回新 APK 自带插件。
+            1. **停止编译 `com.seayoo.ggd`**：按需求只保留默认包名 `app.wowforeverytouch.dev` 与 Steam 社区包名 `com.valvesoftware.android.steam.community` 两个包，出包更快。
+            2. **走路/自动跑转角色落指镜头猛跳修复**：摇杆移动或自动奔跑已按住右键视角时，单指刚碰到屏幕不再把鼠标绝对瞬移到落指坐标、也不在收尾时把鼠标甩回角落，只按手指相对位移平滑转视角（两指打断施法后恢复视角也不再瞬移回去）。
+            3. **左下角双按钮错位与挡聊天修复**：聊天气泡按钮原落在摇杆圈右内沿 (`190,44`)、语音话筒原压在聊天框左上沿 (`192,10`)。现改为在聊天框顶边上方并排一行——话筒 `chat` 左端上方 `(236, 54)`（26dp），聊天气泡在其右 `(268, 52)`（30dp），均高于 48dp 高的聊天框且完全脱离摇杆圈；旧布局存档自动重置为新位置。
+            ### 延续修复（alpha.44 合并背包与巨龙插件 + 镜头左右键规格 + 滚动/图标/任务框）
             1. **桥接文件自动部署进游戏根目录（原版水豚服不带 `ClassicAPI.dll`）**：App 启动时自动把代理 `d3d9.dll` 与官方原版 `ClassicAPI.dll`（v1.27.9，哈希/导出已校验）放入游戏目录，并把原 DXVK `d3d9.dll` **改名为 `d3d9_real.dll`** 备份（只改一次，绝不把代理改过去，重复启动幂等）。你之前手动放过的那份会直接识别并平滑更新。
             2. **修复窗口化黑边和标题栏**：1.12 启动改回 `gxWindowed "0"` + `gxMaximize "1"`（全屏无边框铺满手机画面，不再有 WoW 图标 + 最小化/最大化/关闭按钮的窗口标题栏，也不再有左右黑边）；`gxResolution` 按手机分辨率与渲染比例写入。
             3. **修复改分辨率闪退**：改分辨率时 WoW 会先注销再重建窗口（间隔不到 100 毫秒），旧版进程监听只凭**单次**进程快照只剩系统进程就误判“游戏已退出”，主动关闭整个 XServer 导致游戏报 `XIO: fatal IO error` 闪退。现在改为 1.5 秒宽限期 + 连续 4 次确认（约 4 秒）+ 窗口一重新映射立即取消退出。另对 X11 请求处理加了异常兜底与剩余字节跳过重同步。

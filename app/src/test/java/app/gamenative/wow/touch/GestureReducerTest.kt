@@ -103,6 +103,29 @@ class GestureReducerTest {
         assertTrue(up(0, 140f, 100f, 90).contains(left(false)))
     }
 
+    @Test fun touchDownDuringHeldMouselookNeverWarpsCursorAndDragsByDelta() {
+        r.rmbHeld = { true }
+        r.steer = { true }
+        r.beacon = Beacon(uiHover = false, window = false, at = 50)
+        assertEquals(emptyList<Out>(), down(0, 500f, 300f, 10))
+        assertEquals(listOf<Out>(right(true), MoveBy(30f, 0f)), move(0, 530f, 300f, 60))
+        assertEquals(listOf<Out>(right(false)), up(0, 530f, 300f, 80))
+        assertEquals(emptyList<Out>(), tick(80 + TouchSpec.PARK_MS))
+    }
+
+    @Test fun resumeAfterPreemptDuringHeldMouselookDoesNotWarpBackToDragFinger() {
+        r.rmbHeld = { true }
+        r.steer = { true }
+        r.beacon = Beacon(uiHover = false, window = false, at = 50)
+        down(0, 100f, 100f, 10)
+        move(0, 130f, 100f, 60)
+        down(1, 500f, 300f, 100)
+        assertEquals(listOf(right(false), MoveTo(502f, 301f), left(true)), up(1, 502f, 301f, 180))
+        assertEquals(listOf<Out>(left(false), AfterClick, right(true)), tick(180 + TouchSpec.CLICK_MS))
+        assertEquals(listOf<Out>(MoveBy(20f, 0f)), move(0, 150f, 100f, 300))
+        assertTrue(up(0, 150f, 100f, 320).containsAll(listOf(right(false))))
+    }
+
     @Test fun worldDragWhenBeaconSaysNoHover() {
         r.beacon = Beacon(uiHover = false, window = false, at = 50)
         down(0, 100f, 100f, 10)

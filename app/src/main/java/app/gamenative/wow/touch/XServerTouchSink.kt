@@ -262,6 +262,8 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
     private var moveRmb = false
     private var physicalRight = false
 
+    override fun physicalRightHeld(): Boolean = physicalRight
+
     fun refreshMoveSteer() {
         val want = StickMath.steerRmbHeld(TouchSession.moveSteerEnabled, TouchSession.mode == SessionMode.TOUCH, wasdHeld.isNotEmpty(), TouchSession.autoRunning)
         if (moveRmb != want) {

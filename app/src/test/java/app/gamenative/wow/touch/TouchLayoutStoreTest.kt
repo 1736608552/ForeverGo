@@ -38,7 +38,7 @@ class TouchLayoutStoreTest {
     @Test fun relinkPutsJumpAndMicBackOnTheirLinkedSpots() {
         val next = TouchLayoutStore.relink(stale).elements.associateBy { it.id }
         assertEquals(Placed("key:JUMP", Anchor.BOTTOMRIGHT, 168.5f, 22f, scale = 1.1f), next["key:JUMP"])
-        assertEquals(Placed("mic", Anchor.BOTTOMLEFT, 192f, 10f, visible = false), next["mic"])
+        assertEquals(Placed("mic", Anchor.BOTTOMLEFT, 236f, 54f, visible = false), next["mic"])
         assertEquals(stale.elements.first { it.id == "key:USE" }, next["key:USE"])
         assertEquals(stale.elements.first { it.id == "stick" }, next["stick"])
     }
@@ -103,14 +103,17 @@ class TouchLayoutStoreTest {
 
     @Test fun defaultsShowStickMicAndJump() {
         val rects = TouchLayoutStore.normalizedRects(context, 3120, 1440, density)
-        // Jump sits bottom-right beside the wheel, the mic bottom-left by the stick, the latch in the bottom-left corner.
+        // Jump sits bottom-right beside the wheel; mic and chat button sit in a row above the 48 dp chat box, clear of its text.
         assertEquals(setOf("stick", "mic", "key:CHAT", "latch", "key:JUMP", "key:USE"), rects.keys)
         val latch = rects.getValue("latch")
         assertTrue(latch.left < 0.02f && latch.bottom > 0.95f)
         val jump = rects.getValue("key:JUMP")
         assertTrue(jump.left > 0.5f && jump.bottom > 0.9f)
         val mic = rects.getValue("mic")
-        assertTrue(mic.right < 0.5f && mic.bottom > 0.9f)
+        val chatBtn = rects.getValue("key:CHAT")
+        val chatTop = 1f - 48f * density / h
+        assertTrue(mic.right < 0.5f && mic.bottom <= chatTop)
+        assertTrue(chatBtn.left >= mic.right && chatBtn.bottom <= chatTop)
     }
 
     @Test fun togglesAndHiddenAreOmitted() {

@@ -579,6 +579,10 @@
     <string name="fw_app_update_progress">Downloading %1$d%%</string>
     <string name="fw_addon_not_linked">Not linked</string>
     <string name="fw_addon_built_in">Built-in</string>
+    <string name="fw_builtin_hot_title">Built-in addon hot update</string>
+    <string name="fw_builtin_hot_button">Hot update</string>
+    <string name="fw_builtin_hot_summary">Update the built-in ForeverGo addons (and spellbook/map/bags) straight from the latest release zip, without reinstalling the app. Run /reload in game afterwards.</string>
+    <string name="fw_builtin_hot_current">Hot-updated from %1$s. Run /reload in game if the addons were already loaded.</string>
     <string name="fw_addon_bundled_protected">ForeverGo comes with the app and can\'t be replaced.</string>
     <string name="fw_addon_downloads">%1$s downloads</string>
     <string name="fw_addon_not_linked_explanation">This add-on isn\'t linked to CurseForge or GitHub, so it has no details or updates. Find it on CurseForge to link it.</string>

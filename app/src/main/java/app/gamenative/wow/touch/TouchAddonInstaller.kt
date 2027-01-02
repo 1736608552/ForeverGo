@@ -9,6 +9,7 @@ import android.view.InputDevice
 import app.gamenative.BuildConfig
 import app.gamenative.utils.writeTextSafely
 import app.gamenative.wow.GameScreen
+import app.gamenative.wow.addons.BuiltInAddonUpdater
 import app.gamenative.wow.debug.DevLog
 import app.gamenative.wow.product.WowProduct
 import com.winlator.core.FileUtils
@@ -104,13 +105,15 @@ object TouchAddonInstaller {
      */
     internal fun installFolders(context: Context, addOns: File, assetRoot: String = "wow/addons", extraFolders: List<String> = emptyList()) {
         for (folder in TouchSpec.ADDON_FOLDERS + extraFolders) {
+            val dir = File(addOns, folder)
+            // A folder hot-updated from a release zip stays on that newer code until the next APK upgrade.
+            if (BuiltInAddonUpdater.isHotActive(dir)) continue
             val asset = "$assetRoot/$folder"
             val names = context.assets.list(asset)
             if (names.isNullOrEmpty()) {
                 Timber.w("Touch addon assets missing: $asset")
                 continue
             }
-            val dir = File(addOns, folder)
             dir.mkdirs()
             names.forEach { name -> copyAsset(context, "$asset/$name", File(dir, name)) }
             dir.listFiles()?.filter { it.name !in names }?.forEach { FileUtils.delete(it) }

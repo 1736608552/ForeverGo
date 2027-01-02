@@ -50,6 +50,28 @@ class TouchAddonInstallerTest {
         assertEquals("-- wow/addons/ForeverGo_Controller/Controller.lua", File(addOns, "ForeverGo_Controller/Controller.lua").readText())
     }
 
+    @Test fun hotUpdatedFolderIsNotOverwrittenByAssetsUntilApkChanges() {
+        val addOns = Files.createTempDirectory("addons-hot").toFile()
+        val assets = mockk<android.content.res.AssetManager>()
+        every { assets.list(any()) } returns emptyArray()
+        every { assets.list("wow/addons/ForeverGo") } returns arrayOf("Core.lua")
+        every { assets.open("wow/addons/ForeverGo/Core.lua") } answers { "-- apk bundled".byteInputStream() }
+        val context = mockk<android.content.Context> { every { this@mockk.assets } returns assets }
+
+        val hotDir = File(addOns, "ForeverGo").apply { mkdirs() }
+        File(hotDir, "Core.lua").writeText("-- hot from zip")
+        File(hotDir, app.gamenative.wow.addons.BuiltInAddonUpdater.HOT_MARKER)
+            .writeText("addon-v99\n${app.gamenative.BuildConfig.VERSION_CODE}\n")
+
+        TouchAddonInstaller.installFolders(context, addOns)
+        assertEquals("-- hot from zip", File(hotDir, "Core.lua").readText())
+
+        // Simulate an APK upgrade by dropping the stamp: the asset version wins again.
+        File(hotDir, app.gamenative.wow.addons.BuiltInAddonUpdater.HOT_MARKER).delete()
+        TouchAddonInstaller.installFolders(context, addOns)
+        assertEquals("-- apk bundled", File(hotDir, "Core.lua").readText())
+    }
+
     @Test fun existingForeverGoFileIsNeverOverwritten() {
         val accounts = Files.createTempDirectory("wtf").toFile()
         val account = File(accounts, "ME")

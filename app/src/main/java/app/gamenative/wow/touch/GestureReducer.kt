@@ -52,6 +52,8 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
     var worldSteer: Boolean = false
     /** True: a clean two-finger tap right-clicks (interact / player menu) when finger-2 tap is not bound to keyboard/menu. */
     var twoFingerRightClick: Boolean = false
+    /** Physical RMB already held (mouselook): never warp the cursor to a finger or the corner, that jump turns the camera. */
+    var rmbHeld: () -> Boolean = { false }
     private var dragButton = MouseButton.LEFT
 
     /** Width of the touch view in px, for [Beacon.dockRight]. */
@@ -165,7 +167,9 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         reset()
         // A stationary hold must leave its slot to disarm pickup, even with the book open.
         parkAt = if (parkNow) 0L else t + TouchSpec.PARK_MS
-        if (parkNow) out.add(Out.MoveTo(0f, 0f))
+        if (parkNow) {
+            if (rmbHeld()) parkAt = t + TouchSpec.PARK_MS else out.add(Out.MoveTo(0f, 0f))
+        }
     }
 
     /** CANCEL, detach, focus loss: nothing stays pressed. */
@@ -173,7 +177,7 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         out.clear()
         button(MouseButton.LEFT, false)
         button(MouseButton.RIGHT, false)
-        if (phase == Phase.HELD) out.add(Out.MoveTo(0f, 0f))
+        if (phase == Phase.HELD && !rmbHeld()) out.add(Out.MoveTo(0f, 0f))
         releaseAt = 0
         reset()
         parkAt = 0
@@ -204,7 +208,7 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         if (resumeAt != 0L && now >= resumeAt) resume()
         if (parkAt != 0L && now >= parkAt) {
             parkAt = 0
-            if (beacon?.window != true) out.add(Out.MoveTo(0f, 0f))
+            if (beacon?.window != true && !rmbHeld()) out.add(Out.MoveTo(0f, 0f))
         }
     }
 
@@ -212,7 +216,8 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         pid = id
         phase = Phase.PENDING
         holdAt = t + TouchSpec.HOLD_RIGHT_CLICK_MS
-        out.add(Out.MoveTo(x, y))
+        // While RMB mouselook is already held (walking/auto-running), moving the cursor to the landing point is a camera jump.
+        if (!rmbHeld()) out.add(Out.MoveTo(x, y))
     }
 
     private fun reset() {
@@ -336,7 +341,7 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         button(MouseButton.LEFT, false)
         out.add(Out.AfterClick)
         val f = fingers[pid] ?: return
-        out.add(Out.MoveTo(f.x, f.y))
+        if (!rmbHeld()) out.add(Out.MoveTo(f.x, f.y))
         button(dragButton, true)
     }
 

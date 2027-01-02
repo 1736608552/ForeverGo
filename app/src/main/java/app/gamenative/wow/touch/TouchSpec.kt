@@ -28,6 +28,8 @@ interface TouchSink {
     var onLatchChanged: (() -> Unit)?
     /** Unplug and re-plug the stick's virtual pad so the game lists it again; false when the stick has not claimed it this run. */
     fun replugPad(reason: String): Boolean = false
+    /** Physical right mouse button is held right now (stick/auto-run mouselook or a camera drag): absolute cursor jumps would spin the camera. */
+    fun physicalRightHeld(): Boolean = false
     fun afterClick()                                // release ONE_SHOT latches after LATCH_RELEASE_MS
 }
 

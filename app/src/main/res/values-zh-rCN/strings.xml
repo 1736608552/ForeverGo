@@ -841,6 +841,10 @@
     <string name="fw_panvk_fallback">PanVK 无法启动。本次启动将尝试使用手机自带驱动。</string>
     <string name="fw_driver_incompatible">此驱动与检测到的 GPU 不兼容。</string>
     <string name="fw_addon_built_in">内置</string>
+    <string name="fw_builtin_hot_title">内置插件热更新</string>
+    <string name="fw_builtin_hot_button">热更新</string>
+    <string name="fw_builtin_hot_summary">一键下载最新 Release 插件热更包，覆盖更新内置插件（ForeverGo 四件套及法术书/地图/合并背包），无需重装 App；更新后进游戏输入 /reload 生效。</string>
+    <string name="fw_builtin_hot_current">当前热更包：%1$s · 若插件已加载，游戏内输入 /reload 即可生效</string>
     <string name="fw_addon_bundled_protected">ForeverGo 随应用自带，无法替换。</string>
     <string name="fw_install_notif_timeout">在后台运行数小时后，Android 已暂停下载。请继续下载，并开启“夜间模式”以在长时间下载时保持应用打开。</string>
     <string name="fw_install_notif_channel">游戏下载</string>

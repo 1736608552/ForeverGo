@@ -351,6 +351,34 @@ private fun RecommendedCard(c: AddonsController) {
     }
 }
 
+/** One-tap hot update of the 4 built-in ForeverGo folders (and bundled companions) from the newest release zip. */
+@Composable
+private fun BuiltInHotCard(c: AddonsController) {
+    val job = c.builtInJob
+    val subtitle = when {
+        job?.state == AddonJob.State.FAILED -> failure(job)
+        c.builtInHotTag != null -> stringResource(R.string.fw_builtin_hot_current, c.builtInHotTag!!)
+        else -> stringResource(R.string.fw_builtin_hot_summary)
+    }
+    FwSettingRow(
+        title = stringResource(R.string.fw_builtin_hot_title),
+        subtitle = subtitle,
+        icon = FwIcons.Reload,
+        card = true,
+    ) {
+        if (job != null && job.active) JobProgress(job)
+
+        val failed = job?.state == AddonJob.State.FAILED
+        FwButton(
+            stringResource(if (failed) R.string.fw_retry else R.string.fw_builtin_hot_button),
+            if (failed) ({ c.retry(BUILT_IN_HOT_KEY) }) else c::updateBuiltIn,
+            kind = FwButtonKind.Ghost,
+            enabled = c.working == null && job?.active != true,
+            small = true,
+        )
+    }
+}
+
 /** An install the list has no row for yet: one from a link, or one whose Browse page is no longer shown. */
 @Composable
 private fun LooseJobRow(job: AddonJob, busy: Boolean, onRetry: () -> Unit, onDismiss: () -> Unit) {
@@ -411,7 +439,9 @@ private fun AddonList(c: AddonsController, state: LazyListState, rowFocus: Focus
     }
     val looseJobs = c.looseJobs
     if (empty != null && looseJobs.isEmpty()) {
-        Column(modifier) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!browse && c.supportsBuiltInHot) Box(Modifier.padding(horizontal = 21.dp)) { BuiltInHotCard(c) }
+
             if (c.recommendedMissing) Box(Modifier.padding(horizontal = 21.dp)) { RecommendedCard(c) }
 
             EmptyNote(empty)
@@ -423,6 +453,8 @@ private fun AddonList(c: AddonsController, state: LazyListState, rowFocus: Focus
     val jobs = c.jobs
     // The list clips, so its own padding leaves room for the focus ring.
     LazyColumn(modifier, state, PaddingValues(start = 21.dp, top = 5.dp, end = if (wide) 17.dp else 21.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!browse && c.supportsBuiltInHot) item(key = "builtin-hot") { Box(Modifier.keepInnerFocus()) { BuiltInHotCard(c) } }
+
         if (c.recommendedMissing) item(key = "recommended") { Box(Modifier.keepInnerFocus()) { RecommendedCard(c) } }
 
         items(looseJobs.entries.toList(), key = { "job:${it.key}" }) { (key, job) ->
@@ -457,6 +489,8 @@ private fun AddonList(c: AddonsController, state: LazyListState, rowFocus: Focus
                     },
                     onUpdate = { c.update(listing) },
                     onFavorite = { c.toggleFavorite(listing) },
+                    builtInJob = if (!browse && c.supportsBuiltInHot) c.builtInJob else null,
+                    onBuiltInUpdate = if (!browse && c.supportsBuiltInHot) ({ c.updateBuiltIn() }) else null,
                     modifier = if (selected) Modifier.focusRequester(rowFocus) else Modifier,
                 )
             }
@@ -478,6 +512,8 @@ private fun AddonRow(
     onInstall: () -> Unit,
     onUpdate: () -> Unit,
     onFavorite: () -> Unit,
+    builtInJob: AddonJob? = null,
+    onBuiltInUpdate: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val (remote, _, installed) = listing
@@ -518,7 +554,19 @@ private fun AddonRow(
             RowStatus.RUNNING -> job?.let { JobProgress(it) }
             RowStatus.FAILED -> FwButton(stringResource(R.string.fw_retry), if (installed != null) onUpdate else onInstall, kind = FwButtonKind.Ghost, enabled = !busy, small = true)
             RowStatus.GET -> FwButton(stringResource(R.string.fw_get), onInstall, kind = FwButtonKind.Ghost, enabled = !busy && file?.installable == true, small = true)
-            RowStatus.BUILT_IN -> Text(stringResource(R.string.fw_addon_built_in), style = small, maxLines = 1)
+            RowStatus.BUILT_IN -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (builtInJob != null && builtInJob.active) JobProgress(builtInJob) else Text(stringResource(R.string.fw_addon_built_in), style = small, maxLines = 1)
+                if (onBuiltInUpdate != null) {
+                    val failed = builtInJob?.state == AddonJob.State.FAILED
+                    FwButton(
+                        stringResource(if (failed) R.string.fw_retry else R.string.fw_update),
+                        onBuiltInUpdate,
+                        kind = FwButtonKind.Ghost,
+                        enabled = !busy && builtInJob?.active != true,
+                        small = true,
+                    )
+                }
+            }
             RowStatus.UPDATE -> FwButton(stringResource(R.string.fw_update), onUpdate, enabled = !busy, small = true)
             RowStatus.NOT_LINKED -> Text(stringResource(R.string.fw_addon_not_linked), style = small, maxLines = 1)
             RowStatus.UPDATED, RowStatus.INSTALLED -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -690,7 +738,20 @@ private fun DetailActions(c: AddonsController, listing: AddonListing, installabl
                 linking != null && c.curseForgeEnabled && c.mode == AddonsController.Mode.BROWSE && ProviderIds.CURSEFORGE in listing.sourceIds ->
                     FwButton(stringResource(R.string.fw_link_addon_to_this, linking.remote.name), { c.linkTo(listing) }, enabled = idle, small = true)
                 installed == null -> FwButton(stringResource(R.string.fw_install), { c.install(listing) }, enabled = idle && installable, icon = FwIcons.Download, small = true)
-                installed.bundled -> FwButton(stringResource(R.string.fw_addon_built_in), {}, enabled = false, small = true)
+                installed.bundled -> {
+                    if (c.supportsBuiltInHot) {
+                        val bjob = c.builtInJob
+                        FwButton(
+                            stringResource(if (bjob?.state == AddonJob.State.FAILED) R.string.fw_retry else R.string.fw_builtin_hot_button),
+                            { c.updateBuiltIn() },
+                            enabled = idle && bjob?.active != true,
+                            icon = FwIcons.Reload,
+                            small = true,
+                        )
+                    } else {
+                        FwButton(stringResource(R.string.fw_addon_built_in), {}, enabled = false, small = true)
+                    }
+                }
                 !installed.linked && suggestion != null -> {
                     FwButton(stringResource(R.string.fw_addon_accept), { c.acceptSuggestion(listing) }, enabled = idle, small = true)
 

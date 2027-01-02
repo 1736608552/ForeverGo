@@ -18,7 +18,10 @@ import timber.log.Timber
 class CursorGestureView(context: Context, private val sink: TouchSink) : View(context) {
     // Walking (WASD stick) or auto-running holds physical RMB in the sink, so a camera drag at the same time uses RIGHT too;
     // idle world drags use LEFT (turn camera only, no strafe/mouselook).
-    private val reducer = GestureReducer(context.resources.displayMetrics.density).apply { steer = { TouchSession.autoRunning || TouchSession.stickMoving } }
+    private val reducer = GestureReducer(context.resources.displayMetrics.density).apply {
+        steer = { TouchSession.autoRunning || TouchSession.stickMoving }
+        rmbHeld = sink::physicalRightHeld
+    }
     private val handler = Handler(Looper.getMainLooper())
     private val wake = Runnable { apply(reducer.tick(SystemClock.uptimeMillis())) }
     private val movieTap = MovieTap()
