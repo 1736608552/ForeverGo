@@ -123,7 +123,7 @@ local function makeFrame(ftype, name, parent, template)
 	function f:SetHyperlink(link) _fillTip(self, tostring(link)) end
 	function f:SetBagItem(bag, slot) _fillTip(self, "bag:" .. bag .. ":" .. slot) end
 	function f:SetInventoryItem(unit, slot) _fillTip(self, "inv:" .. tostring(unit) .. ":" .. slot) end
-	function f:Click(...) if self.FireClick then return self:FireClick(...) end end
+	function f:Click() self:FireClick("LeftButton") end
 	function f:FireClick(mouse)
 		local fn = self._native["OnClick"]
 		if fn then
