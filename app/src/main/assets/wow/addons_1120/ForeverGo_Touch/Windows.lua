@@ -269,6 +269,33 @@ local function restore(name)
 	frame:SetPoint(point, rel, relPoint, x * old / orig.scale, y * old / orig.scale)
 end
 
+-- Turtle's world map switches between two states through the global WORLDMAP_WINDOWED: 1 is the 720x521 draggable
+-- window (ours to dock and enlarge), 0 is the fullscreen map anchored with SetAllPoints. The fullscreen map is
+-- left completely to the game: scaling or re-anchoring it moves its own buttons off the screen. This only drops
+-- our scale and grown close buttons; the frame keeps the anchor the game just gave it.
+local function undock(name)
+	local entry = info[name]
+	if not entry.applied then return end
+
+	entry.applied, rights[name] = nil, nil
+	local frame = entry.frame
+	frame:SetScale(entry.orig.scale)
+	setChildScale(name, entry.orig.scale)
+	if entry.kind == "panel" then
+		closeTargets(name, false)
+		syncHits(name)
+	end
+end
+
+local function mapFullscreen(name)
+	if name ~= "WorldMapFrame" then return false end
+	local windowed = _G.WORLDMAP_WINDOWED
+	if windowed ~= nil then return windowed ~= 1 end
+
+	local entry = info[name]
+	return not not (entry and entry.frame.IsMaximized and entry.frame:IsMaximized())
+end
+
 -- Width in frame units of the frame plus its visible direct children that stick out on the right (the map's "Place Story" panel).
 local function unionWidth(name, w)
 	local entry = info[name]
@@ -474,6 +501,10 @@ local function apply(name, force)
 	if not on then
 		if entry.applied then note(name, "back to the game's place") end
 		return restore(name)
+	end
+	if mapFullscreen(name) then
+		if entry.applied then note(name, "fullscreen, left to the game") end
+		return undock(name)
 	end
 	if frame.IsMaximized and frame:IsMaximized() then return end
 
