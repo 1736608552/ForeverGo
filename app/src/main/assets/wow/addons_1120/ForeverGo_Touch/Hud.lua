@@ -981,7 +981,7 @@ local function placeTracker(rect)
 	if clip.Show then clip:Show() end
 	captureChrome(frame)
 	local scale = (ns.Fishing() and rect.w or ns.Dp(TRACKER_W_DP)) / TRACKER_W
-	pcall(frame.SetParent, frame, trackerChild)
+	if UIParent and UIParent.SetParent then pcall(UIParent.SetParent, frame, trackerChild) else pcall(frame.SetParent, frame, trackerChild) end
 	pcall(frame.SetScale, frame, scale)
 	pcall(frame.ClearAllPoints, frame)
 	pcall(frame.SetWidth, frame, TRACKER_W)
@@ -993,8 +993,19 @@ local function placeTracker(rect)
 	else
 		ns.Raw(frame, "SetPoint", "TOPLEFT", trackerChild, "TOPLEFT", 0, 0)
 	end
+	-- Use native C Show/SetPoint so Lua overrides from pfQuest or other trackers cannot keep the stock tracker hidden.
+	if UIParent and UIParent.Show then pcall(UIParent.Show, frame) end
 	if frame.Show then pcall(frame.Show, frame) end
-	if _G.DFRL_questframe and _G.DFRL_questframe ~= frame then pcall(_G.DFRL_questframe.Hide, _G.DFRL_questframe) end
+	if type(QuestWatchFrame_Update) == "function" then pcall(QuestWatchFrame_Update) end
+	local dqBox = _G.DFRL_questframe
+	if dqBox and dqBox ~= frame then
+		local insideDq, anc = false, (frame.GetParent and frame:GetParent()) or nil
+		while anc do
+			if anc == dqBox then insideDq = true; break end
+			anc = anc.GetParent and anc:GetParent() or nil
+		end
+		if not insideDq then pcall(dqBox.Hide, dqBox) end
+	end
 	local th = (frame.GetHeight and frame:GetHeight() or 0) * scale
 	trackerChild._fgScale, trackerChild._fgW, trackerChild._fgMinH = scale, rect.w, rect.h
 	if trackerChild.SetSize then trackerChild:SetSize(rect.w, math.max(th, rect.h)) end

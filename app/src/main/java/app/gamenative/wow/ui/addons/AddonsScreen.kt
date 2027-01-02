@@ -371,7 +371,14 @@ private fun BuiltInHotCard(c: AddonsController) {
         val failed = job?.state == AddonJob.State.FAILED
         FwButton(
             stringResource(if (failed) R.string.fw_retry else R.string.fw_builtin_hot_button),
-            if (failed) ({ c.retry(BUILT_IN_HOT_KEY) }) else c::updateBuiltIn,
+            run {
+            val onClick: () -> Unit = if (failed) {
+                { c.retry(BUILT_IN_HOT_KEY); Unit }
+            } else {
+                { c.updateBuiltIn(); Unit }
+            }
+            onClick
+        },
             kind = FwButtonKind.Ghost,
             enabled = c.working == null && job?.active != true,
             small = true,

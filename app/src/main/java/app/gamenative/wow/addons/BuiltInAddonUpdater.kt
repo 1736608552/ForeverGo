@@ -239,10 +239,10 @@ open class BuiltInAddonUpdater(
         for (url in AppUpdater.candidateUrls(ref.url)) {
             try {
                 zip.delete()
-                Net.fetchFileParallel(url, zip) { f ->
+                Net.fetchFileParallel(url, zip, onProgress = { f ->
                     val total = ref.size.takeIf { it > 0L }
                     onDownload((f.coerceIn(0f, 1f) * (total ?: 0L)).toLong(), total)
-                }
+                })
                 return zip
             } catch (e: CancellationException) {
                 zip.delete()

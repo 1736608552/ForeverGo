@@ -4081,43 +4081,110 @@ do
 	nf:SetScript("OnEvent", function() pcall(_G._fg_protectNineSlice) end)
 end
 
--- Suppress pfQuest's floating quest tracker ("? [lvl] Quest (100%)" in the middle of the screen).
--- pfQuest / pfQuest-turtle ship with the player's game data (not bundled by this app). Keep their world/minimap
--- markers and database, and only hide the on-screen tracker window so it no longer covers the game. pfQuest loads
--- after ForeverGo alphabetically, so catch its global `tracker` (pfQuestMapTracker) on ADDON_LOADED and for 2 s.
+-- Suppress pfQuest's floating quest tracker ("? [lvl] Quest (100%)" / distance line) and bring back the stock QuestWatchFrame.
+-- NOTE: WoW 1.12 Frame objects are Lua `userdata`, NOT `table` -- checking `type(t) ~= "table"` previously made this bail out early,
+-- so pfQuest's tracker was never actually hidden. Also call native UIParent.Hide / UIParent.Show to bypass Lua method overrides.
 do
-	local hooked = false
-	local function _fg_hidePfTracker()
-		if type(_G.pfQuest_config) == "table" then _G.pfQuest_config["showtracker"] = "0" end
-		local t = _G.tracker
-		if type(t) ~= "table" or (type(t.GetName) == "function" and t:GetName() ~= "pfQuestMapTracker") then
-			t = _G.pfQuestMapTracker
+	local hookedFrames = {}
+	local function _fg_isFrame(f)
+		if f == nil then return false end
+		local ty = type(f)
+		if ty ~= "userdata" and ty ~= "table" then return false end
+		return type(f.Hide) == "function"
+	end
+	local function _fg_findPfTrackers()
+		local found = {}
+		local seen = {}
+		local function add(f)
+			if _fg_isFrame(f) and not seen[f] then seen[f] = true; found[table.getn(found) + 1] = f end
 		end
-		if type(t) ~= "table" or type(t.Hide) ~= "function" then return end
-		if not hooked and type(t.HookScript) == "function" then
-			hooked = true
-			t:HookScript("OnShow", function(self)
+		-- pfQuest names its tracker frame pfQuestMapTracker; never trust the generic global `tracker` blindly unless its name matches.
+		local t = _G.tracker
+		if _fg_isFrame(t) and type(t.GetName) == "function" and t:GetName() == "pfQuestMapTracker" then add(t) end
+		add(_G.pfQuestMapTracker)
+		-- Fallback scan over _G using `next` (Lua 5.0 safe).
+		if type(pfQuest) == "table" then add(pfQuest.tracker) end
+		local k, v = nil, nil
+		local count = 0
+		while count < 6000 do
+			k, v = next(_G, k)
+			if k == nil then break end
+			count = count + 1
+			if type(k) == "string" and string.find(string.lower(k), "tracker", 1, true) and _fg_isFrame(v) and type(v.GetName) == "function" then
+				local okn, nm = pcall(v.GetName, v)
+				if okn and type(nm) == "string" and string.sub(nm, 1, 6) == "pfQues" then add(v) end
+			end
+		end
+		return found
+	end
+	local function _fg_hideOnePfTracker(t)
+		if type(_G.pfQuest_config) == "table" then _G.pfQuest_config["showtracker"] = "0" end
+		if not hookedFrames[t] and type(t.HookScript) == "function" then
+			hookedFrames[t] = true
+			pcall(t.HookScript, t, "OnShow", function(self)
 				if type(_G.pfQuest_config) == "table" then _G.pfQuest_config["showtracker"] = "0" end
+				if UIParent and UIParent.Hide then pcall(UIParent.Hide, self) end
 				pcall(self.Hide, self)
 			end)
 		end
+		if UIParent and UIParent.Hide then pcall(UIParent.Hide, t) end
 		pcall(t.Hide, t)
+	end
+	local function _fg_restoreNativeTracker()
+		local qf = _G.QuestWatchFrame
+		if not qf then return end
+		if type(qf.IsShown) == "function" then
+			-- Refresh stock tracker entries; QuestWatchFrame_Update populates QuestWatchFrame1..N from watched quests.
+			if type(QuestWatchFrame_Update) == "function" then pcall(QuestWatchFrame_Update) end
+		end
+	end
+	local function _fg_tickPfTracker()
+		local list = _fg_findPfTrackers()
+		for i = 1, table.getn(list) do _fg_hideOnePfTracker(list[i]) end
+		_fg_restoreNativeTracker()
 	end
 	local f = CreateFrame("Frame")
 	f:RegisterEvent("ADDON_LOADED")
 	f:RegisterEvent("PLAYER_ENTERING_WORLD")
 	f:RegisterEvent("PLAYER_LOGIN")
-	f:SetScript("OnEvent", _fg_hidePfTracker)
+	f:RegisterEvent("QUEST_WATCH_UPDATE")
+	f:SetScript("OnEvent", function() _fg_tickPfTracker() end)
 	local elapsed, ticks = 0, 0
 	f:SetScript("OnUpdate", function()
-		if ticks >= 8 then f:SetScript("OnUpdate", nil); return end
+		if ticks >= 24 then f:SetScript("OnUpdate", nil); return end
 		elapsed = elapsed + (arg1 or 0)
 		if elapsed < 0.25 then return end
 		elapsed = 0
 		ticks = ticks + 1
-		_fg_hidePfTracker()
+		_fg_tickPfTracker()
 	end)
-	_fg_hidePfTracker()
+	_fg_tickPfTracker()
+end
+
+-- Filter only the known harmless ClassicAPI InputBoxTemplates.lua 'searchIcon' field error so it stops spamming red text.
+-- DragonflightUI's error.lua resets seterrorhandler on ADDON_LOADED, so re-assert our wrapper every 2s and chain all other errors.
+do
+	local lastInner = (type(geterrorhandler) == "function") and geterrorhandler() or nil
+	local function _fg_errFilter(msg)
+		local s = tostring(msg)
+		if string.find(s, "InputBoxTemplates.lua", 1, true) and string.find(s, "searchIcon", 1, true) then
+			return
+		end
+		if lastInner then return lastInner(msg) end
+	end
+	local ef = CreateFrame("Frame")
+	local eElapsed = 2
+	ef:SetScript("OnUpdate", function()
+		eElapsed = eElapsed + (arg1 or 0)
+		if eElapsed < 2 then return end
+		eElapsed = 0
+		if type(seterrorhandler) ~= "function" or type(geterrorhandler) ~= "function" then return end
+		local cur = geterrorhandler()
+		if cur ~= _fg_errFilter then
+			lastInner = cur
+			seterrorhandler(_fg_errFilter)
+		end
+	end)
 end
 
 -- Adapt the bundled Bagnon (1.12.1 combined bags) to ForeverGo's touch docking. Bagnon's own files are never modified:
@@ -4126,7 +4193,9 @@ do
 	local hooked = {}
 	local function _fg_adaptBagnon()
 		local frame = _G.Bagnon
-		if type(frame) ~= "table" then return end
+		if frame == nil then return end
+		local fty = type(frame)
+		if fty ~= "table" and fty ~= "userdata" then return end
 		if type(frame.IsCombinedBagContainer) ~= "function" then
 			frame.IsCombinedBagContainer = function() return true end
 		end

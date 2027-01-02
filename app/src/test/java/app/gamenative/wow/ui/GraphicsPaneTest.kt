@@ -155,7 +155,7 @@ class GraphicsPaneTest(private val size: String) {
         rule.waitUntil(5_000) { NextPlay.pending }
         assertEquals(GraphicsPreset.MINIMUM, GameGraphicsPresets.lastApplied(context))
         rule.onNodeWithText("Fast").assertIsSelected()
-        rule.waitUntil(5_000) { rule.onNodeWithText("75%").fetchSemanticsNode().config[SemanticsProperties.Selected] }
+        rule.waitUntil(5_000) { rule.onNodeWithText("80%").fetchSemanticsNode().config[SemanticsProperties.Selected] }
 
         NextPlay.pending = false
         click("85%")
@@ -166,7 +166,7 @@ class GraphicsPaneTest(private val size: String) {
         NextPlay.pending = false
         click("Fast")
         rule.waitUntil(5_000) { NextPlay.pending }
-        assertEquals("the picked preset puts back what was changed", 0.75f, GameGraphicsPresets.renderScale(context, root, launcher.files.product!!), 0f)
+        assertEquals("the picked preset puts back what was changed", 0.8f, GameGraphicsPresets.renderScale(context, root, launcher.files.product!!), 0f)
 
         NextPlay.pending = false
         click("Fast")
@@ -179,22 +179,22 @@ class GraphicsPaneTest(private val size: String) {
     fun aRenderScaleOfTheGameItselfHasASegmentWhileItIsTheValue() {
         val launcher = launcher()
         val config = File(launcher.gamePath, "_forever_/WTF/Config.wtf").apply { parentFile!!.mkdirs() }
-        val text = "SET RenderScale \"0.8\"\nSET locale \"enUS\"\n"
+        val text = "SET RenderScale \"0.7\"\nSET locale \"enUS\"\n"
         config.writeText(text)
         show { GraphicsPane(launcher, {}) }
-        rule.waitUntil(5_000) { rule.onAllNodes(hasText("80%")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("80%").assertIsSelected()
-        val lefts = listOf("75%", "80%", "85%", "100%").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.left }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("70%")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("70%").assertIsSelected()
+        val lefts = listOf("75%", "70%", "85%", "100%").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.left }
         assertEquals(lefts.sorted(), lefts)
 
-        click("80%")
+        click("70%")
         Thread.sleep(300)
         rule.waitForIdle()
         assertFalse(NextPlay.pending)
         assertEquals("showing it or tapping it writes nothing", text, config.readText())
 
         click("85%")
-        rule.waitUntil(5_000) { rule.onAllNodes(hasText("80%")).fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("70%")).fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithText("85%").assertIsSelected()
         assertTrue("SET RenderScale \"0.85\"" in config.readText())
     }

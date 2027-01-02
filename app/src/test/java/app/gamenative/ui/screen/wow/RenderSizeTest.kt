@@ -13,8 +13,10 @@ class RenderSizeTest {
         assertEquals("2400x1080", renderSize(RenderSize.AUTO, "1280x720", 2400, 1080))
         // 2K/1.5K phones cap the short edge at 1080 while keeping the phone's 20:9 aspect ratio.
         assertEquals("2400x1080", renderSize(RenderSize.AUTO, "1280x720", 3200, 1440))
-        assertEquals("1600x720", renderSize(RenderSize.P720, "1280x720", 2400, 1080))
-        assertEquals("2400x1080", renderSize(RenderSize.P1080, "1280x720", 2400, 1080))
+        assertEquals("1280x720", renderSize(RenderSize.P720, "1280x720", 2400, 1080))
+        assertEquals("1920x1080", renderSize(RenderSize.P1080, "1280x720", 2400, 1080))
+        assertEquals("1600x900", renderSize(RenderSize.P900, "1280x720", 3200, 1440))
+        assertEquals("1280x720", scaledRenderSize("1600x900", 0.8f))
     }
 
     @Test

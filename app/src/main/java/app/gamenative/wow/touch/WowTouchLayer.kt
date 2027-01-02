@@ -243,7 +243,7 @@ object WowTouchLayer {
         // Panels and bags dock on the left, where the stick and the voice button sit.
         id == "stick" || id == "mic" || id == "key:CHAT" -> (fishing || !beacon.window) && !beacon.edit
         // In Edit Mode the addon's box for the latch takes the drag.
-        id == "latch" -> !beacon.edit
+        id == "latch" -> !beacon.edit && (fishing || !beacon.window)
         id == "key:USE" -> beacon.interact && (fishing || !beacon.window) && !beacon.edit
         // The app's Jump rect lies over the addon's Jump box: in Edit Mode the tap must reach the game.
         id == "key:JUMP" -> !beacon.edit

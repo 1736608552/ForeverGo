@@ -22,7 +22,7 @@ enum class GraphicsPreset(
             "graphicsQuality" to "\"0\"",
             "RAIDgraphicsQuality" to "\"0\"",
             "ResampleQuality" to "\"0\"",
-            "RenderScale" to "\"0.75\"",
+            "RenderScale" to "\"0.8\"",
             "farclip" to "\"600\"",
             "horizonClip" to "\"600\"",
             "RAIDfarclip" to "\"600\"",
@@ -127,7 +127,7 @@ object GameGraphicsPresets {
     private val LEGACY_MANAGED_KEYS = setOf("hwdetect", "farclip", "horizonclip", "shadowlevel", "groundeffectdensity")
 
     /** What a player can pick for the world's own resolution. The interface stays sharp. */
-    val RENDER_SCALES = listOf(1f, 0.85f, 0.75f)
+    val RENDER_SCALES = listOf(1f, 0.85f, 0.8f, 0.75f)
 
     /** [QUEUED] is a success too: the next start of the game writes the preset. */
     enum class Result { APPLIED, QUEUED, FAILED }
@@ -185,10 +185,10 @@ object GameGraphicsPresets {
     /** Only CVars that exist on 1.12.1; modern graphics* / RenderScale lines do nothing on vanilla. */
     internal fun legacyCvars(preset: GraphicsPreset): Map<String, String> = linkedMapOf(
         "hwDetect" to "\"0\"",
-        "farclip" to (preset.cvars["farclip"] ?: "\"800\""),
-        "horizonClip" to (preset.cvars["horizonClip"] ?: "\"800\""),
+        "farclip" to if (preset == GraphicsPreset.MINIMUM) "\"350\"" else if (preset == GraphicsPreset.LOW) "\"517\"" else "\"777\"",
+        "horizonClip" to if (preset == GraphicsPreset.MINIMUM) "\"350\"" else if (preset == GraphicsPreset.LOW) "\"517\"" else "\"777\"",
         "shadowLevel" to if (preset == GraphicsPreset.MEDIUM) "\"1\"" else "\"0\"",
-        "groundEffectDensity" to (preset.cvars["groundEffectDensity"] ?: "\"16\""),
+        "groundEffectDensity" to if (preset == GraphicsPreset.MINIMUM) "\"4\"" else if (preset == GraphicsPreset.LOW) "\"16\"" else "\"32\"",
     )
 
     internal fun applyToConfigLines(existing: List<String>, preset: GraphicsPreset, legacy: Boolean = false): List<String> {

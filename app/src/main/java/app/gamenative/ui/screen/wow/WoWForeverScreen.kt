@@ -387,7 +387,7 @@ internal fun fitScreenSizeToWindow(context: Context, baseSize: String, choice: R
 /**
  * The game's screen size for [choice], matched to the phone's current landscape aspect ratio:
  * [RenderSize.NATIVE] is the phone's exact pixels; [RenderSize.AUTO] follows the phone resolution (short edge capped at 1080);
- * 720p/900p/1080p keep their vertical height and widen/narrow to the phone's aspect ratio so the picture never stretches.
+ * 720p/900p/1080p are exact standard 16:9 resolutions (1280x720 / 1600x900 / 1920x1080), never widened to the phone aspect.
  */
 internal fun renderSize(choice: RenderSize, profileSize: String, windowWidth: Int, windowHeight: Int): String {
     val landscapeW = maxOf(windowWidth, windowHeight)
@@ -396,6 +396,7 @@ internal fun renderSize(choice: RenderSize, profileSize: String, windowWidth: In
         return if (choice == RenderSize.AUTO) fitScreenSize(profileSize, landscapeW, landscapeH) else (choice.size ?: profileSize)
     }
     if (choice == RenderSize.NATIVE) return "${landscapeW / 2 * 2}x${landscapeH / 2 * 2}"
+    if (choice != RenderSize.AUTO && choice.size != null) return choice.size
     val aspect = landscapeW.toFloat() / landscapeH
     val targetH = when (choice) {
         RenderSize.AUTO -> minOf(landscapeH, 1080)
@@ -498,7 +499,8 @@ internal suspend fun prepareLaunch(
             val scale = app.gamenative.wow.GameGraphicsPresets.renderScale(context, gameRoot, product)
             // Use phone-fitted screenSize directly (not GameScreen.startSize's square fishing/pad canvas) so aspect == phone aspect.
             val startRes = app.gamenative.wow.product.scaledRenderSize(screenSize, scale)
-            legacyX11Size = screenSize
+            // X11 root (and container screenSize) must match the scaled backbuffer, otherwise 1.12 falls back to 800x600.
+            legacyX11Size = startRes
             val existing = cfg.readLines()
             val updated = legacyConfigLines(existing, startRes)
             if (updated != existing) cfg.writeText(updated.joinToString("\n", postfix = "\n"))
