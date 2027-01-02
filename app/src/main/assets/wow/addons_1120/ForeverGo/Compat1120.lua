@@ -3471,7 +3471,7 @@ function _fg_set_round_icon(tex, path)
 			if full then
 				tex:SetTexCoord(0, 1, 0, 1)
 			else
-				tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+				tex:SetTexCoord(0.04, 0.96, 0.04, 0.96)
 			end
 		end
 	end

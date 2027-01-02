@@ -31,9 +31,9 @@ import kotlin.math.roundToInt
  */
 object WowTouchLayer {
     // Bottom → top above the cursor view.
-    // Bottom → top above the cursor view. The chat bubble sits above the stick ring and the mic (official HUD order),
-    // so a finger on the overlapping pair opens chat instead of being swallowed by the mic or the virtual stick.
-    private val ORDER = listOf("stick", "key:JUMP", "key:USE", "latch", "mic", "key:CHAT")
+    // Bottom → top above the cursor view. Chat sits above the stick and latch so it is never swallowed by the stick,
+    // but the mic is last (topmost): putting chat above the mic covered the mic's touch rect ("voice cannot be tapped").
+    private val ORDER = listOf("stick", "key:JUMP", "key:USE", "key:CHAT", "latch", "mic")
     private const val PAN_POLL_MS = 100L
     private const val PAN_MARGIN_DP = 8f
 

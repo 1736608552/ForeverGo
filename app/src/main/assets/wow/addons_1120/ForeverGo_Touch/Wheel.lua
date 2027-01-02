@@ -150,7 +150,9 @@ function Slot.Skin(owner, icon)
 	s.mask = owner:CreateMaskTexture()
 	s.shadow = owner:CreateTexture(nil, "BACKGROUND", nil, -7)
 	s.backdrop = owner:CreateTexture(nil, "BACKGROUND", nil, -6)
-	s.backdrop:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]]); s.backdrop:SetVertexColor(0, 0, 0, 0.72)
+	-- 1.12 has no hardware circle mask: a pure-black disc under the flat square spell icon is what makes dark
+	-- warlock/shadow icons look like black circles. Use a warm bronze disc instead, and lift the icon itself.
+	s.backdrop:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]]); s.backdrop:SetVertexColor(0.36, 0.29, 0.20, 0.55)
 	s.border = owner:CreateTexture(nil, "OVERLAY", nil, 0)
 	s.selected = owner:CreateTexture(nil, "OVERLAY", nil, 3)
 	s.selected:Hide()
@@ -167,14 +169,22 @@ function Slot.Skin(owner, icon)
 		hang(s, s.selected, box, -SELECTED_OUT)
 	else
 		s.mask:SetTexture(MASK_FILE, CLAMP, CLAMP)
-		s.shadow:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_shadow]])
+		-- slot_shadow.tga is solid black (0,0,0,165) across the whole disc; drawn behind a translucent 1.12 icon
+		-- it turns every dark spell into a black circle. Hide it here; the bronze ring already frames the slot.
+		s.shadow:Hide()
 		s.border:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_ring]])
 		s.selected:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_ring_selected]])
-		hang(s, s.shadow, box, -SHADOW_OUT)
 		s.hover:Hide()
 		hang(s, s.mask, box, 0)
 		hang(s, s.border, box, -OLD_RING_OUT)
 		hang(s, s.selected, box, -OLD_RING_OUT)
+		-- Soft round additive warm light over the flat icon: raises the shadow detail of 1.12's dark warlock
+		-- icons without washing out their colour, and being a round disc it never shows square corners.
+		s.lift = owner:CreateTexture(nil, "ARTWORK", nil, 6)
+		s.lift:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]])
+		s.lift:SetVertexColor(0.26, 0.22, 0.16, 0.42)
+		s.lift:SetBlendMode("ADD")
+		s.lift:SetAllPoints(box)
 	end
 	if Slot.Native() then inset(s.border, box, 0) end
 	inset(s.hover, box, 0)

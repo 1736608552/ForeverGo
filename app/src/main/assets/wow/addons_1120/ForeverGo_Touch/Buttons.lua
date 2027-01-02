@@ -1582,8 +1582,10 @@ function api.keyDrift(key, place)
 	api.saveKey(key.key, want)
 end
 
--- The Android mic owns the gameplay hit rect. Its Lua face exists only as the Edit Mode drag handle: drawing it in
--- gameplay produced a second mic circle beside the real one. Chat keeps its face (it sits on the native bubble).
+-- VoiceTalkButton draws the mic itself, so its Lua face is only the Edit Mode drag handle: showing it in gameplay drew a
+-- second mic beside the real one and, when the native rect had not caught up with a drag, an icon that swallowed no touch
+-- ("voice button visible but cannot be tapped"). Chat's native view draws only a rim while the addon runs, so CHAT keeps
+-- its Lua face in gameplay; otherwise the chat bubble would vanish.
 local function syncKeyFace(key)
 	if not key.face then return end
 	if key.key == "MIC" then
