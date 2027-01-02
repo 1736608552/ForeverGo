@@ -372,31 +372,8 @@ local function talentLimit(W)
 	return limit - ns.Dp(8)
 end
 
--- The world map is a freely movable Edit Mode element on 1.12: the dock's per-frame poll used to pull it back to the
--- left edge every tick. Its default is a larger 1.25 scale, and the player can drag or resize it in Edit Mode.
-local MAP_DEFAULT = { point = "CENTER", x = 0, y = 0, scale = 1.25, visible = true }
-local function applyFreeMap(place)
-	local f = _G.WorldMapFrame
-	if not f then return end
-	place = place or MAP_DEFAULT
-	local s = place.scale or MAP_DEFAULT.scale
-	if math.abs((f:GetScale() or 1) - s) > 0.005 then f:SetScale(s) end
-	if setChildScale then setChildScale("WorldMapFrame", s) end
-	local point, x, y = place.point or "CENTER", ns.Dp(place.x or 0), ns.Dp(place.y or 0)
-	if string.find(point, "RIGHT") then x = -x end
-	if string.find(point, "TOP") then y = -y end
-	f:ClearAllPoints()
-	f:SetPoint(point, UIParent, point, x / s, y / s)
-end
-
 -- Map and quest log: 5% of the height above and below, from the left inset to the right margin; narrower than that is centred.
 local function dockMap(name, w, h)
-	if name == "WorldMapFrame" then
-		applyFreeMap(ns.Place("map"))
-		closeTargets(name, ns.On("bigClose"))
-		syncHits(name)
-		return
-	end
 	local entry = info[name]
 	local frame = entry.frame
 	local W, H = ns.Screen()
@@ -793,14 +770,3 @@ for _, message in ipairs({ "FWT_SETTING", "FWT_SCREEN", "FWT_ENABLED" }) do ns.L
 
 -- A layout re-anchors our HUD and would otherwise paint it solid over an open sheet.
 ns.Listen("FWT_LAYOUT", function() if sheetOpen then fadeHud(true) end end)
-
--- Edit Mode's mover for the free map. Registered once the Blizzard frame exists (it normally does at load).
-local mapRegistered
-local function registerMap()
-	if mapRegistered or not _G.WorldMapFrame or not ns.Element then return end
-	mapRegistered = true
-	ns.Element({ id = "map", name = "大地图", frame = _G.WorldMapFrame, default = MAP_DEFAULT, blizz = true,
-		minScale = 0.7, maxScale = 2.5, apply = function(place) applyFreeMap(place) end })
-end
-registerMap()
-ns.Listen("FWT_READY", registerMap)

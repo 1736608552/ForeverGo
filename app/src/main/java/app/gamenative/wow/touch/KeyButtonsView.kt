@@ -83,6 +83,15 @@ class KeyButtonsView(context: Context, private val sink: TouchSink, private val 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // Round keys claim the finger only inside their disc, so a chat button stacked above the voice button lets a
+                // tap on the mic (outside the chat disc, in the square's empty corner) fall through to it.
+                if (button != KeyButton.USE) {
+                    val i = event.actionIndex
+                    val dx = event.getX(i) - width / 2f
+                    val dy = event.getY(i) - height / 2f
+                    val disc = minOf(width, height) / 2f
+                    if (dx * dx + dy * dy > disc * disc) return false
+                }
                 letGo()
                 pressed = true
                 tick(HapticFeedbackConstants.KEYBOARD_TAP)

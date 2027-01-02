@@ -30,10 +30,9 @@ import kotlin.math.roundToInt
  * control claims reaches the cursor view at the bottom (finger = mouse). Action buttons are addon frames, not views here.
  */
 object WowTouchLayer {
-    // Bottom → top above the cursor view.
-    // Bottom → top above the cursor view. Chat sits above the stick and latch so it is never swallowed by the stick,
-    // but the mic is last (topmost): putting chat above the mic covered the mic's touch rect ("voice cannot be tapped").
-    private val ORDER = listOf("stick", "key:JUMP", "key:USE", "key:CHAT", "latch", "mic")
+    // Bottom → top above the cursor view. The stick zone is the huge bottom-left rect, so every small key drawn over it sits
+    // above it; the chat button is the topmost control (a chat icon dragged onto the stick stays tappable), the mic next.
+    private val ORDER = listOf("stick", "key:JUMP", "key:USE", "latch", "mic", "key:CHAT")
     private const val PAN_POLL_MS = 100L
     private const val PAN_MARGIN_DP = 8f
 

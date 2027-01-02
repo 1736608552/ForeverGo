@@ -163,8 +163,13 @@ object TouchKeySync {
     /** Called on the main thread after a live change was applied. */
     var onApplied: (() -> Unit)? = null
 
+    /** How often the saved file is stat-ed when the platform delivers no FileObserver events (shared-storage/FUSE mounts). */
+    private const val POLL_MS = 1500L
+
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val observers = mutableListOf<FileObserver>()
+    private val seen = mutableMapOf<String, Long>()
+    private var poll: Runnable? = null
 
     /** ns.Element's middle row counts y up; TouchLayoutStore's counts it down. The same flip converts both ways. */
     fun addonY(anchor: Anchor, y: Float) = if (anchor.ordinal / 3 == 1) -y else y
@@ -216,9 +221,35 @@ object TouchKeySync {
         true
     }.getOrElse { Timber.w(it, "Touch key sync failed"); false }
 
+    /** Applies a newer SavedVariables file and lets the running layer and Settings.lua pick the new places up. */
+    private fun applyFromDisk(app: Context, wtf: File): Boolean {
+        if (!syncFromDisk(app, wtf)) return false
+        main.post {
+            if (poll == null) return@post
+            // Keep Settings.lua (the addon's app.keys / keysStamp) on the same places the app just applied, so the next
+            // /reload does not fall back to the older places it still carries.
+            runCatching { TouchAddonInstaller.screenChanged(app) }
+            onApplied?.invoke()
+        }
+        return true
+    }
+
+    /** True when a saved file's size or modification time changed since the last call (stat only; no read until it has). */
+    private fun changedOnDisk(wtf: File): Boolean {
+        var changed = false
+        accounts(wtf).forEach { account ->
+            val file = savedFile(account) ?: return@forEach
+            val stamp = file.lastModified() * 31L + file.length()
+            if (seen.put(file.path, stamp) != stamp) changed = true
+        }
+        return changed
+    }
+
     /**
      * Watches every SavedVariables folder (and the folders that can still create one) under [wtf] for the client writing [FILE],
      * which it does on a reload or logout. A new account or SavedVariables folder re-arms the watch. Replaces any earlier watch.
+     * A light stat poll backs the observers up: on shared storage the game's writes can arrive without a FileObserver event,
+     * which used to leave the Android-drawn mic/chat hit rects on the place the Edit Mode drag had just left behind.
      */
     @Suppress("DEPRECATION")
     fun watch(context: Context, wtf: File) {
@@ -230,7 +261,7 @@ object TouchKeySync {
                 override fun onEvent(event: Int, path: String?) {
                     if (path == null) return
                     if (path == FILE) {
-                        if (syncFromDisk(app, wtf)) main.post { onApplied?.invoke() }
+                        applyFromDisk(app, wtf)
                     } else if ((event and CREATE) != 0 && File(dir, path).isDirectory) {
                         main.post { watch(app, wtf) }
                     }
@@ -239,9 +270,21 @@ object TouchKeySync {
             observer.startWatching()
             synchronized(observers) { observers += observer }
         }
+        val tick = object : Runnable {
+            override fun run() {
+                if (poll !== this) return
+                if (changedOnDisk(wtf)) Thread({ applyFromDisk(app, wtf) }, "fg-key-sync").start()
+                main.postDelayed(this, POLL_MS)
+            }
+        }
+        poll = tick
+        main.postDelayed(tick, POLL_MS)
     }
 
     fun stop() = synchronized(observers) {
+        poll?.let { main.removeCallbacks(it) }
+        poll = null
+        seen.clear()
         observers.forEach { it.stopWatching() }
         observers.clear()
     }
