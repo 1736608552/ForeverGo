@@ -2650,10 +2650,10 @@ do
 				if ok and type(inf) == "table" and type(inf.questID) == "number" and inf.questID > 0 then return inf.questID end
 			end
 			if GetQuestLogTitle then
-				local vals = { pcall(GetQuestLogTitle, idx) }
-				if vals[1] then
-					if type(vals[8]) == "number" and vals[8] > 0 then return vals[8] end
-					if type(vals[7]) == "number" and vals[7] > 0 then return vals[7] end
+				local okQ, _, _, _, _, _, _, v7, v8 = pcall(GetQuestLogTitle, idx)
+				if okQ then
+					if type(v8) == "number" and v8 > 0 then return v8 end
+					if type(v7) == "number" and v7 > 0 then return v7 end
 				end
 			end
 			return idx
