@@ -21,8 +21,9 @@ local SIZE = 36
 local KEY_ICONS = {
 	JUMP = { atlas = "gamepad-ability-icon-jump", texture = [[Interface\AddOns\ForeverGo\Art\icon_jump]] },
 	CHAT = { texture = [[Interface\AddOns\ForeverGo\Art\icon_chat]], inset = 0 },
+	MIC = { texture = [[Interface\AddOns\ForeverGo\Art\icon_mic]], inset = 0 },
 }
-local KEY_FILL = { JUMP = 0.9, CHAT = 1 }
+local KEY_FILL = { JUMP = 0.9, CHAT = 1, MIC = 1 }
 -- Menu: the settings cog of Blizzard's dropdown settings button (SharedUIPanelTemplates.xml), Bags: the gamepad radial's bag glyph.
 -- Both on the black disc of a reserved crossbar slot.
 local MENU_ATLAS, MENU_FILE, MENU_INSET = "questlog-icon-setting", [[Interface\AddOns\ForeverGo\Art\icon_cog]], 0
@@ -1496,6 +1497,13 @@ function api.saveKey(key, place)
 	saved[key] = keyPlace(place)
 	db.keys = saved
 	ns.Dirty(true)
+	-- SavedVariables only reach disk on a reload. Arm the beacon's reload bit (Core -> app TouchSession) so the app
+	-- reloads on its own and TouchKeySync moves the native mic/chat hit rects onto the new places. Without this the
+	-- Lua icon moved but the Android-owned mic stayed behind: "voice button can't move freely, chat is fine".
+	if ns.saveWanted == false or ns.saveWanted == nil then
+		ns.saveWanted = true
+		if ns.UpdateReload then ns.UpdateReload() end
+	end
 end
 
 -- A Button for its highlight layer; no mouse, the app owns the touch.

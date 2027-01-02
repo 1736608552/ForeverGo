@@ -190,13 +190,16 @@ open class BuiltInAddonUpdater(
 
     /** Finds the newest hot-update zip: Releases API first, then the latest release page redirect. */
     open suspend fun findLatestPackage(): PackageRef = withContext(Dispatchers.IO) {
+        val api = http.newBuilder().connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(12, java.util.concurrent.TimeUnit.SECONDS).build()
         val fromApi = runCatching {
             val req = Request.Builder()
                 .url("$apiBaseUrl/repos/$repo/releases?per_page=30")
                 .header("User-Agent", "ForeverGo")
                 .header("Accept", "application/vnd.github+json")
                 .build()
-            http.newCall(req).execute().use { rsp ->
+            api.newCall(req).execute().use { rsp ->
                 if (!rsp.isSuccessful) error("HTTP ${rsp.code}")
                 pickPackage(rsp.body?.string() ?: error("empty body"))
             }
@@ -245,31 +248,23 @@ open class BuiltInAddonUpdater(
 
     private suspend fun downloadZip(ref: PackageRef, cacheDir: File, onDownload: (Long, Long?) -> Unit): File {
         val zip = File(cacheDir, "builtin-hot-${ref.tag}-${ref.assetId}.zip")
-        var last: Throwable? = null
-        for (url in AppUpdater.candidateUrls(ref.url)) {
-            try {
-                zip.delete()
-                Net.fetchFileParallel(url, zip, onProgress = { f ->
-                    val total = ref.size.takeIf { it > 0L }
-                    onDownload((f.coerceIn(0f, 1f) * (total ?: 0L)).toLong(), total)
-                })
-                return zip
-            } catch (e: CancellationException) {
-                zip.delete()
-                throw e
-            } catch (e: Exception) {
-                Timber.w(e, "Parallel hot zip download failed for $url, trying single stream")
-                try {
-                    Net.fetchFile(url, zip) { f -> onDownload((f * ref.size).toLong(), ref.size.takeIf { it > 0L }) }
-                    return zip
-                } catch (e2: CancellationException) {
-                    zip.delete()
-                    throw e2
-                } catch (e2: Exception) {
-                    last = e2
-                }
-            }
+        val urls = AppUpdater.candidateUrls(ref.url)
+        zip.delete()
+        try {
+            // Race the mirrors by measured speed and spread the shards across the fastest ones. A slow direct
+            // GitHub link used to win by never failing, so no proxy was ever tried without a VPN.
+            Net.fetchFileParallel(urls, zip, onProgress = { f ->
+                val total = ref.size.takeIf { it > 0L }
+                onDownload((f.coerceIn(0f, 1f) * (total ?: 0L)).toLong(), total)
+            })
+            return zip
+        } catch (e: CancellationException) {
+            zip.delete()
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Mirror-raced hot zip download failed across %d urls", urls.size)
+            zip.delete()
+            throw IOException("hot-update download failed: ${e.message ?: ref.url}", e)
         }
-        throw IOException("hot-update download failed: ${last?.message ?: ref.url}", last)
     }
 }

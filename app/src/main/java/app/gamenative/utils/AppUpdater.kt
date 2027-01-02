@@ -139,7 +139,7 @@ object AppUpdater {
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/vnd.github+json")
             .build()
-        Net.http.newCall(request).execute().use { response ->
+        Net.apiHttp.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("HTTP ${response.code}, rate limit left ${response.header("X-RateLimit-Remaining")}")
             parseRelease(response.body?.string() ?: error("Empty response"), currentVersion)
         }
@@ -240,21 +240,21 @@ object AppUpdater {
             }
             dest.delete()
         }
-        var lastError: Throwable? = null
-        for (url in candidateUrls(release.downloadUrl)) {
-            val attempt = runCatching {
-                onProgress(0f)
-                Net.fetchFileParallel(url, dest, onProgress)
-                if (expectedSha != null) {
-                    val actual = fileSha256(dest)
-                    check(actual == expectedSha) { "SHA-256 mismatch from $url: expected $expectedSha, got $actual" }
-                }
+        val urls = candidateUrls(release.downloadUrl)
+        // One race across all mirrors: shards are spread over the fastest hosts, so a slow-but-working direct
+        // connection no longer strands the download while an idle proxy sits in the fallback list.
+        val attempt = runCatching {
+            onProgress(0f)
+            Net.fetchFileParallel(urls, dest, onProgress)
+            if (expectedSha != null) {
+                val actual = fileSha256(dest)
+                check(actual == expectedSha) { "SHA-256 mismatch: expected $expectedSha, got $actual" }
             }
-            if (attempt.isSuccess) return@withContext dest
-            lastError = attempt.exceptionOrNull()
-            Timber.w(lastError, "AppUpdater download failed via %s, trying next mirror", url)
-            dest.delete()
         }
+        if (attempt.isSuccess) return@withContext dest
+        val lastError = attempt.exceptionOrNull()
+        Timber.w(lastError, "AppUpdater download failed via all %d mirrors", urls.size)
+        dest.delete()
         throw (lastError ?: IllegalStateException("All update mirrors failed"))
     }
 

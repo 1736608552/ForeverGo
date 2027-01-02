@@ -166,6 +166,10 @@ function Slot.Skin(owner, icon)
 		hang(s, s.shadow, box, -SHADOW_OUT)
 		hang(s, s.selected, box, -SELECTED_OUT)
 	else
+		-- 1.12 has no AddMaskTexture: the icon is a flat square drawn inside the round ring. Keep it inside the
+		-- ring's inner circle (a square inscribed in that circle is about 0.66 of the box) instead of letting its
+		-- corners stick out past the gold border. An explicitly passed iconInset still wins (glyph buttons).
+		s.inset = 0.17
 		s.mask:SetTexture(MASK_FILE, CLAMP, CLAMP)
 		s.shadow:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_shadow]])
 		s.border:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_ring]])
@@ -260,7 +264,8 @@ end
 
 function Slot.Empty(owner, empty)
 	local s = rawget(owner, "fwtSlot")
-	if s then s.backdrop:SetShown(not not empty) end
+	-- On 1.12 the dark disc also backs the flat square icon: it fills the space between the icon and the round ring.
+	if s then s.backdrop:SetShown(not not empty or not Slot.Native()) end
 end
 
 -- The blinking red attack flash (texture and animation only, so in combat too); no flash atlas: the selected frame instead.

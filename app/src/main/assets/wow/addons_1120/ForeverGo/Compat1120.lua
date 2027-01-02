@@ -3460,13 +3460,9 @@ function _fg_set_round_icon(tex, path)
 		local _, _, base = string.find(path, "[Uu]nable(%a+)$")
 		if base then path = "Interface\\Cursor\\" .. base end
 	end
-	if type(path) == "string" and SetPortraitToTexture and string.find(string.lower(path), "interface\\icons\\", 1, true) then
-		local ok = pcall(SetPortraitToTexture, tex, path)
-		if ok then
-			if tex.SetTexCoord then tex:SetTexCoord(0, 1, 0, 1) end
-			return
-		end
-	end
+	-- 1.12's SetPortraitToTexture runs the path through the 3D portrait renderer: spell icons come back shaded dark
+	-- grey (the "all skills grey" report) with black square corners. Draw the flat 2-D icon instead; the slot's own
+	-- ring and disc supply the round look. AddMaskTexture is a no-op on this client, so no hardware mask is involved.
 	if tex.SetTexture then
 		tex:SetTexture(path)
 		if tex.SetTexCoord then

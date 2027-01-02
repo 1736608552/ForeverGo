@@ -31,7 +31,9 @@ import kotlin.math.roundToInt
  */
 object WowTouchLayer {
     // Bottom → top above the cursor view.
-    private val ORDER = listOf("stick", "key:JUMP", "key:USE", "key:CHAT", "latch", "mic")
+    // Bottom → top above the cursor view. The chat bubble sits above the stick ring and the mic (official HUD order),
+    // so a finger on the overlapping pair opens chat instead of being swallowed by the mic or the virtual stick.
+    private val ORDER = listOf("stick", "key:JUMP", "key:USE", "latch", "mic", "key:CHAT")
     private const val PAN_POLL_MS = 100L
     private const val PAN_MARGIN_DP = 8f
 
