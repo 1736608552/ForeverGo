@@ -269,7 +269,7 @@ class AppUpdaterTest {
         val urls = AppUpdater.candidateUrls(url)
         assertEquals(url, urls.first())
         assertTrue(urls.size >= 2)
-        assertEquals(listOf(url), AppUpdater.candidateUrls("https://example.com/a.apk"))
+        assertEquals(listOf("https://example.com/a.apk"), AppUpdater.candidateUrls("https://example.com/a.apk"))
     }
 
     @Test

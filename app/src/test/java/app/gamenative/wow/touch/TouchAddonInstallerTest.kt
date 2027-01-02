@@ -97,6 +97,7 @@ class TouchAddonInstallerTest {
         val toc = "DragonflightUI-Reforged.toc"
         var assetVersion = "1.3.5"
         val assets = mockk<android.content.res.AssetManager>()
+        every { assets.list(any()) } returns emptyArray()
         every { assets.list(asset) } returns arrayOf(toc, "core.lua")
         every { assets.open("$asset/$toc") } answers { "## Interface: 11200\n## Version: $assetVersion\n".byteInputStream() }
         every { assets.open("$asset/core.lua") } answers { "-- core $assetVersion".byteInputStream() }
