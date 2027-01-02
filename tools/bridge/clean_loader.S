@@ -78,8 +78,8 @@ _fg_worker:
     ret $4                       /* LPTHREAD_START_ROUTINE is stdcall (1 arg = 4 bytes) */
 
 /* Data strings (UTF-16LE for W APIs, ASCII for GetProcAddress).
- * Kept in .rodata (NOT at start of .edata, which ld reserves for export directory). */
-    .section .rodata,"a",@progbits
+ * Kept in .rdata (COFF syntax: no ELF section flag arguments like "a",@progbits). */
+    .section .rdata
     .align 2
 fg_lc_simple:
     .short 0x0043, 0x006c, 0x0061, 0x0073, 0x0073, 0x0069, 0x0063, 0x0041, 0x0050, 0x0049, 0x002e, 0x0064, 0x006c, 0x006c, 0x0000
