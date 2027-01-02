@@ -522,7 +522,9 @@ if not RegisterStateDriver then
 			end
 		end
 		local entry = { frame = frame, state = state, values = values }
-		fgDrivers[table.getn(fgDrivers) + 1] = entry
+		-- Lua 5.0: table.remove sets t.n and caches sizes; raw index appends do not update them.
+		-- Mixing them strands entries and makes table.remove a no-op inside `while fgDrivers[i]` (infinite loop on login).
+		table.insert(fgDrivers, entry)
 		fgApplyDriver(entry)
 		if not fgDriverFrame then
 			fgDriverFrame = CreateFrame("Frame")
@@ -604,8 +606,9 @@ if not securecall then
 		if type(fn) ~= "function" then return nil end
 		local res = { pcall(fn, _fg_unpack(arg or {})) }
 		if res[1] then
-			table.remove(res, 1)
-			return _fg_unpack(res)
+			local out = {}
+			for i = 2, table.getn(res) do table.insert(out, res[i]) end
+			return _fg_unpack(out, 1, table.getn(out))
 		end
 		return nil
 	end
