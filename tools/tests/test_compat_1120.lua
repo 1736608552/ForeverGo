@@ -19,13 +19,14 @@ local ROOT = (arg and arg[1]) or "."
 local CAPI = (MODE == "capi")
 
 local passed, failed = 0, 0
+local function out(s) io.write(s, "\n"); io.flush() end
 local function check(cond, label)
 	if cond then
 		passed = passed + 1
-		print("  PASS: " .. label)
+		out("  PASS: " .. label)
 	else
 		failed = failed + 1
-		print("  FAIL: " .. label)
+		out("  FAIL: " .. label)
 	end
 end
 
@@ -167,7 +168,6 @@ GameTooltip = makeFrame("GameTooltip", "GameTooltip", UIParent, "GameTooltipTemp
 DEFAULT_CHAT_FRAME = { AddMessage = noop }
 UIErrorsFrame = { AddMessage = noop }
 SlashCmdList = {}
-function print(...) end
 
 local cvars = { autoLootDefault = "0", SoftTargetInteract = "1", SoftTargetInteractArc = "0" }
 function GetCVar(k) return cvars[k] end
@@ -395,7 +395,7 @@ end
 -- Load Compat1120.lua ----------------------------------------------------
 dofile(ROOT .. "/app/src/main/assets/wow/addons_1120/ForeverGo/Compat1120.lua")
 
-print("=== Running Compat1120 behavioral tests (" .. MODE .. ") ===")
+out("=== Running Compat1120 behavioral tests (" .. MODE .. ") ===")
 check(type(CreateFrame) == "function", "CreateFrame wrapped")
 check(_fg_isClassicAPI() == CAPI, "_fg_isClassicAPI matches environment (" .. tostring(CAPI) .. ")")
 
@@ -529,5 +529,5 @@ check(type(C_PaperDollInfo.GetTemporaryEnchantmentInfo) == "function", "GetTempo
 local te = C_PaperDollInfo.GetTemporaryEnchantmentInfo(16)
 check(te and te.hasExpirationTime == true, "GetTemporaryEnchantmentInfo parses GetWeaponEnchantInfo")
 
-print(string.format("=== %s finished: %d passed, %d failed ===", MODE, passed, failed))
+out(string.format("=== %s finished: %d passed, %d failed ===", MODE, passed, failed))
 if failed > 0 then os.exit(1) end
