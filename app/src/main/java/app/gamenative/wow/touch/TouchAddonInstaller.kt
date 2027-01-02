@@ -26,6 +26,9 @@ import timber.log.Timber
 object TouchAddonInstaller {
     private const val SETTINGS = "Settings.lua"
 
+    /** Extra 1.12 companion addons bundled in the APK assets (fetched at CI build time); DragonflightUI is left untouched. */
+    private val LEGACY_EXTRA_FOLDERS = listOf("ModernSpellBook", "ModernMapMarkers")
+
     /** Forever always gets the addon, also in controller mode, so it can drop its bindings and give the HUD layout back. */
     fun sync(context: Context, gameRoot: File, product: WowProduct, touch: Boolean) {
         val flavorDir = product.resolveDir(gameRoot)
@@ -42,13 +45,10 @@ object TouchAddonInstaller {
             // Remove standalone starter addon if present from alpha.3 so only the 4 ported addons load.
             if (product.isLegacyVanilla) FileUtils.delete(File(addOns, VanillaAddonInstaller.ADDON_FOLDER))
             if (BuildConfig.DEV) DevLog.session("addon sync: ${product.name} touch=$touch from $assetRoot into ${addOns.path}")
-            val devMarker = File(target, ".dev")
-            if (devMarker.exists()) {
-                if (BuildConfig.DEV) DevLog.session("addon sync: .dev marker present, keeping local AddOns")
-            } else {
-                installFolders(context, addOns, assetRoot)
-                if (BuildConfig.DEV) DevLog.session("addon sync: folders ${TouchSpec.ADDON_FOLDERS} copied")
-            }
+            val extra = if (product.isLegacyVanilla) LEGACY_EXTRA_FOLDERS else emptyList()
+            (TouchSpec.ADDON_FOLDERS + extra).forEach { folder -> File(File(addOns, folder), ".dev").delete() }
+            installFolders(context, addOns, assetRoot, extra)
+            if (BuildConfig.DEV) DevLog.session("addon sync: folders ${TouchSpec.ADDON_FOLDERS + extra} copied")
             // Key moves and hub settings saved in game first, so Settings.lua carries them and newer in-game changes win.
             val wtf = File(flavorDir, "WTF")
             renameSavedVariables(File(wtf, "Account"))
@@ -97,8 +97,8 @@ object TouchAddonInstaller {
      * Overwritten each launch so an app update ships its addon changes. Settings.lua is written by [sync], into the core only.
      * A folder missing from the assets is skipped, not the rest: the core must still get Settings.lua and the heartbeat.
      */
-    internal fun installFolders(context: Context, addOns: File, assetRoot: String = "wow/addons") {
-        for (folder in TouchSpec.ADDON_FOLDERS) {
+    internal fun installFolders(context: Context, addOns: File, assetRoot: String = "wow/addons", extraFolders: List<String> = emptyList()) {
+        for (folder in TouchSpec.ADDON_FOLDERS + extraFolders) {
             val asset = "$assetRoot/$folder"
             val names = context.assets.list(asset)
             if (names.isNullOrEmpty()) {

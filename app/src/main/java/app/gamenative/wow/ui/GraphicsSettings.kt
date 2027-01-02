@@ -271,7 +271,7 @@ private fun ResolutionRow(gpu: GpuProfile) {
         when (it) {
             RenderSize.AUTO -> stringResource(R.string.fw_qm_ui_mode_auto)
             RenderSize.NATIVE -> stringResource(R.string.fw_resolution_native)
-            else -> it.key
+            else -> "${it.key}P"
         }
     }
     val pick = { index: Int ->

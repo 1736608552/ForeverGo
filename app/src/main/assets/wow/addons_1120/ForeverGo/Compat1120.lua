@@ -3069,8 +3069,7 @@ local function _fg_run_macro_lines(txt)
 		if line == "" or string.sub(line, 1, 1) == "#" then
 			-- skip blank / #showtooltip lines
 		elseif string.find(line, "^/click%s+") or string.find(line, "^/点击%s+") then
-			local rest = string.gsub(line, "^/[a-z]+%s+", "")
-			rest = string.gsub(rest, "^/[^\s]+%s+", "")
+			local rest = string.gsub(line, "^/[^%s]+%s+", "", 1)
 			local _, _, fname, btn = string.find(rest, "^([^%s:]+):?([^%s]*)")
 			local f = fname and getglobal(fname)
 			if f then

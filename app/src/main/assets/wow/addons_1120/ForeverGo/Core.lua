@@ -57,7 +57,7 @@ ns.DEFAULTS = {
 	winCharacter = true, winSpells = true, winMap = true, winSocial = true, winGroup = true, winCollections = true,
 	winNpc = true, winBank = true, winMenus = true, winOther = true,
 	bags = true, combinedBags = true, bagScale = 1.5,
-	hud = true, hudTracker = true, questBox = true, hudMinimap = true, hudBuffs = true, hudChat = true, hudMicroMenu = true,
+	hud = true, hudTracker = true, questBox = false, hudMinimap = true, hudBuffs = true, hudChat = true, hudMicroMenu = true,
 	chatPreview = true, chatPreviewLines = 3,
 	beacon = true,
 	wheel = true, wheelFold = false, wheelRow3Hide = true, wheelEmptyFade = true, wheelShadow = true, wheelHoldMove = true,
@@ -224,6 +224,8 @@ function ns.Set(key, value)
 end
 
 function ns.On(key)
+	-- Official scrollable tracker is used on 1.12; the plugin quest box stays off even for old saved settings.
+	if key == "questBox" then return false end
 	if sessionOff or not ns.Get("touch") or not ns.Get("addonUi") then return false end
 
 	return not not ns.Get(key)
@@ -521,6 +523,24 @@ local function settle()
 end
 
 for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do ns.Listen(event, settle) end
+
+-- On 1.12.1 changing gxResolution does not reliably fire UI_SCALE_CHANGED / DISPLAY_SIZE_CHANGED. Watch UIParent's
+-- own size so HUD buttons, spell wheels and saved placements re-anchor to the new resolution right away.
+do
+	local lastW, lastH, elapsedTotal = 0, 0, 0
+	local sizeWatch = CreateFrame("Frame")
+	ns._sizeWatch = sizeWatch
+	sizeWatch:SetScript("OnUpdate", function(_, dt)
+		elapsedTotal = elapsedTotal + (tonumber(dt) or 0)
+		if elapsedTotal < 0.35 then return end
+		elapsedTotal = 0
+		local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+		if w and h and w > 0 and h > 0 and (w ~= lastW or h ~= lastH) then
+			lastW, lastH = w, h
+			settle()
+		end
+	end)
+end
 
 -- The game's size over the app's Virtual pad ({} while that is off, nil in a game without it). It is no screen of the phone: the
 -- measures stay, but the size is right.

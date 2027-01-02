@@ -40,7 +40,7 @@ jobs:
       - name: Install Lua 5.4 and zstd
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq lua5.4 zstd zip > /dev/null
+          sudo apt-get install -y -qq lua5.4 zstd zip unzip > /dev/null
           sudo ln -sfn "$(command -v lua5.4)" /usr/local/bin/lua
 
       - name: Run Lua specs
@@ -121,6 +121,24 @@ jobs:
           sh tools/wow-screen-size/build.sh "$RUNNER_TEMP/$LLVM_MINGW/bin/aarch64-w64-mingw32-clang" \
             app/src/main/assets/wow-screen-size.exe
 
+      - name: Fetch bundled 1.12 companion addons (ModernSpellBook, ModernMapMarkers)
+        run: |
+          set -e
+          fetch_companion() {
+            local name="$1" url="$2" tmp src
+            tmp=$(mktemp -d)
+            curl -sSL --fail --retry 5 --retry-all-errors -o "$tmp/a.zip" "$url"
+            unzip -q "$tmp/a.zip" -d "$tmp/ext"
+            src=$(find "$tmp/ext" -maxdepth 1 -mindepth 1 -type d | head -n1)
+            rm -rf "app/src/main/assets/wow/addons_1120/$name"
+            cp -r "$src" "app/src/main/assets/wow/addons_1120/$name"
+            rm -rf "app/src/main/assets/wow/addons_1120/$name/screenshots" "app/src/main/assets/wow/addons_1120/$name/README.md"
+            test -f "app/src/main/assets/wow/addons_1120/$name/$name.toc" || { echo "Missing $name.toc"; exit 1; }
+            rm -rf "$tmp"
+          }
+          fetch_companion "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
+          fetch_companion "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
+
       - name: Restore stable debug keystore
         env:
           DEBUG_KEYSTORE_B64: ${{ secrets.CAPYBARA_DEBUG_KEYSTORE_BASE64 }}
@@ -143,7 +161,7 @@ jobs:
             echo "::warning::CAPYBARA_DEBUG_KEYSTORE_BASE64 secret is not set; using an ephemeral debug keystore (upgrades will show signature mismatch -7)."
           fi
 
-      - name: Build ForeverGo Dev APKs (default + com.seayoo.ggd)
+      - name: Build ForeverGo Dev APKs (default + com.seayoo.ggd + Steam community package)
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           mkdir -p dist
@@ -159,32 +177,35 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
 
+          build_one() {
+            local suffix="$1" appid="$2" out extra_args=()
+            if [ -n "$appid" ]; then extra_args+=(-PcapyAppId="$appid"); fi
+            ./gradlew --no-daemon -Pdev \
+              -PforeverGoRepo="${{ github.repository }}" \
+              -PcapyVersionName="$VER_NAME" \
+              -PcapyVersionCode="$CAPY_VER_CODE" \
+              "${extra_args[@]}" \
+              :app:assembleModernDebug
+            out="$BASE_NAME${suffix}-debug.apk"
+            cp app/build/outputs/apk/modern/debug/app-modern-debug.apk "dist/$out"
+            "$AAPT" dump badging "dist/$out" | grep -E "^package:"
+            local expected="app.wowforeverytouch.dev"
+            [ -n "$appid" ] && expected="$appid"
+            "$AAPT" dump badging "dist/$out" | grep -q "package: name='$expected'" || { echo "Wrong package in $out, expected $expected"; exit 1; }
+            "$APKSIGNER" verify --print-certs "dist/$out" | grep -E "Signer #1 certificate SHA-256" || true
+            (cd dist && sha256sum "$out" > "$out.sha256")
+          }
+
           # 1) Default package name: app.wowforeverytouch.dev
-          ./gradlew --no-daemon -Pdev \
-            -PforeverGoRepo="${{ github.repository }}" \
-            -PcapyVersionName="$VER_NAME" \
-            -PcapyVersionCode="$CAPY_VER_CODE" \
-            :app:assembleModernDebug
-          APK_DEFAULT="$BASE_NAME-debug.apk"
-          cp app/build/outputs/apk/modern/debug/app-modern-debug.apk "dist/$APK_DEFAULT"
-          "$AAPT" dump badging "dist/$APK_DEFAULT" | grep -E "^package:" || true
-          "$APKSIGNER" verify --print-certs "dist/$APK_DEFAULT" | grep -E "Signer #1 certificate SHA-256" || true
-          (cd dist && sha256sum "$APK_DEFAULT" > "$APK_DEFAULT.sha256")
-
+          build_one "" ""
           # 2) Custom package name: com.seayoo.ggd
-          ./gradlew --no-daemon -Pdev \
-            -PforeverGoRepo="${{ github.repository }}" \
-            -PcapyVersionName="$VER_NAME" \
-            -PcapyVersionCode="$CAPY_VER_CODE" \
-            -PcapyAppId="com.seayoo.ggd" \
-            :app:assembleModernDebug
-          APK_CUSTOM="$BASE_NAME-com.seayoo.ggd-debug.apk"
-          cp app/build/outputs/apk/modern/debug/app-modern-debug.apk "dist/$APK_CUSTOM"
-          "$AAPT" dump badging "dist/$APK_CUSTOM" | grep -E "^package:" || true
-          "$APKSIGNER" verify --print-certs "dist/$APK_CUSTOM" | grep -E "Signer #1 certificate SHA-256" || true
-          (cd dist && sha256sum "$APK_CUSTOM" > "$APK_CUSTOM.sha256")
+          build_one "-com.seayoo.ggd" "com.seayoo.ggd"
+          # 3) Steam community package name: com.valvesoftware.android.steam.community
+          build_one "-com.valvesoftware.android.steam.community" "com.valvesoftware.android.steam.community"
 
-          (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing)
+          # Plugin zip with all 6 bundled addons (no .dev marker, DragonflightUI excluded so local install is never touched).
+          rm -f app/src/main/assets/wow/addons_1120/*/.dev
+          (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing ModernSpellBook ModernMapMarkers)
           ls -lh dist/
 
       - name: Upload build artifacts
@@ -201,19 +222,21 @@ jobs:
           prerelease: false
           make_latest: "true"
           fail_on_unmatched_files: true
+          files: |
+            dist/ForeverGo-*-debug.apk
+            dist/ForeverGo-*-debug.apk.sha256
+            dist/ForeverGo-addon-${{ env.TAG }}.zip
           body: |
-            面向 **水豚服 / 乌龟服（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配测试版（`-Pdev`），含内置最新 **addon-v29** 插件（目标快捷操作条 + 全部 v28 UI 修复），**同版两个包名**：
-            - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（原来下不带 `com.seayoo.ggd` 后缀的 APK 的用户选这个，**直接覆盖安装，保留数据/设置**）
-            - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（原来下带 `com.seayoo.ggd` 后缀的 APK 的用户选这个，**直接覆盖安装**；切勿换包名，否则会变成两个 App）
+            面向 **水豚服 / 乌龟服（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 的测试版（内置 **addon-v30** 全套 6 个插件），**同版三个包名**：
+            - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（直接覆盖安装，保留数据与设置）
+            - **Steam 社区包名（`com.valvesoftware.android.steam.community`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.valvesoftware.android.steam.community-debug.apk`（新包名独立安装，游戏在公共目录无需重拷，画质/插件设置需重调一次）
+            - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`
 
-            ### 本版变更（`${{ env.TAG }}` — 正常手游平移手感：走时右键、停时左键）
-            1. **推摇杆/自动奔跑自动进入右键跟随**：移动时自动按住右键，滑屏转镜头时**人物跟随镜头转**，且摇杆左右自动变为**左右平移**（1.12 按住右键原生把 A/D 切为平移）；**松开摇杆停下即退回左键**。自动奔跑全程保持跟随。
-            2. **双来源共享右键 + 防误点微移**：推摇杆和滑屏转视角共用右键计数，滑屏手指抬起不会误松摇杆的右键；自动按住右键瞬间带 6 像素微移，停下松开右键**不会误弹 NPC 对话/观察菜单**。
-            3. **轻点/观察/对话分工**：
-               - 单指在空白处拖动：右键 mouselook（人物跟镜头转）；**双指拖动：左键环绕镜头**（只转头看四周，人物朝向不动）；单指轻点：左键选中/点按钮。
-               - **双指轻点 = 右键交互**（对话/拾取/玩家菜单）。
-            4. **目标快捷操作条（内置插件）**：左键轻点选中目标后，目标头像下方出现中文大按钮——玩家 `观察` / `组队` / `交易` / `菜单`，NPC `对话/拾取` / `菜单`。看装备、对话全程点按直达。`/fgbar` 可隐藏/开启。
-            5. 内置 `ForeverGo` 包含 v28 全部修复（Hub 黑屏、任务追踪重叠、任务滑动、小地图中文大按钮）。
+            ### 本版变更（分辨率跟随手机 + 按键位置随分辨率联动 + 插件全内置）
+            1. **分辨率按当前手机分辨率判断**：新增/默认 `自动` 模式直接按手机当前屏幕分辨率与长宽比计算（短边最高 1080，兼容 20:9 等非 16:9 屏幕）；`原生` 用满手机原生像素；`720P / 900P / 1080P` 按手机长宽比等比计算，不再拉伸画面。
+            2. **1.12 分辨率真正生效**：修正 `gxResolution` + `gxWindowed "1"` + `gxMaximize "0"`，并让 X11 根窗口尺寸与 `gxResolution` 完全一致；渲染比例直接缩放实际渲染缓冲，不再依赖 1.12 不认识的 `RenderScale` CVar。画质预设（极速/均衡/精细）在 1.12 只写入有效 CVar。
+            3. **按键位置随分辨率对应**：画面铺满与手机同比例，插件新增监听 `UIParent` 尺寸变化（1.12 分辨率切换时不稳定触发系统事件），分辨率改变后自动重排所有 HUD 按键、滚轮、动作条与窗口锚点。
+            4. **插件整合进 App（每次启动强制覆盖，去掉 `.dev` 拦截）**：内置 `ForeverGo` 四件套 + `ModernSpellBook`（现代法术书）+ `ModernMapMarkers`（地图标记）共 6 个插件，启动时自动同步到游戏 `Interface/AddOns`。**巨龙插件 DragonflightUI-Reforged 完全不动**。
+            5. **任务追踪与小地图**：移除插件自带 `Quests` 任务框，只保留官方任务追踪框并放进支持手指上下滑动的容器；小地图 `地图/组队/战场` 三按钮收在小地图底缘内侧，不挡下方技能。
+            6. **镜头与快捷操作（延续）**：推摇杆/自动奔跑自动进入右键跟随（人物随镜头转、A/D 平移），松开回左键；单指空白拖动转镜头人物跟随、双指拖动只转镜头、双指轻点右键交互；选中目标弹出 `观察/组队/交易/菜单`（NPC 为 `对话/拾取/菜单`）大按钮条。
 
-            ### 安装后注意
-            - 若你之前解压过 `addon-v29` zip 并带 `.dev` 文件，APK 启动不会覆盖它（内容与本版内置一致）；若未装过 `.dev` 包，APK 启动会自动写入本版内置插件。

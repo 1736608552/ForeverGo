@@ -36,14 +36,29 @@ jobs:
           lua5.0 tools/tests/test_compat_1120.lua "$GITHUB_WORKSPACE" capi || rc=1
           exit $rc
 
+      - name: Fetch ModernSpellBook and ModernMapMarkers for bundling
+        run: |
+          set -e
+          fetch_companion() {
+            local name="$1" url="$2" tmp src
+            tmp=$(mktemp -d)
+            curl -sSL --fail --retry 5 --retry-all-errors -o "$tmp/a.zip" "$url"
+            unzip -q "$tmp/a.zip" -d "$tmp/ext"
+            src=$(find "$tmp/ext" -maxdepth 1 -mindepth 1 -type d | head -n1)
+            rm -rf "app/src/main/assets/wow/addons_1120/$name"
+            cp -r "$src" "app/src/main/assets/wow/addons_1120/$name"
+            rm -rf "app/src/main/assets/wow/addons_1120/$name/screenshots" "app/src/main/assets/wow/addons_1120/$name/README.md"
+            test -f "app/src/main/assets/wow/addons_1120/$name/$name.toc" || { echo "Missing $name.toc"; exit 1; }
+            rm -rf "$tmp"
+          }
+          fetch_companion "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
+          fetch_companion "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
+
       - name: Parse-check and package addons_1120
         run: |
           find app/src/main/assets/wow/addons_1120 -name '*.lua' -print0 | xargs -0 -n1 luac5.0 -p
           mkdir -p dist
-          # Ship the .dev hot-update guard inside the zip itself: without it TouchAddonInstaller
-          # overwrites ForeverGo* with the APK's bundled assets on every launch (and deletes extra files).
-          touch app/src/main/assets/wow/addons_1120/ForeverGo/.dev
-          (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing)
+          (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing ModernSpellBook ModernMapMarkers)
           ls -lh dist/
 
       - name: Package DragonflightUI-Reforged Chinese build
@@ -52,32 +67,17 @@ jobs:
           (cd app/src/main/assets/wow/zhCN_addons && zip -qr "$GITHUB_WORKSPACE/dist/DragonflightUI-Reforged-zhCN-$TAG.zip" DragonflightUI-Reforged)
           ls -lh dist/
 
-      # addon-v22: slim FULL-UI to ForeverGo + DragonflightUI-Reforged + ModernSpellBook +
-      # ModernMapMarkers to cut FUSE file count on shared storage. Note: later reports showed
-      # deleting the whole Interface/ directory restores login; culprit is being bisected.
-      - name: Build FULL UI bundle (ForeverGo + DragonflightUI-Reforged + ModernSpellBook + ModernMapMarkers)
+      - name: Build FULL UI bundle (bundled ForeverGo plugins + DragonflightUI-Reforged)
         run: |
           mkdir -p bundle
           cp -r app/src/main/assets/wow/addons_1120/ForeverGo \
                 app/src/main/assets/wow/addons_1120/ForeverGo_Touch \
                 app/src/main/assets/wow/addons_1120/ForeverGo_Controller \
-                app/src/main/assets/wow/addons_1120/ForeverGo_Fishing bundle/
-          fetch_addon() {
-            local name="$1" url="$2" tmp
-            tmp=$(mktemp -d)
-            curl -sSL --fail -o "$tmp/a.zip" "$url"
-            unzip -q "$tmp/a.zip" -d "$tmp/ext"
-            local src
-            src=$(find "$tmp/ext" -maxdepth 1 -mindepth 1 -type d | head -n1)
-            cp -r "$src" "bundle/$name"
-            test -f "bundle/$name/$name.toc" || { echo "Missing $name.toc in bundle/$name"; ls -la "bundle/$name"; exit 1; }
-            rm -rf "$tmp"
-          }
+                app/src/main/assets/wow/addons_1120/ForeverGo_Fishing \
+                app/src/main/assets/wow/addons_1120/ModernSpellBook \
+                app/src/main/assets/wow/addons_1120/ModernMapMarkers bundle/
           cp -r app/src/main/assets/wow/zhCN_addons/DragonflightUI-Reforged bundle/DragonflightUI-Reforged
           test -f bundle/DragonflightUI-Reforged/DragonflightUI-Reforged.toc || { echo "Missing DragonflightUI-Reforged.toc"; exit 1; }
-          fetch_addon "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
-          fetch_addon "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
-          touch bundle/ForeverGo/.dev
           (cd bundle && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-FULL-UI-$TAG.zip" .)
           ls -lh dist/
 
@@ -93,50 +93,10 @@ jobs:
             dist/ForeverGo-FULL-UI-${{ env.TAG }}.zip
             FEATURES_PARITY_zhCN.md
           body: |
-            解压到 `Interface/AddOns/` 覆盖后，在游戏里 `/reload` 或完全杀掉 App 进程重进（已内置 `ForeverGo/.dev` 防打回，无需重装 APK）。
-
-            **addon-v29 新增：目标快捷操作条（解决看装备、NPC 对话、组队、交易不好点的问题）**
-            - 手指轻点一下玩家或 NPC 选中后，目标头像下方会浮出一条金边中文按钮条：
-              - **玩家目标**：`观察`（直接打开对方装备面板，需约10码内）/ `组队` / `交易` / `菜单`（原生右键菜单全功能）。
-              - **NPC / 怪目标**：`对话/拾取`（一键与 NPC 对话或摸目标尸体）/ `菜单`。
-            - 不需要此条时输入 `/fgbar` 可随时隐藏/开启。
-            - **配合新版 APK（alpha.41 起）的镜头手势**（只覆盖本插件 zip 也可单独获得操作条）：
-              - **推摇杆移动/自动奔跑时自动按住右键**：人物跟随镜头方向、左右拨摇杆为平移，松开摇杆停下自动回左键。
-              - 单指在空白处滑动 = 右键转视角（人物跟转）；**双指拖动** = 只转镜头人物不动；轻点一下 = 左键选中目标/点按钮。
-              - **双指轻点 = 右键交互**（第一根手指点在 NPC/玩家/尸体上，双指轻点即可对话/弹菜单/拾取）。
-
-            **包含 addon-v28 全部修复**：触摸设置/Hub 黑屏修复、去掉重叠任务追踪、自带任务列表滑动修复、小地图下方按钮放大中文化、经典一键拾取交互桥接。
-
-            **附件说明：**
-            - `ForeverGo-addon-addon-v29.zip`：轻量插件包（4 个 ForeverGo 文件夹），**无需重装 APK** 只下这个覆盖即可拿到目标操作条。
-            - `DragonflightUI-Reforged-zhCN-addon-v29.zip` / `ForeverGo-FULL-UI-addon-v29.zip`：巨龙单独汉化包 / 整套 UI 整合包（按需下载）。
-            - `FEATURES_PARITY_zhCN.md`：全功能中文对照文档。
-
-
-  bridge:
-    needs: zip
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      TAG: ${{ github.ref_name }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install MinGW i686 cross binutils and packaging tools
-        run: |
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq binutils-mingw-w64-i686 zip curl > /dev/null
-          i686-w64-mingw32-as --version | head -n1
-          i686-w64-mingw32-ld --version | head -n1
-
-      - name: Build and verify ClassicAPI bridge package
-        run: |
-          TAG="${{ env.TAG }}" bash tools/bridge/build_bridge.sh
-
-      - name: Upload bridge zip to the same release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.TAG }}
-          files: |
-            dist/ForeverGo-Interact-Bridge-${{ env.TAG }}.zip
-            FEATURES_PARITY_zhCN.md
+            **addon-v30：插件整合进 App + 官方可滑动任务追踪 + 不动巨龙插件**
+            - 推荐直接安装同版 APK `turtle-v0.1.0-alpha.42`：插件已全部内置进 App，每次启动自动强制同步覆盖（自动清理 `.dev` 拦截），无需手动解压任何 zip。
+            - 只想手动热更插件时，下载本页附件 `ForeverGo-addon-addon-v30.zip`（命名规则 `ForeverGo-addon-` + tag），解压覆盖 `Interface/AddOns/` 内 6 个文件夹：ForeverGo、ForeverGo_Touch、ForeverGo_Controller、ForeverGo_Fishing、ModernSpellBook（现代法术书）、ModernMapMarkers（地图标记）。
+            - **巨龙插件 DragonflightUI-Reforged 完全不动**：不删你本地文件、不改代码、不随 App 覆盖它。
+            - 任务窗口：彻底关闭插件自带的 `Quests` 任务框，只保留**官方任务追踪框**（放在支持手指上下滑动的滚动容器内）。
+            - 小地图 `地图/组队/战场` 三按钮收进小地图底缘内侧，不再遮挡下方技能。
+            - 修复 `/click` 宏解析非法转义导致 CI 语法检查失败的问题；配合 alpha.42 APK 支持按手机分辨率缩放及按键位置随分辨率自动重排。

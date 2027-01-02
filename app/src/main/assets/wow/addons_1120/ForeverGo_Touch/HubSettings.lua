@@ -71,7 +71,7 @@ ns.Hub.AddPage("windows", { title = "窗口/HUD", icon = "Interface\\AddOns\\For
 		{ "窗口", "dockLeft", "oneWindow", "windowScale", "dim", "dimAlpha", "bigClose", "winSideFit", "itemMenu" },
 		{ "哪些窗口停靠在左侧", unpack(WINDOWS) },
 		{ "背包", "bags", "bagScale" },
-		{ "HUD 布局", "hud", "hudTracker", "questBox", "hudMinimap", "hudBuffs", "hudChat", "hudMicroMenu", "hudHideBars", "hudUnitFrames", "hudOneBox" },
+		{ "HUD 布局", "hud", "hudTracker", "hudMinimap", "hudBuffs", "hudChat", "hudMicroMenu", "hudHideBars", "hudUnitFrames", "hudOneBox" },
 		{ "聊天", "chatPreview", "chatPreviewLines" },
 	})
 end })

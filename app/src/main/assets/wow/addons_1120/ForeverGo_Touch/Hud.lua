@@ -865,7 +865,12 @@ local function trackerUpdate(self)
 	else
 		trackerDrag = nil
 	end
-	local frame = ObjectiveTrackerFrame
+	local frame = ObjectiveTrackerFrame or _G.QuestWatchFrame
+	if frame and trackerChild and trackerChild.SetSize and frame.GetHeight then
+		local sc = trackerChild._fgScale or 1
+		trackerChild:SetSize(trackerChild._fgW or 260, math.max((frame:GetHeight() or 0) * sc, trackerChild._fgMinH or 0))
+		if self.GetVerticalScroll and scrollMax then scrollTo(self, self:GetVerticalScroll() or 0) end
+	end
 	local live = ns.On("hud") and ns.On("hudTracker") and not editModeOpen()
 	if live and frame and trackerChild and frame.GetParent and frame:GetParent() ~= trackerChild and not InCombatLockdown() then
 		ns.AfterCombat("hudchrome", applyChrome)
@@ -954,14 +959,10 @@ end
 local function placeTracker(rect)
 	local frame = ObjectiveTrackerFrame or _G.QuestWatchFrame
 	local on = ns.On("hud") and ns.On("hudTracker") and not editModeOpen()
-	local own = on and ns.Quests and (split() or ns.On("questBox")) and ns.Quests.Rect(rect)
-	-- Visible off in our Edit Mode hides the box and keeps Blizzard's tracker parked: the quests go away, not the box's style.
-	local boxed = own and own.h > 0
-	if ns.Quests then ns.Quests.Place(boxed and own or nil) end
-	if boxed and ns.On("questBox") then return parkTracker(frame) end
-	restoreParkedTrackers(false)
-	-- Blizzard's tracker in a box of its own.
-	if boxed then rect = box(own.l, own.t, rect.w, own.h) end
+	local own = false
+	local boxed = false
+	if ns.Quests then ns.Quests.Place(nil) end
+	if on then restoreParkedTrackers(false) end
 	if not on or not frame or rect.h <= 0 then
 		if frame then restoreChrome(frame, true) end
 		if trackerClip and trackerClip.Hide then trackerClip:Hide() end
@@ -979,11 +980,22 @@ local function placeTracker(rect)
 	if clip.Show then clip:Show() end
 	captureChrome(frame)
 	local scale = (ns.Fishing() and rect.w or ns.Dp(TRACKER_W_DP)) / TRACKER_W
-	frame:SetParent(trackerChild)
-	ns.Raw(frame, "SetScale", scale)
-	ns.Raw(frame, "ClearAllPoints")
-	ns.Raw(frame, "SetPoint", "TOPLEFT", trackerChild, "TOPLEFT", 0, 0)
+	pcall(frame.SetParent, frame, trackerChild)
+	pcall(frame.SetScale, frame, scale)
+	pcall(frame.ClearAllPoints, frame)
+	pcall(frame.SetWidth, frame, TRACKER_W)
+	-- DragonflightUI's map.lua overrides QuestWatchFrame.SetPoint with an empty function; UIParent.SetPoint is native.
+	if UIParent and UIParent.SetPoint then
+		if not pcall(UIParent.SetPoint, frame, "TOPLEFT", trackerChild, "TOPLEFT", 0, 0) then
+			ns.Raw(frame, "SetPoint", "TOPLEFT", trackerChild, "TOPLEFT", 0, 0)
+		end
+	else
+		ns.Raw(frame, "SetPoint", "TOPLEFT", trackerChild, "TOPLEFT", 0, 0)
+	end
+	if frame.Show then pcall(frame.Show, frame) end
+	if _G.DFRL_questframe and _G.DFRL_questframe ~= frame then pcall(_G.DFRL_questframe.Hide, _G.DFRL_questframe) end
 	local th = (frame.GetHeight and frame:GetHeight() or 0) * scale
+	trackerChild._fgScale, trackerChild._fgW, trackerChild._fgMinH = scale, rect.w, rect.h
 	if trackerChild.SetSize then trackerChild:SetSize(rect.w, math.max(th, rect.h)) end
 	if clip.GetVerticalScroll then scrollTo(clip, clip:GetVerticalScroll() or 0) end
 end
@@ -1985,7 +1997,7 @@ end
 			local bar = CreateFrame("Frame", "ForeverGoMiniMapBar", UIParent)
 			bar:SetWidth(totalW); bar:SetHeight(bh + 4)
 			bar:SetFrameStrata("MEDIUM"); bar:SetFrameLevel(_G.Minimap:GetFrameLevel() + 10)
-			bar:SetPoint("TOP", _G.Minimap, "BOTTOM", -6, -6)
+			bar:SetPoint("BOTTOM", _G.Minimap, "BOTTOM", 0, 8)
 			bar:EnableMouse(false)
 			local function mkMiniBtn(name, label, ox, tipText, fn)
 				local mb = CreateFrame("Button", name, bar)

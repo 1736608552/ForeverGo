@@ -121,7 +121,10 @@ object GameGraphicsPresets {
     private const val KEY_PENDING_ROOT = "graphics_preset_pending_root"
     private const val KEY_PENDING_SCALE = "render_scale_pending"
     private const val KEY_PENDING_SCALE_ROOT = "render_scale_pending_root"
+    private const val KEY_LEGACY_SCALE = "legacy_render_scale"
     private const val SCALE_LINE = "SET RenderScale "
+
+    private val LEGACY_MANAGED_KEYS = setOf("hwdetect", "farclip", "horizonclip", "shadowlevel", "groundeffectdensity")
 
     /** What a player can pick for the world's own resolution. The interface stays sharp. */
     val RENDER_SCALES = listOf(1f, 0.85f, 0.75f)
@@ -179,14 +182,24 @@ object GameGraphicsPresets {
      * (portal, locale, account list, audio, gxApi, keybinds, etc.) untouched.
      * Drops any CVar managed by another preset so switching Minimum -> Low/Medium clears stale overrides.
      */
-    internal fun applyToConfigLines(existing: List<String>, preset: GraphicsPreset): List<String> {
+    /** Only CVars that exist on 1.12.1; modern graphics* / RenderScale lines do nothing on vanilla. */
+    internal fun legacyCvars(preset: GraphicsPreset): Map<String, String> = linkedMapOf(
+        "hwDetect" to "\"0\"",
+        "farclip" to (preset.cvars["farclip"] ?: "\"800\""),
+        "horizonClip" to (preset.cvars["horizonClip"] ?: "\"800\""),
+        "shadowLevel" to if (preset == GraphicsPreset.MEDIUM) "\"1\"" else "\"0\"",
+        "groundEffectDensity" to (preset.cvars["groundEffectDensity"] ?: "\"16\""),
+    )
+
+    internal fun applyToConfigLines(existing: List<String>, preset: GraphicsPreset, legacy: Boolean = false): List<String> {
         val kept = existing.filterNot { line ->
             val trimmed = line.trim()
             if (!trimmed.startsWith("SET ", ignoreCase = true)) return@filterNot false
             val key = trimmed.substring(4).trimStart().substringBefore(' ').lowercase()
-            key in ALL_MANAGED_KEYS
+            if (legacy) key in LEGACY_MANAGED_KEYS else key in ALL_MANAGED_KEYS
         }
-        return kept + preset.cvars.entries.map { (key, value) -> "SET $key $value" }
+        val cvars = if (legacy) legacyCvars(preset) else preset.cvars
+        return kept + cvars.entries.map { (key, value) -> "SET $key $value" }
     }
 
     /**
@@ -196,8 +209,9 @@ object GameGraphicsPresets {
      */
     fun apply(context: Context, gameRoot: File?, product: WowProduct?, preset: GraphicsPreset, gameRunning: Boolean = false): Result {
         val configWtf = if (gameRoot != null && product != null) File(gameRoot, "${product.flavorDir}/WTF/Config.wtf") else null
+        val legacy = product?.isLegacyVanilla == true
         val queue = gameRunning || configWtf?.isFile != true
-        if (!queue && !writePresetToFile(configWtf!!, preset)) return Result.FAILED
+        if (!queue && !writePresetToFile(configWtf!!, preset, legacy)) return Result.FAILED
 
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_PROMPT_SEEN, true)
@@ -207,6 +221,7 @@ object GameGraphicsPresets {
             // The preset brings its own.
             .remove(KEY_PENDING_SCALE).remove(KEY_PENDING_SCALE_ROOT)
             .apply()
+        if (legacy) saveLegacyScale(context, (preset.cvars["RenderScale"]?.trim('"')?.toFloatOrNull()) ?: 1f)
         return if (queue) Result.QUEUED else Result.APPLIED
     }
 
@@ -218,7 +233,13 @@ object GameGraphicsPresets {
         val configWtf = File(gameRoot, "${product.flavorDir}/WTF/Config.wtf")
         // A preset still waiting would undo it.
         val queue = gameRunning || !configWtf.isFile || pendingPreset(context, gameRoot) != null
-        if (!queue && !rewrite(configWtf) { withScale(it, scale) }) return Result.FAILED
+        if (!queue) {
+            if (product.isLegacyVanilla) {
+                saveLegacyScale(context, scale)
+            } else if (!rewrite(configWtf) { withScale(it, scale) }) {
+                return Result.FAILED
+            }
+        }
 
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
             if (queue) putFloat(KEY_PENDING_SCALE, scale).putString(KEY_PENDING_SCALE_ROOT, gameRoot.path) else remove(KEY_PENDING_SCALE).remove(KEY_PENDING_SCALE_ROOT)
@@ -231,6 +252,9 @@ object GameGraphicsPresets {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getString(KEY_PENDING_SCALE_ROOT, null) == gameRoot.path) return prefs.getFloat(KEY_PENDING_SCALE, 1f)
         val queued = pendingPreset(context, gameRoot)?.cvars?.get("RenderScale")
+        if (product.isLegacyVanilla) {
+            return (queued?.trim('"')?.toFloatOrNull()) ?: prefs.getFloat(KEY_LEGACY_SCALE, 1f)
+        }
         val saved = { File(gameRoot, "${product.flavorDir}/WTF/Config.wtf").readLines().lastOrNull { it.trim().startsWith(SCALE_LINE, ignoreCase = true) }?.substringAfter('"') }
         return (queued ?: runCatching(saved).getOrNull())?.trim('"', ' ')?.toFloatOrNull() ?: 1f
     }
@@ -245,8 +269,11 @@ object GameGraphicsPresets {
         val lines = runCatching { File(gameRoot, "${product.flavorDir}/WTF/Config.wtf").readLines() }.getOrNull() ?: return false
         val saved = lines.map { it.trim().split(Regex("\\s+"), limit = 3) }.filter { it.size == 3 }.associate { (_, key, value) -> key.lowercase() to value.trim('"') }
         // Applying it would drop what only another preset sets.
-        if (preset.cvars.keys.mapTo(HashSet()) { it.lowercase() } != saved.keys.intersect(ALL_MANAGED_KEYS)) return false
-        return preset.cvars.all { (key, value) ->
+        val legacy = product.isLegacyVanilla
+        val wanted = if (legacy) legacyCvars(preset) else preset.cvars
+        val managed = if (legacy) LEGACY_MANAGED_KEYS else ALL_MANAGED_KEYS
+        if (wanted.keys.mapTo(HashSet()) { it.lowercase() } != saved.keys.intersect(managed)) return false
+        return wanted.all { (key, value) ->
             val (now, wanted) = saved[key.lowercase()].orEmpty() to value.trim('"')
             now == wanted || (now.toFloatOrNull() != null && now.toFloatOrNull() == wanted.toFloatOrNull())
         }
@@ -265,17 +292,23 @@ object GameGraphicsPresets {
     fun applyPendingIfAny(context: Context, gameRoot: File, product: WowProduct): Result? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (product == WowProduct.RETAIL) return null
+        val legacy = product.isLegacyVanilla
         val preset = pendingPreset(context, gameRoot)
         val scale = if (prefs.getString(KEY_PENDING_SCALE_ROOT, null) == gameRoot.path) prefs.getFloat(KEY_PENDING_SCALE, 1f) else null
         if (preset == null && scale == null) return null
         val configWtf = File(gameRoot, "${product.flavorDir}/WTF/Config.wtf")
         if (!configWtf.isFile) return Result.FAILED
         if (preset != null) {
-            if (!writePresetToFile(configWtf, preset)) return Result.FAILED
+            if (!writePresetToFile(configWtf, preset, legacy)) return Result.FAILED
+            if (legacy) saveLegacyScale(context, (preset.cvars["RenderScale"]?.trim('"')?.toFloatOrNull()) ?: 1f)
             prefs.edit().remove(KEY_PENDING_PRESET).remove(KEY_PENDING_ROOT).apply()
         }
         if (scale != null) {
-            if (!rewrite(configWtf) { withScale(it, scale) }) return Result.FAILED
+            if (legacy) {
+                saveLegacyScale(context, scale)
+            } else if (!rewrite(configWtf) { withScale(it, scale) }) {
+                return Result.FAILED
+            }
             prefs.edit().remove(KEY_PENDING_SCALE).remove(KEY_PENDING_SCALE_ROOT).apply()
         }
         return Result.APPLIED
@@ -295,7 +328,11 @@ object GameGraphicsPresets {
         }
     }
 
-    private fun writePresetToFile(configWtf: File, preset: GraphicsPreset) = rewrite(configWtf) { applyToConfigLines(it, preset) }
+    private fun writePresetToFile(configWtf: File, preset: GraphicsPreset, legacy: Boolean = false) = rewrite(configWtf) { applyToConfigLines(it, preset, legacy) }
+
+    private fun saveLegacyScale(context: Context, scale: Float) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putFloat(KEY_LEGACY_SCALE, scale).apply()
+    }
 
     /** Through a second file, so a full disk can't leave the player with half a Config.wtf. */
     private fun rewrite(configWtf: File, change: (List<String>) -> List<String>): Boolean {

@@ -385,14 +385,25 @@ internal fun fitScreenSizeToWindow(context: Context, baseSize: String, choice: R
 }
 
 /**
- * The game's screen size for [choice]: the device profile's [profileSize] (Automatic) or a fixed size,
- * reshaped to the window's aspect ratio, or the window's own size (Native), always landscape.
+ * The game's screen size for [choice], matched to the phone's current landscape aspect ratio:
+ * [RenderSize.NATIVE] is the phone's exact pixels; [RenderSize.AUTO] follows the phone resolution (short edge capped at 1080);
+ * 720p/900p/1080p keep their vertical height and widen/narrow to the phone's aspect ratio so the picture never stretches.
  */
 internal fun renderSize(choice: RenderSize, profileSize: String, windowWidth: Int, windowHeight: Int): String {
-    if (choice == RenderSize.NATIVE && windowWidth > 0 && windowHeight > 0) {
-        return "${maxOf(windowWidth, windowHeight) / 2 * 2}x${minOf(windowWidth, windowHeight) / 2 * 2}"
+    val landscapeW = maxOf(windowWidth, windowHeight)
+    val landscapeH = minOf(windowWidth, windowHeight)
+    if (landscapeW <= 0 || landscapeH <= 0) {
+        return if (choice == RenderSize.AUTO) fitScreenSize(profileSize, landscapeW, landscapeH) else (choice.size ?: profileSize)
     }
-    return fitScreenSize(choice.size ?: profileSize, windowWidth, windowHeight)
+    if (choice == RenderSize.NATIVE) return "${landscapeW / 2 * 2}x${landscapeH / 2 * 2}"
+    val aspect = landscapeW.toFloat() / landscapeH
+    val targetH = when (choice) {
+        RenderSize.AUTO -> minOf(landscapeH, 1080)
+        else -> (choice.size?.substringAfter('x')?.toIntOrNull() ?: 720)
+    }
+    val h = targetH / 2 * 2
+    val w = ((h * aspect) / 2f).roundToInt() * 2
+    return "${w}x${h}"
 }
 
 /**
@@ -459,6 +470,7 @@ internal suspend fun prepareLaunch(
     if (product != WowProduct.CLASSIC_ERA && !product.isLegacyVanilla) {
         check(File(gameRoot, BUILD_INFO).exists()) { "Missing $BUILD_INFO in $gameRoot. Copy it from your WoW install." }
     }
+    var legacyX11Size = screenSize
     val touch = product.supportsTouch
     val wasTouch = TouchModes.lastLaunchWasTouch(context)
     // Touch mode moves through the virtual pad's analog stick, which WoW only reads with gamepad input on.
@@ -474,17 +486,37 @@ internal suspend fun prepareLaunch(
             app.gamenative.wow.LayoutBackup.backup(context, flavorDir)
         } else {
             BattleNetSignIn.load(context)?.let { BattleNetSignIn.ensureTurtleAccountName(gameRoot, it.email) }
-            // Keep Config.wtf gxResolution aligned with the X11 render buffer so 1.12.1 Line.lua / BeaconReader match 1:1.
-            val startRes = GameScreen.startSize(context, screenSize)
+            // 1.12 has no RenderScale CVar: render scale scales the actual render buffer (X11 screen + gxResolution together).
+            // X11 root size and gxResolution MUST match in a non-maximized window, otherwise WoW letterboxes or scales its UI
+            // against the X11 root and touch buttons / addon HUD rects drift away from the game picture.
+            val cfg = File(flavorDir, "WTF/Config.wtf")
+            cfg.parentFile?.mkdirs()
+            if (!cfg.isFile) cfg.writeText("")
+            if (app.gamenative.wow.GameGraphicsPresets.applyPendingIfAny(context, gameRoot, product) == app.gamenative.wow.GameGraphicsPresets.Result.FAILED) {
+                app.gamenative.ui.util.SnackbarManager.show(context.getString(R.string.fw_preset_failed))
+            }
+            val scale = app.gamenative.wow.GameGraphicsPresets.renderScale(context, gameRoot, product)
+            // Use phone-fitted screenSize directly (not GameScreen.startSize's square fishing/pad canvas) so aspect == phone aspect.
+            val startRes = app.gamenative.wow.product.scaledRenderSize(screenSize, scale)
+            legacyX11Size = startRes
             if (startRes.matches(Regex("\\d+x\\d+"))) {
-                val cfg = File(flavorDir, "WTF/Config.wtf")
-                if (cfg.isFile) {
-                    val lines = cfg.readLines().toMutableList()
-                    val idx = lines.indexOfFirst { it.trimStart().startsWith("SET gxResolution ", ignoreCase = true) }
-                    val entry = "SET gxResolution \"$startRes\""
-                    if (idx >= 0) lines[idx] = entry else lines.add(entry)
-                    cfg.writeText(lines.joinToString("\n", postfix = "\n"))
+                val kept = cfg.readLines().filterNot {
+                    val t = it.trimStart()
+                    t.startsWith("SET gxResolution ", ignoreCase = true) ||
+                        t.startsWith("SET gxWindowedResolution ", ignoreCase = true) ||
+                        t.startsWith("SET gxFullscreenResolution ", ignoreCase = true) ||
+                        t.startsWith("SET gxMaximize ", ignoreCase = true) ||
+                        t.startsWith("SET gxWindowed ", ignoreCase = true) ||
+                        t.startsWith("SET RenderScale ", ignoreCase = true)
                 }
+                val updated = kept + listOf(
+                    "SET gxResolution \"$startRes\"",
+                    "SET gxWindowedResolution \"$startRes\"",
+                    "SET gxFullscreenResolution \"$startRes\"",
+                    "SET gxWindowed \"1\"",
+                    "SET gxMaximize \"0\"",
+                )
+                cfg.writeText(updated.joinToString("\n", postfix = "\n"))
             }
         }
         TouchAddonInstaller.sync(context, gameRoot, product, touch)
@@ -578,7 +610,8 @@ internal suspend fun prepareLaunch(
         val driverVersion = log.driverVersion(context, plan.driver)
         log.launch("driver=${plan.driver} driverVersion=$driverVersion proton=$usedProton dxvk=$usedDxvk")
     }
-    val config = containerConfig(gameRoot, product, plan, screenSize, GameMicrophone.opensAtLaunch(context))
+    val x11Size = if (product.isLegacyVanilla) legacyX11Size else screenSize
+    val config = containerConfig(gameRoot, product, plan, x11Size, GameMicrophone.opensAtLaunch(context))
     val effectiveSummary = plan.summary.replace("dxvk=${plan.dxvk}", "dxvk=$usedDxvk")
     val graphicsSummary = "profile=${gpu.label} chosenWrapper=$wrapper chosenDriver=${selectedDriver ?: "Automatic"} requested=${requested.driver} " +
         "archive=${app.gamenative.wow.WrapperArchive.forSelection(plan.wrapper)?.asset} $effectiveSummary config=${plan.config} env=[${config.optString("envVars")}]"

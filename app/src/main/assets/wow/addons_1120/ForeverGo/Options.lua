@@ -37,7 +37,6 @@ local ROWS = {
 	{ header = "游戏 HUD" },
 	check("hud", "使用触控 HUD 布局"),
 	check("hudTracker", "移动任务追踪框"),
-	check("questBox", "使用 ForeverGo 任务追踪框"),
 	check("hudMinimap", "移动小地图"),
 	check("hudBuffs", "移动增益与减益图标"),
 	check("hudChat", "移动聊天框"),

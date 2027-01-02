@@ -2,7 +2,7 @@ package app.gamenative.wow.product
 
 import android.content.Context
 
-/** The game's resolution, chosen in Settings. [AUTO] keeps the device profile's size; [DEFAULT] until one is picked. */
+/** The game's resolution, chosen in Settings. [AUTO] follows the phone's resolution/aspect (short side capped at 1080); [DEFAULT] until one is picked. */
 enum class RenderSize(val key: String, val label: String, val size: String?) {
     AUTO("auto", "Automatic", null),
     P720("720", "720p", "1280x720"),
@@ -12,11 +12,24 @@ enum class RenderSize(val key: String, val label: String, val size: String?) {
     ;
 
     companion object {
-        /** 720p until the player picks a size: the 1080p some profiles use is harder on the device than most expect. */
-        val DEFAULT = P720
+        /** Follow the current phone's resolution and aspect ratio until the player picks a fixed size. */
+        val DEFAULT = AUTO
 
         fun fromKey(key: String?): RenderSize = entries.firstOrNull { it.key == key } ?: DEFAULT
     }
+}
+
+/** Scales a WxH render size by [scale] (rounded to even pixels); 1.0 or non-finite returns [size] unchanged. */
+fun scaledRenderSize(size: String, scale: Float): String {
+    if (scale == 1f || scale.isNaN() || scale <= 0f) return size
+    val parts = size.split('x')
+    if (parts.size != 2) return size
+    val w = (parts[0].toIntOrNull() ?: return size) * scale
+    val h = (parts[1].toIntOrNull() ?: return size) * scale
+    val wi = (w / 2f).toInt() * 2
+    val hi = (h / 2f).toInt() * 2
+    if (wi <= 0 || hi <= 0) return size
+    return "${wi}x$hi"
 }
 
 /** The chosen [RenderSize], saved in SharedPreferences. */
