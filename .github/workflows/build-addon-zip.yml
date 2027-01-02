@@ -36,7 +36,7 @@ jobs:
           lua5.0 tools/tests/test_compat_1120.lua "$GITHUB_WORKSPACE" capi || rc=1
           exit $rc
 
-      - name: Fetch ModernSpellBook and ModernMapMarkers for bundling
+      - name: Fetch ModernSpellBook, ModernMapMarkers and Bagnon for bundling
         run: |
           set -e
           fetch_companion() {
@@ -53,12 +53,13 @@ jobs:
           }
           fetch_companion "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
           fetch_companion "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
+          fetch_companion "Bagnon" "https://codeload.github.com/McPewPew/Bagnon/zip/refs/heads/master"
 
       - name: Parse-check and package addons_1120
         run: |
           find app/src/main/assets/wow/addons_1120 -name '*.lua' -print0 | xargs -0 -n1 luac5.0 -p
           mkdir -p dist
-          (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing ModernSpellBook ModernMapMarkers)
+          (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing ModernSpellBook ModernMapMarkers Bagnon)
           ls -lh dist/
 
       - name: Package DragonflightUI-Reforged Chinese build
@@ -75,7 +76,8 @@ jobs:
                 app/src/main/assets/wow/addons_1120/ForeverGo_Controller \
                 app/src/main/assets/wow/addons_1120/ForeverGo_Fishing \
                 app/src/main/assets/wow/addons_1120/ModernSpellBook \
-                app/src/main/assets/wow/addons_1120/ModernMapMarkers bundle/
+                app/src/main/assets/wow/addons_1120/ModernMapMarkers \
+                app/src/main/assets/wow/addons_1120/Bagnon bundle/
           cp -r app/src/main/assets/wow/zhCN_addons/DragonflightUI-Reforged bundle/DragonflightUI-Reforged
           test -f bundle/DragonflightUI-Reforged/DragonflightUI-Reforged.toc || { echo "Missing DragonflightUI-Reforged.toc"; exit 1; }
           (cd bundle && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-FULL-UI-$TAG.zip" .)
@@ -93,10 +95,13 @@ jobs:
             dist/ForeverGo-FULL-UI-${{ env.TAG }}.zip
             FEATURES_PARITY_zhCN.md
           body: |
-            **addon-v30：插件整合进 App + 官方可滑动任务追踪 + 不动巨龙插件**
-            - 推荐直接安装同版 APK `turtle-v0.1.0-alpha.42`：插件已全部内置进 App，每次启动自动强制同步覆盖（自动清理 `.dev` 拦截），无需手动解压任何 zip。
-            - 只想手动热更插件时，下载本页附件 `ForeverGo-addon-addon-v30.zip`（命名规则 `ForeverGo-addon-` + tag），解压覆盖 `Interface/AddOns/` 内 6 个文件夹：ForeverGo、ForeverGo_Touch、ForeverGo_Controller、ForeverGo_Fishing、ModernSpellBook（现代法术书）、ModernMapMarkers（地图标记）。
-            - **巨龙插件 DragonflightUI-Reforged 完全不动**：不删你本地文件、不改代码、不随 App 覆盖它。
-            - 任务窗口：彻底关闭插件自带的 `Quests` 任务框，只保留**官方任务追踪框**（放在支持手指上下滑动的滚动容器内）。
-            - 小地图 `地图/组队/战场` 三按钮收进小地图底缘内侧，不再遮挡下方技能。
-            - 修复 `/click` 宏解析非法转义导致 CI 语法检查失败的问题；配合 alpha.42 APK 支持按手机分辨率缩放及按键位置随分辨率自动重排。
+            **addon-v32：内置合并背包 + UI 修复包（配合 turtle-v0.1.0-alpha.44）**
+            - 推荐直接安装同版 APK `turtle-v0.1.0-alpha.44`：插件已全部内置进 App，每次启动自动强制同步覆盖（自动清理 `.dev` 拦截），无需手动解压任何 zip。
+            - 只想手动热更插件时，下载本页附件 `ForeverGo-addon-addon-v32.zip`（命名规则 `ForeverGo-addon-` + tag），解压覆盖 `Interface/AddOns/` 内 7 个文件夹：ForeverGo、ForeverGo_Touch、ForeverGo_Controller、ForeverGo_Fishing、ModernSpellBook（现代法术书）、ModernMapMarkers（地图标记）、Bagnon（合并背包）。
+            - **新增 Bagnon 合并背包（Turtle 版，中文）**：把行囊和 4 个背包合成一个窗口，自带背包槽条；ForeverGo 触控背包按钮/停靠/缩放已适配合并窗口。
+            - **巨龙插件**：本页另附 `DragonflightUI-Reforged-zhCN-addon-v32.zip` 汉化版与 `ForeverGo-FULL-UI-addon-v32.zip` 全家桶；APK 安装时会自动释放汉化版（不覆盖你同版本文件），插件热更包不包含它。
+            - **镜头操作按原版规格**：不走路时单指拖动镜头 = 左键；走路/自动奔跑时 = 右键，并消除了镜头乱晃与左右移动断断续续。
+            - **1.12 滚动修复**：法术书/设置中心/按钮栏/任务列表/背包整理列表滚动到头卡住的问題修复（1.12 无 UpdateScrollChildRect，需手动刷新滚动范围）。
+            - **技能图标不再误变暗**：修复 1.12 无 IsUsableSpell 时按图标猜动作槽导致大量可用技能被误染成灰色/暗蓝的问题。
+            - **pfQuest 任务框隐藏**：自动隐藏屏幕中间的 pfQuest 任务追踪框（`? [等级] 任务 (百分比)`），保留地图标点；左上角恢复 ForeverGo 带框任务追踪。
+            - 小地图 `地图/组队/战场` 三按钮收进小地图底缘内侧；任务窗口保留可手指上下滑动的官方任务追踪容器。
