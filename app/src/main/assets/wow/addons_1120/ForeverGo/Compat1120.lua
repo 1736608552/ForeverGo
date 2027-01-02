@@ -521,7 +521,13 @@ if not RegisterStateDriver then
 		local r = GetNumRaidMembers and GetNumRaidMembers() or 0
 		return p > 0 or r > 0
 	end
+	local function fgNormUnit(u)
+		if u == "softenemy" or u == "softfriend" or u == "softinteract" or u == "softtarget" then return "target" end
+		return u
+	end
+	_fg_normCondUnit = fgNormUnit
 	local function fgCondToken(token, unit)
+		unit = fgNormUnit(unit) or "target"
 		if token == "combat" then return fgInCombat()
 		elseif token == "nocombat" then return not fgInCombat()
 		elseif token == "pet" then return fgPetAlive()
@@ -572,7 +578,7 @@ if not RegisterStateDriver then
 		-- Resolve @unit first so [harm,@mouseover] and [@mouseover,harm] both apply harm to mouseover.
 		for tok in string.gfind(group, "[^,]+") do
 			tok = string.gsub(tok, "^%s*(.-)%s*$", "%1")
-			if string.sub(tok, 1, 1) == "@" and string.len(tok) > 1 then u = string.sub(tok, 2) end
+			if string.sub(tok, 1, 1) == "@" and string.len(tok) > 1 then u = fgNormUnit(string.sub(tok, 2)) end
 		end
 		for tok in string.gfind(group, "[^,]+") do
 			tok = string.gsub(tok, "^%s*(.-)%s*$", "%1")
@@ -837,50 +843,87 @@ local function _fg_ensureInteractProxy()
 	return btn
 end
 
+-- Bindings.xml in ForeverGo/ registers this native 1.12 binding command. Unlike CLICK bindings on a
+-- hidden proxy frame, a named <Binding> runs its Lua body directly on the hardware key press.
+if _G then
+	_G.BINDING_HEADER_FOREVERGO = "ForeverGo"
+	_G.BINDING_NAME_FOREVERGO_INTERACT = "ForeverGo 交互 / 拾取"
+end
+
+_fg_hasInteractBackend = function()
+	if type(InteractUnit) == "function" and UnitExists and UnitExists("target") then return true end
+	if type(InteractNearest) == "function" then return true end
+	if type(UnitXP) == "function" then
+		local ok, r = pcall(UnitXP, "interact", 1)
+		if ok and r ~= nil and r ~= false then return true end
+	end
+	return false
+end
+
 _fg_performInteract = function(force)
 	local now = GetTime and GetTime() or 0
 	if not force and (now - _fg_lastInteractAt) < 0.35 then return false end
-	_fg_lastInteractAt = now
-	-- If a loot window is already open, a second Use tap loots all slots like the Interact client mod does.
+	-- If a loot window is already open, tapping Use loots every slot directly (pure 1.12, always works).
 	if type(GetNumLootItems) == "function" and type(LootSlot) == "function" then
 		local ok, n = pcall(GetNumLootItems)
 		if ok and type(n) == "number" and n > 0 then
+			_fg_lastInteractAt = now
 			local i
 			for i = n, 1, -1 do pcall(LootSlot, i) end
 			return true
 		end
 	end
+	-- ClassicAPI (InteractUnit) or Interact.dll (InteractNearest) or UnitXP_SP3 interact:
+	-- these drive real engine interaction with the target/nearest unit from Lua without cursor position.
 	if type(InteractUnit) == "function" and UnitExists and UnitExists("target") then
 		local ok = pcall(InteractUnit, "target")
-		if ok then return true end
+		if ok then _fg_lastInteractAt = now; return true end
 	end
 	if type(InteractNearest) == "function" then
 		local ok = pcall(InteractNearest, 1)
-		if ok then return true end
+		if ok then _fg_lastInteractAt = now; return true end
 	end
 	if type(UnitXP) == "function" then
-		-- Only some UnitXP forks implement "interact"; they return a truthy value on success.
 		local ok, r = pcall(UnitXP, "interact", 1)
-		if ok and r ~= nil and r ~= false then return true end
+		if ok and r ~= nil and r ~= false then _fg_lastInteractAt = now; return true end
 	end
-	-- Pure 1.12 fallback: engine right-click action at the current cursor position.
-	if type(TurnOrActionStart) == "function" and type(TurnOrActionStop) == "function" then
-		local ok = pcall(TurnOrActionStart)
-		if ok then pcall(TurnOrActionStop); return true end
+	-- Pure 1.12 without an interaction DLL has no Lua "interact with unit" API: TurnOrAction here would
+	-- right-click the parked (0,0) cursor or spin the camera, and Start+Stop in the same frame is dropped.
+	-- Tell the player the working native gesture (throttled so rapid taps never spam chat).
+	_fg_lastInteractAt = now
+	local nowHint = GetTime and GetTime() or 0
+	if nowHint - (rawget(_G, "_fg_lastInteractHintAt") or -100) > 6 then
+		rawset(_G, "_fg_lastInteractHintAt", nowHint)
+		_fg_print("|cffffd100拾取/交互：|r请直接在屏幕上|cffffffff长按尸体或目标约0.5秒|r触发原生右键（已同步开启自动拾取，可自动进包）；若拾取窗口已打开，再点主按钮即可一键全拿。")
 	end
 	return false
 end
 
--- Never trust 1.12's SetBinding accepting the literal string "INTERACTTARGET": without ClassicAPI splicing that binding into
--- the engine's dispatch table, the key would silently do nothing. Always route through our Lua proxy button, which then
--- dispatches to InteractUnit (ClassicAPI), InteractNearest (Interact.dll), UnitXP interact, or the 1.12 right-click fallback.
-local function _fg_interactActionForKey()
-	if _fg_ensureInteractProxy() then
-		_fg_nativeInteract = false
-		return "CLICK ForeverGoInteractProxy:LeftButton"
+if type(CreateFrame) == "function" then
+	local ok, alFrame = pcall(CreateFrame, "Frame", "ForeverGoAutoLootSyncFrame")
+	if ok and alFrame and alFrame.RegisterEvent then
+		alFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+		alFrame:SetScript("OnEvent", function()
+			if event ~= "PLAYER_ENTERING_WORLD" and event ~= nil then return end
+			if SetCVar and GetCVar then
+				local cur = GetCVar("autoLootDefault")
+				-- Default auto-loot on for long-press right-click pickup unless the user explicitly turned it off in Hub settings.
+				local want = (cur ~= "0" and cur ~= "1") and "1" or cur
+				local ui = _G.ForeverGoUI
+				if ui and type(ui.Get) == "function" then
+					local ok2, v = pcall(ui.Get, "autoLoot")
+					if ok2 and v ~= nil then want = v and "1" or "0" end
+				end
+				if want and want ~= cur then pcall(SetCVar, "autoLootDefault", want) end
+			end
+		end)
 	end
-	_fg_nativeInteract = true
-	return "INTERACTTARGET"
+end
+
+local function _fg_interactActionForKey()
+	_fg_ensureInteractProxy()
+	_fg_nativeInteract = false
+	return "FOREVERGO_INTERACT"
 end
 
 local function _fg_setInteractBinding(owner, key)
@@ -913,11 +956,14 @@ SlashCmdList.FGINTERACT = function(msg)
 		_fg_print("CanLootUnit(SuperWoW): " .. (type(CanLootUnit) == "function" and "有" or "无")
 			.. "  UnitNameplate(SuperWoW): " .. (type(UnitNameplate) == "function" and "有" or "无")
 			.. "  SpellInfo(SuperWoW): " .. (type(SpellInfo) == "function" and "有" or "无"))
-		_fg_print("原生 INTERACTTARGET 绑定: " .. (_fg_nativeInteract == true and "支持" or (_fg_nativeInteract == false and "不支持(已走 CLICK 代理)" or "未探测")))
+		local al = GetCVar and GetCVar("autoLootDefault") or "?"
+		_fg_print("交互触发方式: " .. (_fg_hasInteractBackend and _fg_hasInteractBackend() and "DLL/UnitXP 一键交互" or "纯 1.12 原生长按右键 + 自动拾取(autoLootDefault=" .. tostring(al) .. ")"))
 		_fg_print("Use键 CTRL-SHIFT-F1 当前绑定: " .. tostring(GetBindingAction and GetBindingAction("CTRL-SHIFT-F1") or "?"))
 		return
 	end
-	_fg_performInteract(true)
+	if not _fg_performInteract(true) then
+		_fg_print("未装交互DLL：请直接在屏幕上长按尸体/目标约0.5秒（原生右键拾取）。")
+	end
 end
 if not ClearOverrideBindings then
 	ClearOverrideBindings = function(owner) _fg_clearBindings(owner) end
@@ -1852,6 +1898,39 @@ if _orig_CreateFrame then
 	end
 end
 
+local function _fg_isAutoAttacking()
+	if type(IsCurrentAction) == "function" and type(_fg_attackSlot) == "function" then
+		local sl = _fg_attackSlot()
+		if sl then
+			local ok, cur = pcall(IsCurrentAction, sl)
+			if ok and type(cur) == "boolean" then _fg_auto_attacking = cur; return cur end
+		end
+	end
+	return _fg_auto_attacking and true or false
+end
+
+-- Cast exact spellbook slot on 1.12 (exact rank, native rank handling), resolving cursor targeting cleanly.
+local function _fg_castSlot(idx, unit)
+	if type(CastSpell) ~= "function" or not idx then return false end
+	local ok = pcall(CastSpell, idx, BOOKTYPE_SPELL or "spell")
+	if not ok then return false end
+	if type(SpellIsTargeting) == "function" and SpellIsTargeting() then
+		local tu = unit or "target"
+		if tu == "self" then tu = "player" end
+		if UnitExists and UnitExists(tu) and type(SpellTargetUnit) == "function" then pcall(SpellTargetUnit, tu) end
+		if SpellIsTargeting() and type(SpellCancelTargeting) == "function" then pcall(SpellCancelTargeting) end
+	end
+	return true
+end
+
+local function _fg_castAttack(unit)
+	if type(AttackTarget) ~= "function" then return end
+	if not (UnitExists and UnitExists("target")) and TargetNearestEnemy then pcall(TargetNearestEnemy) end
+	if _fg_isAutoAttacking() then return end
+	pcall(AttackTarget)
+	_fg_auto_attacking = true
+end
+
 -- Resolve macro options like "[@target,harm] Fireball; [help] Lesser Heal; Fireball" on Lua 5.0.
 -- Returns action string, unit override (from last @unit token, nil if none).
 local function _fg_resolveMacroOpt(text)
@@ -1874,7 +1953,7 @@ local function _fg_resolveMacroOpt(text)
 				local tok
 				for tok in string.gfind(group, "[^,]+") do
 					tok = string.gsub(tok, "^%s*(.-)%s*$", "%1")
-					if string.sub(tok, 1, 1) == "@" then unit = string.sub(tok, 2) end
+					if string.sub(tok, 1, 1) == "@" then unit = _fg_normCondUnit and _fg_normCondUnit(string.sub(tok, 2)) or string.sub(tok, 2) end
 				end
 				if not pass then ok = false end
 			end
@@ -2005,15 +2084,16 @@ local function _fg_run_macro_lines(txt)
 		elseif string.find(line, "^/run%s+") or string.find(line, "^/script%s+") then
 			if type(RunScript) == "function" then pcall(RunScript, string.gsub(line, "^%S+%s+", "")) end
 		elseif string.find(line, "^/targetenemy") and TargetNearestEnemy then
-			if string.find(line, "noexists", 1, true) then
-				if not (UnitExists and UnitExists("target")) then
-					pcall(TargetNearestEnemy)
-					if UnitExists and not UnitExists("target") then pcall(TargetNearestEnemy, 1) end
-				end
-			else
+			local pass = true
+			local cond = string.gsub(line, "^/targetenemy", "")
+			local grp
+			for grp in string.gfind(cond, "%[([^%]]*)%]") do
+				if _fg_evalCondGroup and not _fg_evalCondGroup(grp, "target") then pass = false end
+			end
+			if pass then
 				local hadTarget = UnitExists and UnitExists("target")
 				pcall(TargetNearestEnemy)
-				if not hadTarget and UnitExists and not UnitExists("target") then pcall(TargetNearestEnemy, 1) end
+				if (not hadTarget or string.find(cond, "noexists", 1, true)) and UnitExists and not UnitExists("target") then pcall(TargetNearestEnemy, 1) end
 			end
 		elseif string.find(line, "^/targetfriend") and TargetNearestFriend then
 			pcall(TargetNearestFriend)
@@ -2025,13 +2105,20 @@ local function _fg_run_macro_lines(txt)
 		elseif string.find(line, "^/assist") and AssistUnit then
 			pcall(AssistUnit, "target")
 		elseif string.find(line, "^/startattack") and AttackTarget then
-			if not _fg_auto_attacking then
+			local pass = true
+			local cond = string.gsub(line, "^/startattack", "")
+			local grp
+			for grp in string.gfind(cond, "%[([^%]]*)%]") do
+				if _fg_evalCondGroup and not _fg_evalCondGroup(grp, "target") then pass = false end
+			end
+			if pass and not _fg_isAutoAttacking() then
 				if UnitExists and UnitExists("target") and UnitCanAttack and UnitCanAttack("player", "target") and not (UnitIsDead and UnitIsDead("target")) then
 					pcall(AttackTarget)
+					_fg_auto_attacking = true
 				end
 			end
 		elseif string.find(line, "^/stopattack") then
-			if _fg_auto_attacking and AttackTarget then pcall(AttackTarget) end
+			if _fg_isAutoAttacking() and AttackTarget then pcall(AttackTarget); _fg_auto_attacking = false end
 		elseif string.find(line, "^/stopcasting") and SpellStopCasting then
 			pcall(SpellStopCasting)
 		elseif string.find(line, "^/stopspelltarget") and SpellStopTargeting then
@@ -2071,9 +2158,17 @@ local function _fg_exec_secure(btn)
 	local t = attr("type") or attr("type1")
 	if t == "spell" then
 		local sp = attr("spell") or attr("spell1")
-		local name = _fg_spellCastLabel(sp)
-		if name and CastSpellByName then
-			_fg_castByName(name, attr("unit") or attr("unit1"))
+		local u = attr("unit") or attr("unit1")
+		if sp == 6603 or sp == "6603" or sp == "Attack" or sp == "攻击" then
+			_fg_castAttack(u)
+		else
+			-- ForeverGo stores spellbook slot indices in spell attributes (from C_SpellBook shim):
+			-- casting by native slot guarantees exact rank without localized "(等级 N)" string parsing.
+			local idx = (type(sp) == "number" or type(sp) == "string") and _fg_spellbookIndex(sp) or nil
+			if not (idx and _fg_castSlot(idx, u)) then
+				local name = _fg_spellCastLabel(sp)
+				if name then _fg_castByName(name, u) end
+			end
 		end
 	elseif t == "item" then
 		_fg_useItemValue(attr("item") or attr("item1"))

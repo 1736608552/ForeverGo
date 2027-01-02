@@ -259,6 +259,15 @@ ns.Listen("FWT_SETTING", function(key) if key == "questSteps" then paint() end e
 
 -- The tap: the main button's macro is cleared for this click only (out of combat), so a step never also attacks or targets.
 local main, cleared, prior = ns.Wheel.main, false, nil
+local function syncAutoLootCVar()
+	if not SetCVar then return end
+	local on = ns.Get("autoLoot")
+	if on == nil then on = true end
+	pcall(SetCVar, "autoLootDefault", on and "1" or "0")
+end
+ns.Listen("FWT_SETTING", function(key) if key == "autoLoot" then syncAutoLootCVar() end end)
+ns.Listen("FWT_READY", syncAutoLootCVar)
+syncAutoLootCVar()
 if main.HookScript then
 	main:HookScript("PreClick", function(self)
 		if InCombatLockdown() then return end

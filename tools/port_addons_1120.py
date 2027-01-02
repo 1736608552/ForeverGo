@@ -1020,11 +1020,6 @@ end)'''
             1,
         )
         text = text.replace(
-            'scrim:SetWidth(width / RAIL.fade)',
-            'scrim:SetWidth(width)',
-            1,
-        )
-        text = text.replace(
             '\t\tif id == "forevergo" and ns.Hub then ns.Hub.Open()',
             '\t\tif moved then return end\n\t\tif id == "forevergo" and ns.Hub then ns.Hub.Open()',
             1,
@@ -1055,86 +1050,155 @@ end)'''
             '\t\t\t\tToggleSpellBook(BOOKTYPE_SPELL or "spell")',
             1,
         )
+        # v25: plain fixed-scale rail entries (no Dock magnification, no slide anchor mutation).
+        # On WoW 1.12.1 ScrollFrame does not clip children to its rect, so entries outside the viewport
+        # are explicitly Shown/Hidden from pure layout arithmetic (never from GetTop()).
         text = text.replace(
-            'scroll:SetScript("OnUpdate", function(_, elapsed)\n'
-            '\tif InCombatLockdown() then return end\n'
-            '\n'
-            '\tlocal down = IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false\n'
-            '\tlocal x, y = cursor()\n'
-            '\tif lift then return trackLift(down, x, y, elapsed) end\n'
-            '\n'
-            '\tapi.RailTrack(down, scroll:IsMouseOver(), y)\n'
-            'end)',
-            '-- 1.12.1 real touch scroll + inertial slide-in animation (IsMouseButtonDown always returns false on 1.12.1).\n'
-            'local _fg_railDown, _fg_slideT = false, 1\n'
-            'scroll:EnableMouseWheel(true)\n'
-            'scroll:SetScript("OnMouseWheel", function(_, delta)\n'
-            '\tapi.RailScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * ns.Dp(RAIL.size + RAIL.gap))\n'
-            'end)\n'
-            'scroll:SetScript("OnMouseDown", function(_, btn)\n'
-            '\tif btn == "LeftButton" then _fg_railDown = true end\n'
-            'end)\n'
-            'scroll:SetScript("OnMouseUp", function(_, btn)\n'
-            '\tif btn == "LeftButton" then _fg_railDown = false end\n'
-            'end)\n'
-            'scroll:SetScript("OnUpdate", function(_, elapsed)\n'
-            '\tif InCombatLockdown() then return end\n'
-            '\tif _fg_slideT < 1 then\n'
-            '\t\t_fg_slideT = math.min(1, _fg_slideT + (elapsed or 0) / 0.16)\n'
-            '\t\tlocal ease = 1 - (1 - _fg_slideT) * (1 - _fg_slideT)\n'
-            '\t\tlocal xOff = ns.Dp(48) * (1 - ease)\n'
-            '\t\tlocal step = ns.Dp(RAIL.size + RAIL.gap)\n'
-            '\t\tfor i, id in ipairs(shownIds) do\n'
-            '\t\t\tlocal b = railEntries[id]\n'
-            '\t\t\tif b then\n'
-            '\t\t\t\tb:ClearAllPoints()\n'
-            '\t\t\t\tb:SetPoint("TOPRIGHT", child, "TOPRIGHT", xOff, -(i - 1) * step)\n'
-            '\t\t\t\tb:SetAlpha(0.25 + 0.75 * ease)\n'
-            '\t\t\tend\n'
-            '\t\tend\n'
-            '\tend\n'
-            '\tlocal x, y = cursor()\n'
-            '\tif lift then return trackLift(_fg_railDown, x, y, elapsed) end\n'
-            '\tapi.RailTrack(_fg_railDown, scroll:IsMouseOver(), y)\n'
-            '\t-- Dock-style magnification while rail is open: items near vertical center scale smoothly up to 1.24x.\n'
-            '\tif _fg_slideT >= 1 and rail:IsShown() then\n'
-            '\t\tlocal midY = ((scroll.GetTop and scroll:GetTop()) or 0) - ((scroll.GetHeight and scroll:GetHeight()) or 0) * 0.5\n'
-            '\t\tlocal reach = ns.Dp(105)\n'
-            '\t\tfor _, id in ipairs(shownIds) do\n'
-            '\t\t\tlocal b = railEntries[id]\n'
-            '\t\t\tif b and b.GetTop and b.GetHeight and b.SetScale then\n'
-            '\t\t\t\tlocal by = b:GetTop() - b:GetHeight() * 0.5\n'
-            '\t\t\t\tlocal dist = math.abs(by - midY)\n'
-            '\t\t\t\tlocal sc = 1.0 + 0.24 * math.max(0, 1 - dist / reach)\n'
-            '\t\t\t\tif math.abs((b:GetScale() or 1) - sc) > 0.01 then b:SetScale(sc) end\n'
-            '\t\t\tend\n'
-            '\t\tend\n'
-            '\tend\n'
-            'end)',
+            '''function api.RailScrollTo(y)
+\tscroll:SetVerticalScroll(math.max(0, math.min(y, railMax())))
+\tpaintBar()
+end''',
+            '''local updateRailVisibility
+function api.RailScrollTo(y)
+\tscroll:SetVerticalScroll(math.max(0, math.min(y, railMax())))
+\tpaintBar()
+\tif updateRailVisibility then updateRailVisibility() end
+end''',
             1,
         )
         text = text.replace(
-            'rail:SetScript("OnShow", function()\n'
-            '\tif InCombatLockdown() then return end\n'
-            '\n'
-            '\toutside:Show()\n'
-            '\tscrimFrame:Show()\n'
-            'end)',
-            'rail:SetScript("OnShow", function()\n'
-            '\tif InCombatLockdown() then return end\n'
-            '\n'
-            '\t_fg_slideT = 0\n'
-            '\t_fg_railDown = false\n'
-            '\tfor _, b in pairs(railEntries) do\n'
-            '\t\tif b and not b.__fg_sw then\n'
-            '\t\t\tb.__fg_sw = 1\n'
-            '\t\t\tb:HookScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_railDown = true end end)\n'
-            '\t\t\tb:HookScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then _fg_railDown = false end end)\n'
-            '\t\tend\n'
-            '\tend\n'
-            '\toutside:Show()\n'
-            '\tscrimFrame:Show()\n'
-            'end)',
+            '''local function placeEntries()
+\tlocal step = ns.Dp(RAIL.size + RAIL.gap)
+\tfor i, id in ipairs(shownIds) do
+\t\tlocal button = railEntries[id]
+\t\tbutton:ClearAllPoints()
+\t\tbutton:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -(lift and lift.id == id and lift.top or (i - 1) * step))
+\tend
+end''',
+            '''local function placeEntries()
+\tlocal step = ns.Dp(RAIL.size + RAIL.gap)
+\tfor i, id in ipairs(shownIds) do
+\t\tlocal button = railEntries[id]
+\t\tif button.SetScale then button:SetScale(1) end
+\t\tbutton:ClearAllPoints()
+\t\tbutton:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -(lift and lift.id == id and lift.top or (i - 1) * step))
+\tend
+\tif updateRailVisibility then updateRailVisibility() end
+end
+
+-- WoW 1.12.1 ScrollFrames do not mask their children: show only rows fully inside the scroll view.
+updateRailVisibility = function()
+\tlocal step = ns.Dp(RAIL.size + RAIL.gap)
+\tlocal size = ns.Dp(RAIL.size)
+\tlocal sv = scroll:GetVerticalScroll() or 0
+\tlocal room = railRoom()
+\tfor i, id in ipairs(shownIds) do
+\t\tlocal b = railEntries[id]
+\t\tif b then
+\t\t\tlocal topOff = (i - 1) * step
+\t\t\tif lift and lift.id == id then b:Show()
+\t\t\telseif topOff >= sv - 1 and (topOff + size) <= (sv + room + 1) then b:Show()
+\t\t\telse b:Hide() end
+\t\tend
+\tend
+\tfor id, b in pairs(railEntries) do
+\t\tif not indexOf(shownIds, id) then b:Hide() end
+\tend
+end''',
+            1,
+        )
+        text = text.replace(
+            'lift = { id = id, x = x, y = y, from = from, top = top,',
+            'lift = { id = id, x = x, y = y, from = from, top = top, t0 = (GetTime and GetTime() or 0),',
+            1,
+        )
+        text = text.replace(
+            '''scroll:SetScript("OnUpdate", function(_, elapsed)
+\tif InCombatLockdown() then return end
+
+\tlocal down = IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false
+\tlocal x, y = cursor()
+\tif lift then return trackLift(down, x, y, elapsed) end
+
+\tapi.RailTrack(down, scroll:IsMouseOver(), y)
+end)''',
+            '''-- Touch scrolling on the gaps between buttons: _fg_railDown is bounded by movement activity
+-- (clears within 0.35s of finger stillness even if OnMouseUp never arrives), so buttons can never
+-- stay disabled. Entry scale and anchors are never animated per frame.
+local _fg_railDown, _fg_railMoveT, _fg_railLastY = false, 0, 0
+scroll:EnableMouseWheel(true)
+scroll:SetScript("OnMouseWheel", function(_, delta)
+\tapi.RailScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * ns.Dp(RAIL.size + RAIL.gap))
+end)
+scroll:SetScript("OnMouseDown", function(_, btn)
+\tif btn == "LeftButton" then
+\t\t_fg_railDown = true
+\t\t_fg_railMoveT = GetTime and GetTime() or 0
+\t\t_fg_railLastY = select(2, cursor())
+\tend
+end)
+scroll:SetScript("OnMouseUp", function(_, btn)
+\tif btn == "LeftButton" then _fg_railDown = false end
+end)
+scroll:SetScript("OnUpdate", function(_, elapsed)
+\tif InCombatLockdown() or not rail:IsShown() then
+\t\tif moved then setEntriesEnabled(true) end
+\t\tdrag, moved, _fg_railDown = nil, false, false
+\t\treturn
+\tend
+\tlocal x, y = cursor()
+\tlocal now = GetTime and GetTime() or 0
+\tif math.abs(y - _fg_railLastY) > 0.5 then _fg_railLastY, _fg_railMoveT = y, now end
+\tlocal realDown = IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false
+\tlocal down = realDown or (_fg_railDown and (now - _fg_railMoveT) < 0.35)
+\tif _fg_railDown and not down then _fg_railDown = false end
+\tif lift then
+\t\tif (now - (lift.t0 or now)) > 4 then endLift(); placeEntries() end
+\t\tif lift then trackLift(down, x, y, elapsed) end
+\t\treturn
+\tend
+\tapi.RailTrack(down, scroll:IsMouseOver(), y)
+end)''',
+            1,
+        )
+        text = text.replace(
+            '''rail:SetScript("OnShow", function()
+\tif InCombatLockdown() then return end
+
+\toutside:Show()
+\tscrimFrame:Show()
+end)''',
+            '''rail:SetScript("OnShow", function()
+\tdrag, moved, _fg_railDown = nil, false, false
+\tsetEntriesEnabled(true)
+\tfor _, entry in pairs(railEntries) do
+\t\tif entry.SetScale then entry:SetScale(1) end
+\t\tentry:SetAlpha(1)
+\tend
+\tif updateRailVisibility then updateRailVisibility() end
+\tif InCombatLockdown() then return end
+\toutside:Show()
+\tscrimFrame:Show()
+end)''',
+            1,
+        )
+        text = text.replace(
+            '''rail:SetScript("OnHide", function()
+\tendLift()''',
+            '''rail:SetScript("OnHide", function()
+\tendLift()
+\tdrag, moved, _fg_railDown = nil, false, false
+\tsetEntriesEnabled(true)''',
+            1,
+        )
+        text = text.replace(
+            '\tchild:SetSize(width, _fg_len(shownIds) * step - dp(RAIL.gap))\n',
+            '\tchild:SetSize(width, math.max(0, _fg_len(shownIds) * step - dp(RAIL.gap)))\n',
+            1,
+        )
+        text = text.replace(
+            '\t\tbutton:SetSize(d, d)\n\t\tbutton:SetFrameLevel(ENTRY_LEVEL)\n',
+            '\t\tbutton:SetSize(d, d)\n\t\tbutton:SetScale(1)\n\t\tbutton:SetAlpha(1)\n\t\tbutton:SetFrameLevel(ENTRY_LEVEL)\n',
             1,
         )
         text = text.replace(
@@ -2401,6 +2465,18 @@ end)
             ('\t\tif InCombatLockdown() or not Context.QuestStep() then return end\n', '\t\tif InCombatLockdown() then return end\n\t\t-- For interact as well as quest steps: clear the attack/target macro so tapping the Loot/Interact icon never swings\n\t\t-- the weapon or re-targets an enemy underneath the cursor.\n\t\tif not (Context.QuestStep() or kind == "interact") then return end\n'),
             ('\t\tif down or mouse ~= "LeftButton" then return end\n', '\t\tif down or (mouse and mouse ~= "LeftButton") then return end\n\n\t\tif kind == "interact" and not Context.QuestStep() then\n\t\t\tif _fg_performInteract then _fg_performInteract() end\n\t\t\tpaintNext()\n\t\t\treturn\n\t\tend\n'),
             ('\t\tif s.select then s.select(s.value)\n', '\t\tif s.select then\n\t\t\tif s.titleKey then lastPickedKey, lastPickedAt = s.titleKey, (GetTime and GetTime() or 0) end\n\t\t\ts.select(s.value)\n'),
+            ('\t\tif kind == "interact" and not Context.QuestStep() then\n\t\t\tif _fg_performInteract then _fg_performInteract() end\n\t\t\tpaintNext()\n\t\t\treturn\n\t\tend\n', '\t\tif kind == "interact" and not Context.QuestStep() then\n\t\t\tif _fg_performInteract then _fg_performInteract() end\n\t\t\tpaintNext()\n\t\t\treturn\n\t\tend\n'),
+            ('local main, cleared, prior = ns.Wheel.main, false, nil\n', '''local main, cleared, prior = ns.Wheel.main, false, nil
+local function syncAutoLootCVar()
+\tif not SetCVar then return end
+\tlocal on = ns.Get("autoLoot")
+\tif on == nil then on = true end
+\tpcall(SetCVar, "autoLootDefault", on and "1" or "0")
+end
+ns.Listen("FWT_SETTING", function(key) if key == "autoLoot" then syncAutoLootCVar() end end)
+ns.Listen("FWT_READY", syncAutoLootCVar)
+syncAutoLootCVar()
+'''),
         ]:
             if _old in text and _old != _new:
                 text = text.replace(_old, _new, 1)
@@ -2569,6 +2645,9 @@ def main():
                     open(dp, "w", encoding="utf-8").write(conv)
             else:
                 shutil.copy2(sp, dp)
+        if addon == "ForeverGo":
+            with open(os.path.join(ddir, "Bindings.xml"), "w", encoding="utf-8", newline="\n") as bf:
+                bf.write('<Bindings>\n  <Binding name="FOREVERGO_INTERACT" header="FOREVERGO">\n    if _fg_performInteract then _fg_performInteract(true) end\n  </Binding>\n</Bindings>\n')
     print("Ported 4 addons into", DST)
 
 

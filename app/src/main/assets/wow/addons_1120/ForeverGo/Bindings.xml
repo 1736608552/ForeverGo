@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="FOREVERGO_INTERACT" header="FOREVERGO">
+    if _fg_performInteract then _fg_performInteract(true) end
+  </Binding>
+</Bindings>

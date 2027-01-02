@@ -922,9 +922,11 @@ local function paintBar()
 end
 
 -- Clamped at both ends.
+local updateRailVisibility
 function api.RailScrollTo(y)
 	scroll:SetVerticalScroll(math.max(0, math.min(y, railMax())))
 	paintBar()
+	if updateRailVisibility then updateRailVisibility() end
 end
 
 local drag, moved = nil, false
@@ -973,8 +975,30 @@ local function placeEntries()
 	local step = ns.Dp(RAIL.size + RAIL.gap)
 	for i, id in ipairs(shownIds) do
 		local button = railEntries[id]
+		if button.SetScale then button:SetScale(1) end
 		button:ClearAllPoints()
 		button:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, -(lift and lift.id == id and lift.top or (i - 1) * step))
+	end
+	if updateRailVisibility then updateRailVisibility() end
+end
+
+-- WoW 1.12.1 ScrollFrames do not mask their children: show only rows fully inside the scroll view.
+updateRailVisibility = function()
+	local step = ns.Dp(RAIL.size + RAIL.gap)
+	local size = ns.Dp(RAIL.size)
+	local sv = scroll:GetVerticalScroll() or 0
+	local room = railRoom()
+	for i, id in ipairs(shownIds) do
+		local b = railEntries[id]
+		if b then
+			local topOff = (i - 1) * step
+			if lift and lift.id == id then b:Show()
+			elseif topOff >= sv - 1 and (topOff + size) <= (sv + room + 1) then b:Show()
+			else b:Hide() end
+		end
+	end
+	for id, b in pairs(railEntries) do
+		if not indexOf(shownIds, id) then b:Hide() end
 	end
 end
 
@@ -1000,7 +1024,7 @@ local function startLift(id)
 	local x, y = cursor()
 	local from = indexOf(shownIds, id)
 	local top = (from - 1) * ns.Dp(RAIL.size + RAIL.gap)
-	lift = { id = id, x = x, y = y, from = from, top = top, grab = scroll:GetTop() - y + (scroll:GetVerticalScroll() or 0) - top }
+	lift = { id = id, x = x, y = y, from = from, top = top, t0 = (GetTime and GetTime() or 0), grab = scroll:GetTop() - y + (scroll:GetVerticalScroll() or 0) - top }
 	for other, entry in pairs(railEntries) do entry:SetAlpha(other == id and 1 or RAIL.dim) end
 	railEntries[id]:SetFrameLevel(ENTRY_LEVEL + 5)
 	setEntriesEnabled(false)
@@ -1044,51 +1068,42 @@ local function trackLift(down, x, y, elapsed)
 	placeEntries()
 end
 
--- 1.12.1 real touch scroll + inertial slide-in animation (IsMouseButtonDown always returns false on 1.12.1).
-local _fg_railDown, _fg_slideT = false, 1
+-- Touch scrolling on the gaps between buttons: _fg_railDown is bounded by movement activity
+-- (clears within 0.35s of finger stillness even if OnMouseUp never arrives), so buttons can never
+-- stay disabled. Entry scale and anchors are never animated per frame.
+local _fg_railDown, _fg_railMoveT, _fg_railLastY = false, 0, 0
 scroll:EnableMouseWheel(true)
 scroll:SetScript("OnMouseWheel", function(_, delta)
 	api.RailScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * ns.Dp(RAIL.size + RAIL.gap))
 end)
 scroll:SetScript("OnMouseDown", function(_, btn)
-	if btn == "LeftButton" then _fg_railDown = true end
+	if btn == "LeftButton" then
+		_fg_railDown = true
+		_fg_railMoveT = GetTime and GetTime() or 0
+		_fg_railLastY = select(2, cursor())
+	end
 end)
 scroll:SetScript("OnMouseUp", function(_, btn)
 	if btn == "LeftButton" then _fg_railDown = false end
 end)
 scroll:SetScript("OnUpdate", function(_, elapsed)
-	if InCombatLockdown() then return end
-	if _fg_slideT < 1 then
-		_fg_slideT = math.min(1, _fg_slideT + (elapsed or 0) / 0.16)
-		local ease = 1 - (1 - _fg_slideT) * (1 - _fg_slideT)
-		local xOff = ns.Dp(48) * (1 - ease)
-		local step = ns.Dp(RAIL.size + RAIL.gap)
-		for i, id in ipairs(shownIds) do
-			local b = railEntries[id]
-			if b then
-				b:ClearAllPoints()
-				b:SetPoint("TOPRIGHT", child, "TOPRIGHT", xOff, -(i - 1) * step)
-				b:SetAlpha(0.25 + 0.75 * ease)
-			end
-		end
+	if InCombatLockdown() or not rail:IsShown() then
+		if moved then setEntriesEnabled(true) end
+		drag, moved, _fg_railDown = nil, false, false
+		return
 	end
 	local x, y = cursor()
-	if lift then return trackLift(_fg_railDown, x, y, elapsed) end
-	api.RailTrack(_fg_railDown, scroll:IsMouseOver(), y)
-	-- Dock-style magnification while rail is open: items near vertical center scale smoothly up to 1.24x.
-	if _fg_slideT >= 1 and rail:IsShown() then
-		local midY = ((scroll.GetTop and scroll:GetTop()) or 0) - ((scroll.GetHeight and scroll:GetHeight()) or 0) * 0.5
-		local reach = ns.Dp(105)
-		for _, id in ipairs(shownIds) do
-			local b = railEntries[id]
-			if b and b.GetTop and b.GetHeight and b.SetScale then
-				local by = b:GetTop() - b:GetHeight() * 0.5
-				local dist = math.abs(by - midY)
-				local sc = 1.0 + 0.24 * math.max(0, 1 - dist / reach)
-				if math.abs((b:GetScale() or 1) - sc) > 0.01 then b:SetScale(sc) end
-			end
-		end
+	local now = GetTime and GetTime() or 0
+	if math.abs(y - _fg_railLastY) > 0.5 then _fg_railLastY, _fg_railMoveT = y, now end
+	local realDown = IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false
+	local down = realDown or (_fg_railDown and (now - _fg_railMoveT) < 0.35)
+	if _fg_railDown and not down then _fg_railDown = false end
+	if lift then
+		if (now - (lift.t0 or now)) > 4 then endLift(); placeEntries() end
+		if lift then trackLift(down, x, y, elapsed) end
+		return
 	end
+	api.RailTrack(down, scroll:IsMouseOver(), y)
 end)
 
 -- Mirrors the rail's state: ns.railOpen/menuOpen and FWT_MENU for the HUD.
@@ -1100,22 +1115,21 @@ local function mirror(open)
 end
 
 rail:SetScript("OnShow", function()
-	if InCombatLockdown() then return end
-
-	_fg_slideT = 0
-	_fg_railDown = false
-	for _, b in pairs(railEntries) do local _, b = _, b;
-		if b and not b.__fg_sw then
-			b.__fg_sw = 1
-			b:HookScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_railDown = true end end)
-			b:HookScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then _fg_railDown = false end end)
-		end
+	drag, moved, _fg_railDown = nil, false, false
+	setEntriesEnabled(true)
+	for _, entry in pairs(railEntries) do
+		if entry.SetScale then entry:SetScale(1) end
+		entry:SetAlpha(1)
 	end
+	if updateRailVisibility then updateRailVisibility() end
+	if InCombatLockdown() then return end
 	outside:Show()
 	scrimFrame:Show()
 end)
 rail:SetScript("OnHide", function()
 	endLift()
+	drag, moved, _fg_railDown = nil, false, false
+	setEntriesEnabled(true)
 	outside:Hide()
 	scrimFrame:Hide()
 	mirror(false)
@@ -1250,7 +1264,7 @@ local function layoutRail()
 	scroll:SetSize(width, bottom - top)
 	scroll:ClearAllPoints()
 	scroll:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -g.R, -top)
-	child:SetSize(width, _fg_len(shownIds) * step - dp(RAIL.gap))
+	child:SetSize(width, math.max(0, _fg_len(shownIds) * step - dp(RAIL.gap)))
 	strip:SetWidth(dp(RAIL.bar))
 	strip:ClearAllPoints()
 	strip:SetPoint("TOPLEFT", scroll, "TOPRIGHT", dp(2), 0)
@@ -1258,6 +1272,8 @@ local function layoutRail()
 	for _, id in ipairs(shownIds) do
 		local button = railEntries[id]
 		button:SetSize(d, d)
+		button:SetScale(1)
+		button:SetAlpha(1)
 		button:SetFrameLevel(ENTRY_LEVEL)
 		Slot.Size(button, d, button.iconInset)
 		button.text:ClearAllPoints()
@@ -1269,7 +1285,7 @@ local function layoutRail()
 	api.RailScrollTo(0)
 	local width = g.w * RAIL.scrim
 	scrimFrame:SetWidth(width)
-	scrim:SetWidth(width)
+	scrim:SetWidth(width / RAIL.fade)
 end
 
 -- /fwtouch rail: why the scrim and the rail show or not (strata, level, size, shown, alpha, parents).
