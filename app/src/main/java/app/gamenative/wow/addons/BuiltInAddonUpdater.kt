@@ -4,6 +4,7 @@ import app.gamenative.BuildConfig
 import app.gamenative.utils.AppUpdater
 import app.gamenative.utils.Net
 import app.gamenative.wow.touch.TouchSpec
+import com.winlator.core.FileUtils
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipFile
@@ -147,12 +148,12 @@ open class BuiltInAddonUpdater(
                     val target = File(addonsDir, folder)
                     val savedSettings = if (folder == CORE_FOLDER) File(target, SETTINGS_FILE).takeIf { it.isFile }?.readText(Charsets.UTF_8) else null
                     val backup = File(addonsDir, ".$folder.hotbak")
-                    backup.deleteRecursively()
+                    FileUtils.delete(backup)
                     val hadOld = target.exists()
                     try {
                         if (hadOld && !target.renameTo(backup)) {
                             target.copyRecursively(backup, overwrite = true)
-                            target.deleteRecursively()
+                            FileUtils.delete(target)
                         }
                         if (!stagedDir.renameTo(target)) {
                             stagedDir.copyRecursively(target, overwrite = true)
@@ -162,16 +163,16 @@ open class BuiltInAddonUpdater(
                         File(target, ".dev").delete()
                         File(target, HOT_MARKER).writeText("$tag\n$apkVersionCode\n", Charsets.UTF_8)
                         installed.add(folder)
-                        backup.deleteRecursively()
+                        FileUtils.delete(backup)
                     } catch (e: Exception) {
-                        target.deleteRecursively()
+                        FileUtils.delete(target)
                         if (backup.exists()) backup.renameTo(target)
                         throw e
                     }
                 }
                 return installed
             } finally {
-                stage.deleteRecursively()
+                FileUtils.delete(stage)
             }
         }
     }

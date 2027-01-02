@@ -59,7 +59,7 @@ class GameGraphicsPresetsTest {
         assertTrue(updated.contains("SET gxApi \"D3D11\""))
         assertTrue(updated.contains("SET accountList \"!WoW1|\""))
         assertTrue(updated.contains("SET Sound_MasterVolume \"0.5\""))
-        assertTrue(updated.contains("SET RenderScale \"0.75\""))
+        assertTrue(updated.contains("SET RenderScale \"0.8\""))
         assertTrue(updated.contains("SET graphicsTextureResolution \"0\""))
         assertTrue(updated.contains("SET worldBaseMip \"2\""))
         // Old graphics values must be replaced, not duplicated.
@@ -144,7 +144,7 @@ class GameGraphicsPresetsTest {
             val lines = configWtf.readLines()
             assertTrue(lines.contains("SET portal \"EU\""))
             assertTrue(lines.contains("SET textLocale \"frFR\""))
-            assertTrue(lines.contains("SET RenderScale \"0.75\""))
+            assertTrue(lines.contains("SET RenderScale \"0.8\""))
             assertTrue(lines.contains("SET worldBaseMip \"2\""))
 
             // Subsequent launches must not overwrite player edits made inside WoW.
@@ -209,7 +209,7 @@ class GameGraphicsPresetsTest {
         assertEquals(GameGraphicsPresets.Result.FAILED, GameGraphicsPresets.applyPendingIfAny(app, root, WowProduct.FOREVER))
         config.parentFile?.setWritable(true)
         assertEquals(GameGraphicsPresets.Result.APPLIED, GameGraphicsPresets.applyPendingIfAny(app, root, WowProduct.FOREVER))
-        assertTrue(config.readLines().contains("SET RenderScale \"0.75\""))
+        assertTrue(config.readLines().contains("SET RenderScale \"0.8\""))
     }
 
     @Test
