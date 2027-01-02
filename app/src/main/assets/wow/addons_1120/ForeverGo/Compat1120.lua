@@ -560,7 +560,7 @@ if not RegisterStateDriver then
 		elseif token == "nostealth" then return not (IsStealthed and IsStealthed())
 		elseif token == "unshifted" then local f = GetShapeshiftForm and GetShapeshiftForm() or 0; return f == 0
 		elseif string.find(token, "^stance:%d") or string.find(token, "^form:%d") then
-			local n = tonumber(string.sub(token, string.find(token, ":%d")))
+			local n = tonumber((string.match(token, ":(%d+)")))
 			local f = GetShapeshiftForm and GetShapeshiftForm() or 0
 			return n ~= nil and f == n
 		elseif token == "vehicleui" or token == "vehicle" then return (HasVehicleActionBar and HasVehicleActionBar()) and true or false
@@ -3099,7 +3099,7 @@ local function _fg_run_macro_lines(txt)
 				if string.sub(line, 7, 12) == "clear" then pcall(FocusUnit, "none") else pcall(FocusUnit) end
 			end
 		elseif string.find(line, "^/tm%s+") or line == "/tm" then
-			local n = tonumber(string.gsub(line, "^/tm%s*", "")) or 0
+			local n = tonumber((string.gsub(line, "^/tm%s*", ""))) or 0
 			if n >= 0 and n <= 8 and type(SetRaidTarget) == "function" then pcall(SetRaidTarget, "target", n) end
 		elseif string.find(line, "^/readycheck") and type(DoReadyCheck) == "function" then
 			pcall(DoReadyCheck)
