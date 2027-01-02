@@ -107,7 +107,7 @@ class TouchLayoutStoreTest {
 
     @Test fun defaultsShowStickMicAndJump() {
         val rects = TouchLayoutStore.normalizedRects(context, 3120, 1440, density)
-        // Jump sits bottom-right beside the wheel; mic and chat button sit in a row above the 48 dp chat box, clear of its text.
+        // Jump sits bottom-right beside the wheel; mic and chat bubble form a vertical pair at x centre 205 dp left of chat (left 218 dp).
         assertEquals(setOf("stick", "mic", "key:CHAT", "latch", "key:JUMP", "key:USE"), rects.keys)
         val latch = rects.getValue("latch")
         assertTrue(latch.left < 0.02f && latch.bottom > 0.95f)
@@ -115,9 +115,12 @@ class TouchLayoutStoreTest {
         assertTrue(jump.left > 0.5f && jump.bottom > 0.9f)
         val mic = rects.getValue("mic")
         val chatBtn = rects.getValue("key:CHAT")
-        val chatTop = 1f - 48f * density / h
-        assertTrue(mic.right < 0.5f && mic.bottom <= chatTop)
-        assertTrue(chatBtn.left >= mic.right && chatBtn.bottom <= chatTop)
+        assertEquals(205f * density / w, (mic.left + mic.right) / 2f, 1e-4f)
+        assertEquals(205f * density / w, (chatBtn.left + chatBtn.right) / 2f, 1e-4f)
+        // Mic bottom 10 dp off the screen edge, right edge flush with chatLeft (218 dp); chat bubble sits above mic with a 9 dp gap.
+        assertEquals(10f * density / h, 1f - mic.bottom, 1e-4f)
+        assertTrue(mic.right <= 218f * density / w + 1e-4f)
+        assertTrue(chatBtn.bottom <= mic.top + 1e-4f)
     }
 
     @Test fun togglesAndHiddenAreOmitted() {
