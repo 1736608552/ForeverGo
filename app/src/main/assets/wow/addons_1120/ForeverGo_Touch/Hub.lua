@@ -398,7 +398,7 @@ end
 
 local function addPortrait()
 	local nine = hub.NineSlice
-	if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then NineSliceUtil.ApplyLayoutByName(nine, "PortraitFrameTemplate") end
+	if nine and NineSliceUtil and NineSliceUtil.ApplyLayoutByName then pcall(NineSliceUtil.ApplyLayoutByName, nine, "PortraitFrameTemplate") end
 	local holder = CreateFrame("Frame", nil, hub)
 	holder:SetSize(1, 1)
 	holder:SetPoint("TOPLEFT")
@@ -415,7 +415,15 @@ local function addPortrait()
 end
 
 local function build()
-	if hub then return end
+	if hub and column and scroll then return end
+	if hub then pcall(hub.Hide, hub) end
+	for _, page in pairs(pages) do
+		if page.content then pcall(page.content.Hide, page.content) end
+		page.content = nil
+	end
+	current = nil
+	hub, layer, scroll, column = nil, nil, nil, nil
+	for i = 1, table.getn(tabs) do tabs[i] = nil end
 
 	hub = CreateFrame("Frame", "ForeverGoHub", UIParent, "SettingsFrameTemplate")
 	layer = ns.Layer(hub)
@@ -438,12 +446,12 @@ local function build()
 	local _bR = hub:CreateTexture(nil, "OVERLAY", nil, 5); _bR:SetColorTexture(0.68, 0.50, 0.20, 0.95); _bR:SetWidth(2); _bR:SetPoint("TOPRIGHT", hub, "TOPRIGHT", 0, 0); _bR:SetPoint("BOTTOMRIGHT", hub, "BOTTOMRIGHT", 0, 0)
 	underlay:SetAllPoints()
 	local body = bg:CreateTexture(nil, "BACKGROUND", nil, 1)
-	body:SetAtlas("bank-frame-background")
-	body:SetHorizTile(true)
-	body:SetVertTile(true)
+	body:SetTexture([[Interface\Buttons\WHITE8X8]])
+	body:SetVertexColor(0.15, 0.12, 0.09, 0.96)
 	body:SetAllPoints()
-	body:SetAlpha(0.5)
-	body:SetDesaturation(0.6)
+	local insetBg = hub:CreateTexture(nil, "BORDER")
+	insetBg:SetTexture([[Interface\Buttons\WHITE8X8]])
+	insetBg:SetVertexColor(0.06, 0.05, 0.04, 0.92)
 	addPortrait()
 	local close = hub.ClosePanelButton or CreateFrame("Button", nil, hub, "UIPanelCloseButton")
 	close:SetScript("OnClick", function() Hub.Close() end)
@@ -458,6 +466,9 @@ local function build()
 	local inset = CreateFrame("Frame", nil, hub, "InsetFrameTemplate")
 	inset:SetPoint("TOPLEFT", INSET, -TOP)
 	inset:SetPoint("BOTTOMRIGHT", -INSET, INSET)
+	insetBg:ClearAllPoints()
+	insetBg:SetPoint("TOPLEFT", inset, "TOPLEFT", 2, -2)
+	insetBg:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -2, 2)
 	if inset.Bg then inset.Bg:SetAlpha(0.55) end
 
 	scroll = CreateFrame("ScrollFrame", nil, inset)
@@ -492,6 +503,7 @@ end
 
 -- Tabs hang off the sheet's right edge; a short sheet packs them closer. The tap area reaches into the gap below and outward.
 local function layoutTabs()
+	if not column or not hub then return end
 	local list = sorted()
 	local pitch = math.min(TAB_PITCH, math.floor(((hub:GetHeight() or 0) - TAB_TOP) / math.max(1, _fg_len(list))))
 	column:ClearAllPoints()

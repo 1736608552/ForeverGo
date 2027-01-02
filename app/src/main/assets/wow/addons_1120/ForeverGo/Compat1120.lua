@@ -4033,3 +4033,49 @@ pcall(function()
 		end
 	end
 end)
+
+
+-- _fg_nineslice_safe_v28: ClassicAPI bundles a modern FrameXML NineSlice.lua whose layout code throws
+-- "NineSlice.lua:41: attempt to index local 'container' (a nil value)" on 1.12 frames/templates.
+-- Wrap NineSlice* globals' functions with pcall guards so a bad modern layout never aborts window building
+-- (which previously left Hub half-built -> black box + Hub.lua:497 nil column) or spams red errors.
+do
+	local function _fg_wrapNine(fn)
+		return function(...)
+			local r = { pcall(fn, unpack(arg or {})) }
+			if not r[1] then return nil end
+			return unpack(r, 2)
+		end
+	end
+	local wrapped = {}
+	local function _fg_protectNineTable(t, depth)
+		if type(t) ~= "table" or depth > 2 or wrapped[t] then return end
+		wrapped[t] = true
+		for k, v in pairs(t) do
+			if type(v) == "function" then
+				t[k] = _fg_wrapNine(v)
+			elseif type(v) == "table" and (type(k) == "string" and (string.find(k, "NineSlice", 1, true) or string.find(k, "Layout", 1, true))) then
+				_fg_protectNineTable(v, depth + 1)
+			end
+		end
+	end
+	_G._fg_protectNineSlice = function()
+		for k, v in pairs(_G) do
+			if type(k) == "string" and string.find(k, "NineSlice", 1, true) then
+				if type(v) == "function" and not wrapped[v] then
+					local wf = _fg_wrapNine(v)
+					wrapped[v] = true
+					wrapped[wf] = true
+					_G[k] = wf
+				elseif type(v) == "table" then
+					_fg_protectNineTable(v, 1)
+				end
+			end
+		end
+	end
+	pcall(_G._fg_protectNineSlice)
+	local nf = CreateFrame("Frame")
+	nf:RegisterEvent("PLAYER_LOGIN")
+	nf:RegisterEvent("ADDON_LOADED")
+	nf:SetScript("OnEvent", function() pcall(_G._fg_protectNineSlice) end)
+end

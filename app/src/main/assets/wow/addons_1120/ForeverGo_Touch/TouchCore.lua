@@ -493,8 +493,10 @@ local function register()
 	local ok, page = pcall(buildPage)
 	if not ok then return ns.Print("options page failed: " .. tostring(page)) end
 
-	registered = true
-	Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(page, page.name))
+	local okC, cat = pcall(Settings.RegisterCanvasLayoutCategory, page, page.name)
+	if not okC or not cat then return end
+	local okA = pcall(Settings.RegisterAddOnCategory, cat)
+	if okA then registered = true end
 end
 
 ns.Listen("PLAYER_LOGIN", register)

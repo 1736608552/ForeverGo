@@ -909,25 +909,57 @@ local function ensureTrackerClip()
 end
 
 -- questBox: Blizzard's tracker is parked on a hidden parent (restoreChrome brings it back) and the quest box takes the rect.
+-- On 1.12.1 the stock tracker is QuestWatchFrame (often reparented by DragonflightUI into DFRL_questframe), not ObjectiveTrackerFrame.
+local function fgTrackerFrames()
+	local out = {}
+	local first = ObjectiveTrackerFrame or _G.QuestWatchFrame
+	if first then out[_fg_len(out) + 1] = first end
+	local dq = _G.DFRL_questframe
+	if dq and dq ~= first then out[_fg_len(out) + 1] = dq end
+	return out
+end
+
+local function fgWantTrackerHidden()
+	return ns.On("hud") and ns.On("hudTracker") and ns.On("questBox") and not editModeOpen()
+end
+
 local function parkTracker(frame)
 	if trackerClip and UnregisterStateDriver then UnregisterStateDriver(trackerClip, "visibility") end
 	if trackerClip and trackerClip.Hide then trackerClip:Hide() end
-	if not frame or (ns.CanTouch and not ns.CanTouch(frame)) then return end
-
-	captureChrome(frame)
 	trackerHider = trackerHider or CreateFrame("Frame")
 	trackerHider:Hide()
-	frame:SetParent(trackerHider)
+	local list = fgTrackerFrames()
+	if frame and ns.CanTouch and not ns.CanTouch(frame) then
+		-- Still hide conflicting external trackers if our main one is untouchable
+	end
+	for _, f in ipairs(list) do
+		captureChrome(f)
+		if f.HookScript and not f._fgTrackSuppressHooked then
+			f._fgTrackSuppressHooked = true
+			f:HookScript("OnShow", function(self)
+				if fgWantTrackerHidden() then self:Hide() end
+			end)
+		end
+		if f.SetParent and (not ns.CanTouch or ns.CanTouch(f)) then pcall(f.SetParent, f, trackerHider) end
+		if f.Hide then pcall(f.Hide, f) end
+	end
+end
+
+local function restoreParkedTrackers(anchors)
+	for _, f in ipairs({ ObjectiveTrackerFrame or _G.QuestWatchFrame, _G.DFRL_questframe }) do
+		if f then restoreChrome(f, anchors and true or false) end
+	end
 end
 
 local function placeTracker(rect)
-	local frame = ObjectiveTrackerFrame
+	local frame = ObjectiveTrackerFrame or _G.QuestWatchFrame
 	local on = ns.On("hud") and ns.On("hudTracker") and not editModeOpen()
 	local own = on and ns.Quests and (split() or ns.On("questBox")) and ns.Quests.Rect(rect)
 	-- Visible off in our Edit Mode hides the box and keeps Blizzard's tracker parked: the quests go away, not the box's style.
 	local boxed = own and own.h > 0
 	if ns.Quests then ns.Quests.Place(boxed and own or nil) end
 	if boxed and ns.On("questBox") then return parkTracker(frame) end
+	restoreParkedTrackers(false)
 	-- Blizzard's tracker in a box of its own.
 	if boxed then rect = box(own.l, own.t, rect.w, own.h) end
 	if not on or not frame or rect.h <= 0 then
@@ -1047,6 +1079,8 @@ releaseChrome = function(anchors)
 	end
 	-- Points still name the clip after SetParent, and Edit Mode hides that clip. Put the saved anchors back.
 	if ObjectiveTrackerFrame then restoreChrome(ObjectiveTrackerFrame, true) end
+	restoreParkedTrackers(true)
+
 	-- The Group tab's visibility driver would reopen the clip; it goes first.
 	if trackerClip and UnregisterStateDriver then UnregisterStateDriver(trackerClip, "visibility") end
 	if trackerClip and trackerClip.Hide then trackerClip:Hide() end
@@ -1945,37 +1979,47 @@ end
 			end
 		end
 		if _G.Minimap and not _G.ForeverGoMiniMapBar then
+			local mmw = (_G.Minimap.GetWidth and _G.Minimap:GetWidth()) or 140
+			local bw, bh, gap = 46, 26, 6
+			local totalW = bw * 3 + gap * 2
 			local bar = CreateFrame("Frame", "ForeverGoMiniMapBar", UIParent)
-			bar:SetWidth(86); bar:SetHeight(24)
+			bar:SetWidth(totalW); bar:SetHeight(bh + 4)
 			bar:SetFrameStrata("MEDIUM"); bar:SetFrameLevel(_G.Minimap:GetFrameLevel() + 10)
-			bar:SetPoint("TOP", _G.Minimap, "BOTTOM", 0, -2)
-			local function mkMiniBtn(name, icon, ox, fn)
+			bar:SetPoint("TOP", _G.Minimap, "BOTTOM", -6, -6)
+			bar:EnableMouse(false)
+			local function mkMiniBtn(name, label, ox, tipText, fn)
 				local mb = CreateFrame("Button", name, bar)
-				mb:SetWidth(24); mb:SetHeight(24)
+				mb:SetWidth(bw); mb:SetHeight(bh)
 				mb:SetPoint("CENTER", bar, "CENTER", ox, 0)
+				mb:EnableMouse(true)
 				local mbg = mb:CreateTexture(nil, "BACKGROUND")
-				mbg:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_disc]])
-				mbg:SetVertexColor(0.08, 0.06, 0.05, 0.92)
+				mbg:SetTexture([[Interface\Buttons\WHITE8X8]])
+				mbg:SetVertexColor(0.12, 0.09, 0.06, 0.94)
 				mbg:SetAllPoints(mb)
-				local mring = mb:CreateTexture(nil, "OVERLAY")
-				mring:SetTexture([[Interface\AddOns\ForeverGo\Art\slot_ring]])
-				mring:SetAllPoints(mb)
-				local mic = mb:CreateTexture(nil, "ARTWORK")
-				mic:SetPoint("TOPLEFT", mb, "TOPLEFT", 2, -2)
-				mic:SetPoint("BOTTOMRIGHT", mb, "BOTTOMRIGHT", -2, 2)
-				if _fg_set_round_icon then _fg_set_round_icon(mic, icon) else mic:SetTexture(icon) end
+				-- Simple crisp 4-edge frame
+				local _b1 = mb:CreateTexture(nil, "OVERLAY"); _b1:SetTexture([[Interface\Buttons\WHITE8X8]]); _b1:SetVertexColor(0.82, 0.62, 0.24, 1); _b1:SetPoint("TOPLEFT"); _b1:SetPoint("TOPRIGHT"); _b1:SetHeight(2)
+				local _b2 = mb:CreateTexture(nil, "OVERLAY"); _b2:SetTexture([[Interface\Buttons\WHITE8X8]]); _b2:SetVertexColor(0.82, 0.62, 0.24, 1); _b2:SetPoint("BOTTOMLEFT"); _b2:SetPoint("BOTTOMRIGHT"); _b2:SetHeight(2)
+				local _b3 = mb:CreateTexture(nil, "OVERLAY"); _b3:SetTexture([[Interface\Buttons\WHITE8X8]]); _b3:SetVertexColor(0.82, 0.62, 0.24, 1); _b3:SetPoint("TOPLEFT"); _b3:SetPoint("BOTTOMLEFT"); _b3:SetWidth(2)
+				local _b4 = mb:CreateTexture(nil, "OVERLAY"); _b4:SetTexture([[Interface\Buttons\WHITE8X8]]); _b4:SetVertexColor(0.82, 0.62, 0.24, 1); _b4:SetPoint("TOPRIGHT"); _b4:SetPoint("BOTTOMRIGHT"); _b4:SetWidth(2)
+				local mt = mb:CreateFontString(nil, "OVERLAY")
+				mt:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "OUTLINE")
+				mt:SetPoint("CENTER", mb, "CENTER", 0, 0)
+				mt:SetTextColor(1, 0.88, 0.55)
+				mt:SetText(label)
+				mb:SetScript("OnEnter", function() GameTooltip:SetOwner(mb, "ANCHOR_BOTTOMLEFT"); GameTooltip:SetText(tipText); GameTooltip:Show() end)
+				mb:SetScript("OnLeave", function() GameTooltip:Hide() end)
 				mb:SetScript("OnClick", fn)
 				return mb
 			end
-			mkMiniBtn("ForeverGoMiniMapBtn", [[Interface\Icons\INV_Scroll_03]], -28, function()
+			mkMiniBtn("ForeverGoMiniMapBtn", "地图", -(bw + gap), "打开世界地图", function()
 				if ToggleWorldMap then ToggleWorldMap() end
 			end)
-			mkMiniBtn("ForeverGoMiniLFTBtn", [[Interface\Icons\INV_Helmet_03]], 0, function()
+			mkMiniBtn("ForeverGoMiniLFTBtn", "组队", 0, "查找组队 / 副本队列", function()
 				if LFT_Toggle then pcall(LFT_Toggle)
 				elseif _G.DFRLLFTMicroButton and _G.DFRLLFTMicroButton.Click then pcall(_G.DFRLLFTMicroButton.Click, _G.DFRLLFTMicroButton)
 				elseif ToggleLFGParentFrame then ToggleLFGParentFrame() end
 			end)
-			mkMiniBtn("ForeverGoMiniPvPBtn", [[Interface\Icons\INV_BannerPVP_02]], 28, function()
+			mkMiniBtn("ForeverGoMiniPvPBtn", "战场", bw + gap, "战场 / PvP 排队", function()
 				if ShowTWBGQueueMenu then pcall(ShowTWBGQueueMenu)
 				elseif _G.DFRLPvPMicroButton and _G.DFRLPvPMicroButton.Click then pcall(_G.DFRLPvPMicroButton.Click, _G.DFRLPvPMicroButton)
 				elseif ToggleCharacter then ToggleCharacter("HonorFrame") end

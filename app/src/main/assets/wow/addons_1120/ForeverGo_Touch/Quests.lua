@@ -352,6 +352,7 @@ local rows, items, bounds = {}, {}, {}
 api.rows, api.items = rows, items
 local placed, pending = false, false
 local pressAt, moved, drag = 0, false, nil
+local _fg_qDown = false
 
 local function collapsed() return not not (ns.char and ns.char.questsCollapsed) end
 
@@ -379,11 +380,13 @@ local function paintTitle(row, pressed)
 end
 
 local function onRowDown(row)
+	_fg_qDown = true
 	pressAt, moved = GetTime(), false
 	paintTitle(row, true)
 end
 
 local function onRowUp(row, button)
+	_fg_qDown = false
 	paintTitle(row)
 	if moved then return end
 	if button == "RightButton" or GetTime() - pressAt >= LONG_PRESS then return api.Untrack(row.quest) end
@@ -670,7 +673,6 @@ header:SetScript("OnClick", function()
 	api.Build()
 end)
 
-local _fg_qDown = false
 if scroll.EnableMouse then scroll:EnableMouse(true) end
 scroll:SetScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_qDown = true end end)
 scroll:SetScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then _fg_qDown = false end end)
@@ -692,6 +694,9 @@ function api.OnUpdate()
 	if ns.EditMode and ns.EditMode.IsOpen() then drag = nil return end
 
 	local down = _fg_qDown
+	if down and IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
+		_fg_qDown, down = false, false
+	end
 	if not (down and (drag or scroll:IsMouseOver())) then drag = nil return end
 
 	local y = cursorY()

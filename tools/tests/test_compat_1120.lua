@@ -533,5 +533,13 @@ check(type(C_PaperDollInfo.GetTemporaryEnchantmentInfo) == "function", "GetTempo
 local te = C_PaperDollInfo.GetTemporaryEnchantmentInfo(16)
 check(te and te.hasExpirationTime == true, "GetTemporaryEnchantmentInfo parses GetWeaponEnchantInfo")
 
+-- NineSlice safety guard ------------------------------------------------------
+if type(_G._fg_protectNineSlice) == "function" then
+	NineSliceUtil = { ApplyLayoutByName = function() error("simulated ClassicAPI NineSlice container error") end }
+	_G._fg_protectNineSlice()
+	local okNine = pcall(NineSliceUtil.ApplyLayoutByName, nil, "PortraitFrameTemplate")
+	check(okNine == true, "NineSliceUtil broken global calls are pcall-guarded without throwing")
+end
+
 out(string.format("=== %s finished: %d passed, %d failed ===", MODE, passed, failed))
 if failed > 0 then os.exit(1) end

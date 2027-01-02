@@ -93,37 +93,24 @@ jobs:
             dist/ForeverGo-FULL-UI-${{ env.TAG }}.zip
             FEATURES_PARITY_zhCN.md
           body: |
-            ## 快速选择下载
-            - **想按原版一键点主按钮隔空拾取/对话/采集**：先下载并安装 **`ForeverGo-Interact-Bridge-${{ env.TAG }}.zip`**（一次性放游戏根目录，**不用 VanillaFixes、不用重装 APK、不用重装游戏**），再覆盖下面的插件包。安装步骤见下方或压缩包内 `安装说明.txt`。
-            - **不想动游戏根目录 DLL**：只覆盖下面的插件包也能用（纯 1.12 下点主按钮自动一键全拿已打开的拾取窗；隔空点尸体仍用「屏幕上长按尸体 0.5 秒」原生右键自动拾取），与 v26 完全兼容无回归。
+            解压到 `Interface/AddOns/` 覆盖后**完全杀掉 App 进程再重新进游戏**（已内置 `ForeverGo/.dev` 防打回，无需重装 APK）。
 
-            ### 插件压缩包（解压到 `Interface/AddOns/` 覆盖后，彻底杀掉 App 进程再重新进游戏）
-            - **`ForeverGo-addon-${{ env.TAG }}.zip`**：ForeverGo 四件套（轻量包，已内置 `ForeverGo/.dev` 防 APK 打回旧版，已汉化 + 完整功能修复）。
-            - **`DragonflightUI-Reforged-zhCN-${{ env.TAG }}.zip`**：巨龙插件单独汉化包（未装巨龙可不下）。
-            - **`ForeverGo-FULL-UI-${{ env.TAG }}.zip`**：一键完整 UI 整合包（ForeverGo 四件套 + 汉化版 DragonflightUI-Reforged + ModernSpellBook + ModernMapMarkers）。
-            - **`FEATURES_PARITY_zhCN.md`**：**全功能对照文档**（逐项列出 ✅ 已实现 / 🟡 有差异 / ❌ 未实现、原版机制、源码证据与补全状态）。
+            **addon-v28 紧急修复（在 v27 基础上）：**
+            1. **修复打开设置/触摸控制黑屏+报错（`Hub.lua:497`）**：根因是装 ClassicAPI 桥接后其自带的现代 `NineSlice.lua` 在 1.12 报错中断窗口构建，留下半成品黑框（后续报 `column` nil）。现已在兼容层对所有 `NineSlice*` 接口加安全保护，并加固 `Hub` 构建自愈、背景底色与 `TouchCore` 选项注册 pcall。
+            2. **去掉重叠的插件任务追踪，保留 ForeverGo 自带任务框**：原版 1.12 追踪框是 `QuestWatchFrame`（常被巨龙插件塞进 `DFRL_questframe`），之前只停了现代名 `ObjectiveTrackerFrame` 导致两层任务文字重叠。现在 questBox 开启时彻底停放隐藏冲突追踪框，关闭开关可自动还原。
+            3. **修复自带任务列表不能上下滑动**：任务行按钮截走了鼠标按下事件导致列表拖拽状态永远不触发。现在按在任意任务文字上上下拖动都能流畅滚动，且滑动不会误点开任务，松开自动复位。
+            4. **小地图下方三个小按钮放大重排、图标语义修正**：原 24px 卷轴/头盔/旗帜小圆点看不清且图标难懂，改为 46×26 金色边框大按钮，直接写中文「地图」「组队」「战场」，配中文悬浮提示，位置在小地图正下方居中并避开右侧缩放键。
 
-            ### addon-v27 更新内容
-            1. **按原版机制还原一键拾取 / 交互（桥接包）**：
-               - 原版链路完整恢复：主按钮变拾取/交互图标 → Beacon bit19 置位 → 安卓在主按钮上盖透明 `USE` 按键 → 点击发 `CTRL-SHIFT-F1` → 原生 `SetOverrideBinding` → 原生 `INTERACTTARGET` → `C_PlayerInteractionManager.InteractUnit("anyinteract")`（锁定目标优先、否则软交互目标，**不会误攻击只能打的敌对目标**，配合自动拾取直接进包）。
-               - 桥接包内含官方原版 `ClassicAPI v1.27.9`（固定 SHA256 校验）与自研免 VanillaFixes 的 `d3d9.dll` 代理加载器（原 DXVK `d3d9.dll` 改名 `d3d9_real.dll`，18 个导出全部通过 PE EAT Forwarder 零开销转发，代理负责拉起 ClassicAPI）。**整个桥接包只在 GitHub Actions 交叉编译并做 PE 导出/导入表自动验证。**
-               - 钓鱼时主按钮自动发钓鱼键 `CTRL-SHIFT-F8`（抛竿态发钓鱼宏，收竿态原生 `INTERACTTARGET` 收竿）。
-            2. **不装桥接包（纯 1.12）也有大量功能补齐**（不再依赖 ClassicAPI 原生表）：
-               - 修正 ClassicAPI 原生「半张表」共存兼容：所有兼容层接口改为**字段级只补缺、不覆盖原生函数**（保留原生 `SortBags`、`GetMountFromSpell`、`SetOverrideBinding` 等）。
-               - 修正 ClassicAPI 下真实 `spellID` 被当成法术书槽位导致放错技能的问题（`FindSpellBookSlotByID` 精确反查槽位与等级）。
-               - 纯 1.12 补全 `GetItemInfoInstant` 完整 7 返回值（鱼竿/药水/食物/绷带/手雷分类与钓鱼装备识别恢复）、`GetContainerItemInfo.itemID`（背包物品按钮/任务物品按钮恢复）、`GetItemSpell`（按提示信息「使用：」行精确识别可用物品）、`C_TooltipInfo`（钓鱼加成扫描）、`GetTemporaryEnchantmentInfo`（鱼饵剩余时间/次数）、坐骑识别与 `C_MountJournal`（骑乘检测/召唤/精确按图标下马）、`C_QuestLog` 全套现代适配（任务奖励、任务目标、追踪）、换标记按钮 `ForeverGoMarkNext`（骷髅→叉→方块…循环）、小地图缩放按钮在 1.12 下回退到原生 `MinimapZoomIn/MinimapZoomOut`。
-               - 宏执行器新增 `/tm 0..8` 团队标记、`/target party1..4` 等小队单位 token、`/focus`（ClassicAPI 下生效）、精确 `/dismount`（按坐骑图标消坐骑 buff，不再误消第 1 个普通 buff）、`/readycheck`。
-            3. **质量保障（全部在 GitHub Actions 完成）**：全部插件 Lua 通过 `luac5.0 -p`（Lua 5.0.3）语法校验；新增 `lua5.0` 行为回归测试套件，分别在「纯 1.12 环境」与「ClassicAPI 原生半张表环境」下跑物品/施法/坐骑下马/任务/交互/绑定/标记循环共数十项断言，全绿才打包发布。
+            **历史版本 v27 功能（包含在内）：**
+            - 原版一键拾取/交互还原（配合下方桥接包 + 原生 ClassicAPI）。
+            - 修复右侧白齿轮菜单上下滑动；巨龙插件与 ForeverGo 四件套全量汉化。
+            - 物品/背包/任务/坐骑/提示信息字段级补齐；GoActions 团队标记循环（骷髅 8→0）、`/dismount` 精确下马、`/tm` 标记等。
 
-            ---
-            ### 桥接包安装 4 步（只装一次，约 30 秒）
-            先**完全退出游戏并杀掉 ForeverGo App 进程**：
-            1. 用手机文件管理器打开游戏根目录：`内部存储/Capybara 1.18.1/`（与 `WoW.exe` 同层，即 Wine 的 `G:\`）。
-            2. 把目录里原来的 `d3d9.dll` **重命名**为 `d3d9_real.dll`（改名备份，不是删除）。
-            3. 解压 `ForeverGo-Interact-Bridge-${{ env.TAG }}.zip`，把里面的 `d3d9.dll` 和 `ClassicAPI.dll` 放进该游戏根目录（根目录此时应同时有 `WoW.exe`、`d3d9_real.dll`、`d3d9.dll`、`ClassicAPI.dll`）。
-            4. 打开 App 重新进游戏，输入 `/fginteract status` 验证：应显示 ClassicAPI 已加载、原生 `INTERACTTARGET` 可用。走到尸体/NPC 面前点一下主按钮即可隔空拾取/对话。
-
-            **还原/卸载**：彻底杀掉 App → 删除根目录新 `d3d9.dll` 和 `ClassicAPI.dll` → 把 `d3d9_real.dll` 改回 `d3d9.dll` 即可恢复纯 DXVK 原环境。
+            **附件说明：**
+            - `ForeverGo-addon-addon-v28.zip`：轻量插件包（4 个 ForeverGo 文件夹），绝大多数用户只下这个即可。
+            - `ForeverGo-Interact-Bridge-addon-v28.zip`：原版一键隔空拾取桥接包（免 VanillaFixes，已装过且 `d3d9_real.dll` 正常的无需重复安装）。
+            - `DragonflightUI-Reforged-zhCN-addon-v28.zip` / `ForeverGo-FULL-UI-addon-v28.zip`：巨龙单独汉化包 / 整套 UI 整合包（按需下载）。
+            - `FEATURES_PARITY_zhCN.md`：全功能中文对照文档。
 
   bridge:
     needs: zip
