@@ -141,6 +141,8 @@ jobs:
           fetch_companion "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
           # Turtle WoW 1.12.1 combined-bag addon (single folder, zhCN built in); replaces 1.12 native split ContainerFrame1..5.
           fetch_companion "Bagnon" "https://codeload.github.com/McPewPew/Bagnon/zip/refs/heads/master"
+          # Bagnon's trans/localization files carry a UTF-8 BOM that Lua 5.0.x parsers reject at byte 1.
+          find "app/src/main/assets/wow/addons_1120/Bagnon" -name '*.lua' -exec sed -i '1s/^\xEF\xBB\xBF//' {} +
 
       - name: Build bundled Interact Bridge into APK assets (proxy d3d9.dll + ClassicAPI.dll)
         env:

@@ -54,6 +54,8 @@ jobs:
           fetch_companion "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
           fetch_companion "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
           fetch_companion "Bagnon" "https://codeload.github.com/McPewPew/Bagnon/zip/refs/heads/master"
+          # Bagnon's trans/localization files carry a UTF-8 BOM that Lua 5.0.x parsers reject at byte 1.
+          find "app/src/main/assets/wow/addons_1120/Bagnon" -name '*.lua' -exec sed -i '1s/^\xEF\xBB\xBF//' {} +
 
       - name: Parse-check and package addons_1120
         run: |
