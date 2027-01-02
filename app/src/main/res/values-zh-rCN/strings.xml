@@ -843,6 +843,7 @@
     <string name="fw_addon_built_in">内置</string>
     <string name="fw_builtin_hot_title">内置插件热更新</string>
     <string name="fw_builtin_hot_button">热更新</string>
+    <string name="fw_builtin_hot_done">已热更</string>
     <string name="fw_builtin_hot_summary">一键下载最新 Release 插件热更包，覆盖更新内置插件（ForeverGo 四件套及法术书/地图/合并背包），无需重装 App；更新后进游戏输入 /reload 生效。</string>
     <string name="fw_builtin_hot_current">当前热更包：%1$s · 若插件已加载，游戏内输入 /reload 即可生效</string>
     <string name="fw_addon_bundled_protected">ForeverGo 随应用自带，无法替换。</string>

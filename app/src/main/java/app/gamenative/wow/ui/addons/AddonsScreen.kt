@@ -497,6 +497,7 @@ private fun AddonList(c: AddonsController, state: LazyListState, rowFocus: Focus
                     onUpdate = { c.update(listing) },
                     onFavorite = { c.toggleFavorite(listing) },
                     builtInJob = if (!browse && c.supportsBuiltInHot) c.builtInJob else null,
+                    builtInHot = !browse && c.supportsBuiltInHot && c.builtInHotTag != null,
                     onBuiltInUpdate = if (!browse && c.supportsBuiltInHot) ({ c.updateBuiltIn() }) else null,
                     modifier = if (selected) Modifier.focusRequester(rowFocus) else Modifier,
                 )
@@ -520,6 +521,7 @@ private fun AddonRow(
     onUpdate: () -> Unit,
     onFavorite: () -> Unit,
     builtInJob: AddonJob? = null,
+    builtInHot: Boolean = false,
     onBuiltInUpdate: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -562,16 +564,25 @@ private fun AddonRow(
             RowStatus.FAILED -> FwButton(stringResource(R.string.fw_retry), if (installed != null) onUpdate else onInstall, kind = FwButtonKind.Ghost, enabled = !busy, small = true)
             RowStatus.GET -> FwButton(stringResource(R.string.fw_get), onInstall, kind = FwButtonKind.Ghost, enabled = !busy && file?.installable == true, small = true)
             RowStatus.BUILT_IN -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (builtInJob != null && builtInJob.active) JobProgress(builtInJob) else Text(stringResource(R.string.fw_addon_built_in), style = small, maxLines = 1)
-                if (onBuiltInUpdate != null) {
-                    val failed = builtInJob?.state == AddonJob.State.FAILED
-                    FwButton(
-                        stringResource(if (failed) R.string.fw_retry else R.string.fw_update),
+                when {
+                    builtInJob != null && builtInJob.active -> JobProgress(builtInJob)
+                    builtInJob?.state == AddonJob.State.FAILED && onBuiltInUpdate != null -> FwButton(
+                        stringResource(R.string.fw_retry),
                         onBuiltInUpdate,
                         kind = FwButtonKind.Ghost,
-                        enabled = !busy && builtInJob?.active != true,
+                        enabled = !busy,
                         small = true,
                     )
+                    builtInHot -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Icon(FwIcons.Check, contentDescription = null, tint = Fw.Ok, modifier = Modifier.size(14.dp))
+                        Text(stringResource(R.string.fw_builtin_hot_done), style = small.copy(color = Fw.Ok, fontWeight = FontWeight(630)), maxLines = 1)
+                    }
+                    else -> {
+                        Text(stringResource(R.string.fw_addon_built_in), style = small, maxLines = 1)
+                        if (onBuiltInUpdate != null) {
+                            FwButton(stringResource(R.string.fw_update), onBuiltInUpdate, kind = FwButtonKind.Ghost, enabled = !busy, small = true)
+                        }
+                    }
                 }
             }
             RowStatus.UPDATE -> FwButton(stringResource(R.string.fw_update), onUpdate, enabled = !busy, small = true)
@@ -748,11 +759,18 @@ private fun DetailActions(c: AddonsController, listing: AddonListing, installabl
                 installed.bundled -> {
                     if (c.supportsBuiltInHot) {
                         val bjob = c.builtInJob
+                        val hot = c.builtInHotTag != null && bjob?.state != AddonJob.State.FAILED
                         FwButton(
-                            stringResource(if (bjob?.state == AddonJob.State.FAILED) R.string.fw_retry else R.string.fw_builtin_hot_button),
+                            stringResource(
+                                when {
+                                    bjob?.state == AddonJob.State.FAILED -> R.string.fw_retry
+                                    hot -> R.string.fw_builtin_hot_done
+                                    else -> R.string.fw_builtin_hot_button
+                                },
+                            ),
                             { c.updateBuiltIn() },
                             enabled = idle && bjob?.active != true,
-                            icon = FwIcons.Reload,
+                            icon = if (hot) FwIcons.Check else FwIcons.Reload,
                             small = true,
                         )
                     } else {
