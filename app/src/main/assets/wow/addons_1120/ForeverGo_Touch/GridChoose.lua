@@ -96,7 +96,7 @@ local function choose(item)
 		id = bringBack(item.gone)
 	else
 		local entry = ns.Slotless.FromBook(item)
-		if not entry then return ns.Print("This action could not be placed.") end
+		if not entry then return ns.Print("无法放置该动作。") end
 
 		local kind, i = string.match((id or ""), "^(%a)(%d+)$")
 		if kind == "s" then GE.Edit(function() Bar.SetEntry(Bar.Ap(), tonumber(i), entry) end)

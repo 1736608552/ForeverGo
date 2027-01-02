@@ -22,7 +22,7 @@ root:SetAttribute("_onstate-line", [[
 	self:SetBinding(true, self:GetAttribute("key"), newstate == "fish" and "CLICK ForeverGoFishingKey:LeftButton" or "INTERACTTARGET")
 ]])
 
-local LINES = { fish = { icon = ICON, caption = "Fish" }, reel = { icon = ICON, caption = "Reel in" } }
+local LINES = { fish = { icon = ICON, caption = "钓鱼" }, reel = { icon = ICON, caption = "收竿" } }
 -- What the main button is instead of the wheel's own, or nil (Context.lua).
 function ns.FishingLine() return ns.Fishing() and LINES[root:GetAttribute("state-line")] or nil end
 

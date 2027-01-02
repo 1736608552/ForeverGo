@@ -37,6 +37,12 @@ jobs:
           (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing)
           ls -lh dist/
 
+      - name: Package DragonflightUI-Reforged Chinese build
+        run: |
+          find app/src/main/assets/wow/zhCN_addons/DragonflightUI-Reforged -name '*.lua' -print0 | xargs -0 -n1 luac5.0 -p
+          (cd app/src/main/assets/wow/zhCN_addons && zip -qr "$GITHUB_WORKSPACE/dist/DragonflightUI-Reforged-zhCN-$TAG.zip" DragonflightUI-Reforged)
+          ls -lh dist/
+
       # addon-v22: slim FULL-UI to ForeverGo + DragonflightUI-Reforged + ModernSpellBook +
       # ModernMapMarkers to cut FUSE file count on shared storage. Note: later reports showed
       # deleting the whole Interface/ directory restores login; culprit is being bisected.
@@ -58,7 +64,8 @@ jobs:
             test -f "bundle/$name/$name.toc" || { echo "Missing $name.toc in bundle/$name"; ls -la "bundle/$name"; exit 1; }
             rm -rf "$tmp"
           }
-          fetch_addon "DragonflightUI-Reforged" "https://codeload.github.com/Stormhand-dev/DragonflightUI-Reforged/zip/refs/heads/main"
+          cp -r app/src/main/assets/wow/zhCN_addons/DragonflightUI-Reforged bundle/DragonflightUI-Reforged
+          test -f bundle/DragonflightUI-Reforged/DragonflightUI-Reforged.toc || { echo "Missing DragonflightUI-Reforged.toc"; exit 1; }
           fetch_addon "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
           fetch_addon "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
           touch bundle/ForeverGo/.dev
@@ -73,19 +80,17 @@ jobs:
           prerelease: true
           files: |
             dist/ForeverGo-addon-${{ env.TAG }}.zip
+            dist/DragonflightUI-Reforged-zhCN-${{ env.TAG }}.zip
             dist/ForeverGo-FULL-UI-${{ env.TAG }}.zip
           body: |
-            包含两个压缩包，解压到 `/sdcard/Capybara 1.18.1/Interface/AddOns/` 覆盖后**完全杀掉 App 再重新启动游戏**（压缩包已内置 `ForeverGo/.dev` 防 APK 启动时打回内置旧版；无需重装 APK）。只更新四个 ForeverGo 文件夹时下载约 400 KB 的轻量包即可。
-            - **`ForeverGo-addon-${{ env.TAG }}.zip`（约 420 KB 轻量热更包，老用户更新首选）**：仅 ForeverGo / ForeverGo_Touch / ForeverGo_Controller / ForeverGo_Fishing 四个文件夹。
-            - **`ForeverGo-FULL-UI-${{ env.TAG }}.zip`（一键完整现代 UI 整合包）**：ForeverGo 4 件套 + `DragonflightUI-Reforged` + `ModernSpellBook` + `ModernMapMarkers`（首次整套安装用）。
+            包含三个压缩包，解压到 `Interface/AddOns/` 覆盖后**完全杀掉 App 进程再重新进游戏**（轻量包已内置 `ForeverGo/.dev` 防 APK 启动时打回内置旧版；无需重装 APK）：
+            - **`ForeverGo-addon-${{ env.TAG }}.zip`（约 450 KB 轻量包）**：ForeverGo / ForeverGo_Touch / ForeverGo_Controller / ForeverGo_Fishing 四个默认插件文件夹（已汉化剩余英文 + 修复右侧菜单滑动与拾取按钮）。
+            - **`DragonflightUI-Reforged-zhCN-${{ env.TAG }}.zip`（巨龙插件单独汉化包）**：仅 `DragonflightUI-Reforged` 一个文件夹，界面设置项、模块名称、悬浮提示等已全部汉化为简体中文；没有装巨龙插件或不想动巨龙插件的用户可不下载这个包。
+            - **`ForeverGo-FULL-UI-${{ env.TAG }}.zip`（一键完整 UI 整合包）**：ForeverGo 4 件套（汉化版）+ **汉化版** `DragonflightUI-Reforged` + `ModernSpellBook` + `ModernMapMarkers`（首次整套安装或想整套换新用）。
 
-            **addon-v25 更新（修复右侧功能栏图标乱跳/堆叠/点不动 + 拾取无反应与宏/施法补缺）**：
-            - **修复右侧功能栏图标上下跳动、文字重叠堆叠**：移除侧栏的 Dock 放大缩放（`SetScale` 正反馈振荡）与每帧改锚点滑入动画，所有按钮固定 `SetScale(1)` 按固定间距排列；修复侧栏 `child` 高度大于实际条目高度导致底部留白滚动不到底的问题。
-            - **修复侧栏越界叠画与按钮被卡在禁用状态**：1.12 的 `ScrollFrame` 不裁剪子项绘制区域，现按纯坐标算术只显示滚动视口内的条目（超出部分 `Hide`）；清理易卡住的 `_fg_railDown` 假鼠标状态钩子，改为带静止超时自动恢复的拖动跟踪，`OnShow`/`OnHide` 强制恢复所有按钮可用与透明度。
-            - **修复拾取/交互点击完全无反应**：用户客户端未加载 ClassicAPI / Interact.dll / UnitXP_SP3（Wine 日志实证），原兜底 `TurnOrActionStart` 后同帧 `Stop` 会被 1.12 引擎忽略，且 Android 手势层每次点击后把光标收回 `(0,0)` 导致右键点在空地。现：
-              1. 拾取窗口已打开时点主按钮/Use 键直接 `LootSlot` 倒序一键全拿（纯 Lua 无需 DLL）；
-              2. 自动同步 `autoLootDefault` CVar（跟随 Hub「自动拾取」开关，默认开），玩家在屏幕上**长按尸体/目标约 0.5 秒**即触发 APK 原生右键，配合自动拾取直接进包；
-              3. 新增原生 `ForeverGo/Bindings.xml` 绑定 `FOREVERGO_INTERACT`，`CTRL-SHIFT-F1` 改绑此原生绑定命令，稳定直接执行 Lua 交互逻辑，不再依赖隐藏代理按钮的 `CLICK` 派发；
-              4. 未检测到一键交互后端时不再假报成功或乱点光标，改为 6 秒节流的明确中文操作提示（聊天框显示长按手势方法）。有 ClassicAPI/Interact.dll 时仍自动优先走 `InteractUnit`/`InteractNearest` 一键隔空交互。
-            - **补齐轮盘主按钮攻击宏与 `@softenemy` 条件兼容**：原版 `CTX_MACRO`（`[@softenemy,noexists]`、`[@softenemy,harm,nodead]`）在无软目标的 1.12 上因 `UnitExists("softenemy")` 为假导致 `/startattack` 永远不执行；现将 `softenemy/softfriend` 安全映射到 `target` 并让 `/targetenemy`、`/startattack` 正确解析条件括号，主按钮现在可正常一键选敌并普攻、再点不误关自动攻击。
-            - **法术槽精确等级与普攻优化**：`type="spell"` 数字槽位优先走 1.12 原生 `CastSpell(slot, book)` 按法术书槽位精确施放对应等级（避免本地化 `(等级 N)` 字符串解析差异），自动处理引导光标目标；法术 ID `6603`（普攻）直接走 `AttackTarget()`。
+            **addon-v26 更新内容**：
+            1. **修复右侧白齿轮菜单不能上下滑动**：根因是 1.12 根本没有 `IsMouseButtonDown`（该接口 2.0 才加入），旧兼容层返回恒 `false`，导致手指按在图标上滑动时判定鼠标未按下。现改为在兼容层全局追踪每个框体的真实鼠标按下/松开事件实现 `IsMouseButtonDown`，同时修复了 Hub 设置页、法术书、网格编辑等所有依赖该接口的滑动/拖动；菜单图标本身也支持滚轮与双指滑动。
+            2. **修复拾取按钮点了没反应**：1.12 下不再让安卓 `USE` 透明按键覆盖在交互主按钮上抢触摸发键盘组合键（旧链路 `CTRL-SHIFT-F1` 未触发），手指点主按钮直接作为真实左键点击到插件主按钮：拾取窗口已打开时一键全拿物品；有 ClassicAPI/Interact.dll 时直接隔空交互；纯 1.12 无 DLL 且窗口未开时给出明确屏幕提示（隔空点尸体仍用「屏幕上长按尸体 0.5 秒」原生右键 + 自动拾取，已实测有效）。`CTRL-SHIFT-F1` 绑定也增加自动验证与回退。
+            3. **巨龙插件 DragonflightUI-Reforged 完整汉化**：汉化配置面板标题、全部模块选项、按钮、提示说明、微缩菜单、小队/背包/地图/动作条等用户可见英文，保留内部配置键和宏命令不变，所有 Lua 通过 5.0.3 语法校验。
+            4. **ForeverGo 四个默认插件补全汉化**：设置中心各分页（布局、按钮、技能轮盘、窗口/HUD、手感、应用连接、更新说明）、全部 `OPTION_ROWS` 设置项与说明、编辑模式工具栏、小队框体设置、HUD/轮盘/宠物环等元素名称、Go 动作列表（坐姿/选目标/药水/食物/标记/杂项动作等 80+ 动作名称）全部汉化；法术书与钓鱼界面即使客户端语言为 `enUS` 也强制使用内置简体中文词库。
+            5. 修复了 `HookScript` 在挂载鼠标按下钩子时的自递归隐患。

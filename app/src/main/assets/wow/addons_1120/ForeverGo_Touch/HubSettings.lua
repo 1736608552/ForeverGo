@@ -5,8 +5,8 @@ if not (ns and ns.app) then return end
 -- master above it is off: the parent chain of the app's Touch controls screen (AccountSettingsScreens.kt TOUCH_GROUPS).
 -- Launch CVar keys are only stored here: the app writes them to Config.wtf before the next launch (Feel.lua), never SetCVar.
 
-local LAUNCH_NOTE = "Applies next time the game starts"
-local APP_NOTE = "Set in the ForeverGo app: Settings > Touch controls"
+local LAUNCH_NOTE = "下次启动游戏时生效"
+local APP_NOTE = "在 ForeverGo 应用内设置：设置 > 触控操作"
 local WINDOWS = { "winCharacter", "winSpells", "winMap", "winSocial", "winGroup", "winCollections", "winNpc", "winBank", "winMenus", "winOther" }
 local LAUNCH = { feelTargeting = true, feelCamera = true, autoLoot = true, castOnDown = true, bigNameplates = true, hideTutorials = true, combinedBags = true }
 
@@ -16,11 +16,11 @@ for _, key in ipairs({ "hudTracker", "hudMinimap", "hudBuffs", "hudChat", "hudMi
 PARENT.questBox, PARENT.combinedBags, PARENT.bagScale, PARENT.chatPreviewLines = "hudTracker", "bags", "bags", "chatPreview"
 
 local APP_ROWS = {
-	{ "touch", "Touch mode" }, { "addonUi", "Touch-friendly windows and HUD" }, { "uiMode", "UI mode" },
-	{ "stick", "Movement stick" }, { "stickAutoRun", "Stick auto-run" }, { "mic", "Voice button" },
-	{ "keyButtons", "Jump and Use buttons" }, { "modLatch", "Shift, Ctrl and Alt buttons" },
-	{ "twoFingerTurn", "Two-finger turn" }, { "padHandoff", "Hide controls with a controller" }, { "haptics", "Vibration" },
-	{ "padKeyboard", "Controller keyboard" }, { "padVoice", "Controller voice" },
+	{ "touch", "触控模式" }, { "addonUi", "触控友好的窗口与 HUD" }, { "uiMode", "界面模式" },
+	{ "stick", "移动摇杆" }, { "stickAutoRun", "摇杆自动奔跑" }, { "mic", "语音按钮" },
+	{ "keyButtons", "跳跃与使用按钮" }, { "modLatch", "Shift、Ctrl、Alt 修饰键按钮" },
+	{ "twoFingerTurn", "双指转动视角" }, { "padHandoff", "连接手柄时隐藏触控控件" }, { "haptics", "震动" },
+	{ "padKeyboard", "手柄键盘" }, { "padVoice", "手柄语音" },
 }
 
 local OPTION = {}
@@ -54,55 +54,55 @@ local function addGroups(ui, groups)
 end
 
 local function show(v)
-	if type(v) == "boolean" then return v and "On" or "Off" end
+	if type(v) == "boolean" then return v and "开" or "关" end
 
 	return tostring(v)
 end
 
 local function save()
-	if InCombatLockdown() then return ns.Print("Save & reload after combat") end
+	if InCombatLockdown() then return ns.Print("脱离战斗后再保存并重载") end
 
 	-- ReloadUI from a hub button is forbidden on this client; the confirm's secure /reload button is not.
-	ns.Confirm("Reload the UI to save these settings?", ReloadUI, RELOADUI or "Reload UI", CANCEL)
+	ns.Confirm("重载界面以保存这些设置？", ReloadUI, RELOADUI or "重载界面", CANCEL)
 end
 
-ns.Hub.AddPage("windows", { title = "Windows/HUD", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_windows", order = 50, hint = "Changes apply now; in combat they wait until it ends.", build = function(_, ui)
+ns.Hub.AddPage("windows", { title = "窗口/HUD", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_windows", order = 50, hint = "修改立即生效；战斗中会等到战斗结束后生效。", build = function(_, ui)
 	addGroups(ui, {
-		{ "Windows", "dockLeft", "oneWindow", "windowScale", "dim", "dimAlpha", "bigClose", "winSideFit", "itemMenu" },
-		{ "Which windows dock", unpack(WINDOWS) },
-		{ "Bags", "bags", "bagScale" },
-		{ "HUD", "hud", "hudTracker", "questBox", "hudMinimap", "hudBuffs", "hudChat", "hudMicroMenu", "hudHideBars", "hudUnitFrames", "hudOneBox" },
-		{ "Chat", "chatPreview", "chatPreviewLines" },
+		{ "窗口", "dockLeft", "oneWindow", "windowScale", "dim", "dimAlpha", "bigClose", "winSideFit", "itemMenu" },
+		{ "哪些窗口停靠在左侧", unpack(WINDOWS) },
+		{ "背包", "bags", "bagScale" },
+		{ "HUD 布局", "hud", "hudTracker", "questBox", "hudMinimap", "hudBuffs", "hudChat", "hudMicroMenu", "hudHideBars", "hudUnitFrames", "hudOneBox" },
+		{ "聊天", "chatPreview", "chatPreviewLines" },
 	})
 end })
 
-ns.Hub.AddPage("feel", { title = "Feel", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_feel", order = 70, build = function(_, ui)
+ns.Hub.AddPage("feel", { title = "手感", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_feel", order = 70, build = function(_, ui)
 	addGroups(ui, {
-		{ "Interface style", "touchStyle", "padStyle" },
-		{ "Game feel", "feelTargeting", "feelCamera", "autoLoot", "castOnDown", "bigNameplates", "hideTutorials", "combinedBags" },
-		{ "Movement stick", "stickLock" },
+		{ "界面样式", "touchStyle", "padStyle" },
+		{ "操作手感", "feelTargeting", "feelCamera", "autoLoot", "castOnDown", "bigNameplates", "hideTutorials", "combinedBags" },
+		{ "移动摇杆", "stickLock" },
 	})
-	ui.Section("Main button")
-	ui.Toggle("questSteps", "Quest steps", { desc = "With a quest window open, the main button opens, accepts and turns in quests one tap at a time" })
-	ui.Toggle("blizzInteract", "Use Blizzard interact (experimental)", { desc = "The main button presses Blizzard's controller Interact button" })
-	ui.Section("Vibration")
-	ui.Toggle("haptics", "Vibration for combat, low health and alerts")
+	ui.Section("主按钮")
+	ui.Toggle("questSteps", "主按钮任务步进", { desc = "任务窗口打开时，点主按钮可逐步接取、继续和交付任务" })
+	ui.Toggle("blizzInteract", "使用暴雪自带交互（实验性，1.12 不可用）", { desc = "主按钮模拟按下暴雪手柄交互键（仅官方客户端支持）" })
+	ui.Section("震动")
+	ui.Toggle("haptics", "战斗、低血量与提醒时震动")
 end })
 
-ns.Hub.AddPage("app", { title = "App link", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_app", order = 90, hint = "What the ForeverGo app sent. Change these in the app.", build = function(_, ui)
+ns.Hub.AddPage("app", { title = "应用连接", icon = "Interface\\AddOns\\ForeverGo\\Art\\tab_app", order = 90, hint = "由 ForeverGo 应用同步的参数，请在应用内修改。", build = function(_, ui)
 	local app = ns.app
 	local screen = type(app.screen) == "table" and app.screen or {}
-	ui.Section("Session")
-	ui.Info("Mode", function() return ns.SessionMode and ns.SessionMode() or ns.Session() and "Touch" or "Controller or desktop" end)
-	ui.Info("App settings", function() return string.format(("v%s, stamp %s"), tostring(app.v or 3), tostring(app.stamp or 0)) end)
-	ui.Info("Screen", function() return string.format(("%sx%s, %s"), tostring(screen.w or "?"), tostring(screen.h or "?"), tostring(screen.density or "?")) end)
-	ui.Info("Beacon", function() return ns.BeaconBits and ns.BeaconBits() or "-" end)
+	ui.Section("会话状态")
+	ui.Info("模式", function() return ns.SessionMode and ns.SessionMode() or ns.Session() and "Touch" or "Controller or desktop" end)
+	ui.Info("应用设置版本", function() return string.format(("v%s, stamp %s"), tostring(app.v or 3), tostring(app.stamp or 0)) end)
+	ui.Info("屏幕参数", function() return string.format(("%sx%s, %s"), tostring(screen.w or "?"), tostring(screen.h or "?"), tostring(screen.density or "?")) end)
+	ui.Info("信标数据", function() return ns.BeaconBits and ns.BeaconBits() or "-" end)
 
-	ui.Section("Touch controls")
+	ui.Section("触控控件")
 	for _, row in ipairs(APP_ROWS) do local _, row = _, row; ui.Info(row[2], function() return show(ns.Get(row[1])) end, { desc = APP_NOTE }) end
 
-	ui.Section("Save")
-	ui.Info("Changes", function() return ns.IsDirty() and "Not saved yet" or "All saved" end, { desc = "Written to disk on a reload or logout" })
-	ui.Button("Save & reload", save, { disabled = function() return not ns.IsDirty() and "" or nil end })
-	ui.Button("Re-sync with the app", function() ns.Fire("FWT_ENABLED", ns.Session()) end)
+	ui.Section("保存")
+	ui.Info("更改状态", function() return ns.IsDirty() and "尚未保存" or "全部已保存" end, { desc = "重载界面或退出游戏时写入磁盘" })
+	ui.Button("保存并重载", save, { disabled = function() return not ns.IsDirty() and "" or nil end })
+	ui.Button("重新同步应用设置", function() ns.Fire("FWT_ENABLED", ns.Session()) end)
 end })

@@ -633,7 +633,7 @@ end
 
 -- Gap guard: every two discs (main, shown slots, the target buttons at their default spots, the page dots while there are
 -- pages to turn) at least MIN_GAP dp apart edge to edge. The targets among themselves and the dots among themselves are fixed.
-local GAP_NAMES = { main = "Main button", inner = "Inner row", outer = "Outer row", target = "Target buttons", dot = "Page dots" }
+local GAP_NAMES = { main = "主按钮", inner = "内排按钮", outer = "外排按钮", target = "目标选择按钮", dot = "分页圆点" }
 local FIXED_PAIRS = { target = true, dot = true }
 
 local function gapProblem(geo)
@@ -995,7 +995,7 @@ local targets = {}
 local TARGET_ICON = [[Interface\TargetingFrame\UI-RaidTargetingIcon_]]
 local CLEAR_ICON = [[Interface\Buttons\UI-GroupLoot-Pass-Up]]
 local TARGET_MACRO = { enemy = "/targetenemy", friend = "/targetfriend", clear = "/stopcasting\n/stopspelltarget\n/cleartarget" }
-local TARGET_NAMES = { enemy = "Target enemy", friend = "Target friend", clear = "Clear target" }
+local TARGET_NAMES = { enemy = "选中敌人", friend = "选中友方", clear = "清除目标" }
 local TARGET_FALLBACK = { enemy = TARGET_ICON .. 8, friend = TARGET_ICON .. 1 }
 
 -- dp from the main centre, x right, y up.
@@ -1060,7 +1060,7 @@ function Wheel.HitAreas(geo, scale)
 			left = 0, right = 0, top = 0, bottom = 0 }
 	end
 	local m = spec.main
-	add(main, "Main button", m.x, m.y, m.size)
+	add(main, "主按钮", m.x, m.y, m.size)
 	for _, s in ipairs(spec.slots) do add(buttons[s.i], "Slot " .. s.i, s.x, s.y, s.size) end
 	for _, kind in ipairs({ "enemy", "friend", "clear" }) do
 		local p = ns.Place("target:" .. kind)
@@ -1601,10 +1601,10 @@ end
 
 -- The same copy whenever the player asks for it. False and why when it can't run now, nothing changed.
 function Wheel.SyncBars()
-	if InCombatLockdown() then return false, "Sync after combat" end
+	if InCombatLockdown() then return false, "战斗结束后再同步" end
 	if not ns.char then return false, "not loaded" end
-	if GetCursorInfo() then return false, "Put down what you're holding first" end
-	if not ns.Slotless.BarsLoaded() then return false, "Your action bars are empty" end
+	if GetCursorInfo() then return false, "请先放下手里正在拿取的东西" end
+	if not ns.Slotless.BarsLoaded() then return false, "你的动作条是空的" end
 
 	return copyBars(true)
 end
@@ -1734,7 +1734,7 @@ local function apply(place)
 end
 
 ns.Element({
-	id = "wheel", name = "Spellwheel", frame = header, icon = main,
+	id = "wheel", name = "技能轮盘", frame = header, icon = main,
 	default = { point = "BOTTOMRIGHT", x = 0, y = 0, scale = 1, visible = true },
 	minScale = LIMITS.scale[1], maxScale = LIMITS.scale[2], apply = apply, removable = false,
 })

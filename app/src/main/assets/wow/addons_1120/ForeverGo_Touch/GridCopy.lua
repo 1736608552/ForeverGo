@@ -14,7 +14,7 @@ ns.Listen("PLAYER_ENTERING_WORLD", function() entered = entered or GetTime() end
 -- The wheel's own copy of the action bars comes first. False and why when it has to wait.
 local function ready()
 	if (ns.char.wheelSets or {}).migrated and ns.char.quick.slotless then return true end
-	if GetCursorInfo() then return false, "Put down what you're holding first" end
+	if GetCursorInfo() then return false, "请先放下手里正在拿取的东西" end
 	if not ns.Slotless.BarsLoaded() and GetTime() - (entered or GetTime()) < BARS_WAIT then return false, "Your action bars are still loading. Try again in a moment." end
 
 	Wheel.Migrate()
@@ -71,7 +71,7 @@ function Grid.FromWheel()
 end
 
 function Grid.TellLost(lost)
-	if lost == 1 then return ns.Print("One button had no room on the grid. In Edit Mode, tap an empty place to add it.") end
+	if lost == 1 then return ns.Print("有一个按钮在网格上没位置了；请在编辑模式中点空白处添加它。") end
 	if lost > 1 then ns.Print(string.format(("%d buttons had no room on the grid. In Edit Mode, tap an empty place to add them."), lost)) end
 end
 

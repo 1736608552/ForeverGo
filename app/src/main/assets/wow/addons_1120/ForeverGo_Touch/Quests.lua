@@ -717,10 +717,10 @@ box:SetScript("OnUpdate", api.OnUpdate)
 -- is in the left column in place of the party frames and has the column's height. It does not scale.
 -- "apart:quests" is the box on its own. blizz: Fishing.lua, Totems.lua and the fade already have this frame from "quests".
 local function element(id, on, from) return ns.Element({
-	id = id, name = "Quest box", frame = box, default = {}, from = from, blizz = on or nil, when = function() return apart() == on end,
-	note = function(place) return hasPlace(place) and "Stays where you put it." or "Follows the left column until moved." end,
+	id = id, name = "任务追踪框", frame = box, default = {}, from = from, blizz = on or nil, when = function() return apart() == on end,
+	note = function(place) return hasPlace(place) and "固定在你摆放的位置。" or "未移动前跟随左列布局。" end,
 	height = function() return ns.HudRects().tracker.h end,
-	setting = { key = "questBg", label = "Background" }, option = { key = "questBgFade", label = "Faded edges" },
+	setting = { key = "questBg", label = "背景" }, option = { key = "questBgFade", label = "边缘渐变" },
 	resets = { "questBg", "questBgFade" },
 	apply = function() if ns.HudChrome then ns.HudChrome() end end,
 }) end

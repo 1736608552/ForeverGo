@@ -16,9 +16,9 @@ local GAP_MAX, OPACITY_MIN, OPACITY_STEP, SLOP, LIFT_DIM = 12, 20, 10, 8, 0.4
 local SIZE_MIN, SIZE_MAX, SIZE_STEP = 75, 125, 5
 local FLASH = 0.7
 local LINE, SQUARE = { 1, 1, 1, 0.13 }, { 1, 1, 1, 0.4 }
-local NAMES = { main = "Interact", bags = "Bags", enemy = "Target enemy", friend = "Target friend", clear = "Clear target", page = "Pages" }
+local NAMES = { main = "Interact", bags = "背包", enemy = "选中敌人", friend = "选中友方", clear = "清除目标", page = "轮盘页数" }
 local PIN = [[Interface\AddOns\ForeverGo\Art\pin]]
-local FULL = "Every spell button is in use. Remove one in Edit Mode first."
+local FULL = "所有技能按钮都已占用，请先进入编辑模式移除一个。"
 
 local ui
 local P = { hold = false, pop = false }
@@ -613,14 +613,14 @@ function GE.Parts(bar)
 	local list = {}
 	for n = 1, Grid.MOST_PAGES do local n = n; list[n] = newButton(bar, tostring(n), function() GE.Pages(n) end, ROW) end
 	bar.pages = look.segments(bar, list)
-	return { bar.style, WIDE, text(bar, "Pages"), bar.pages }
+	return { bar.style, WIDE, text(bar, "轮盘页数"), bar.pages }
 end
 
 local function buildPop()
 	local s = panel(ui.layer)
 	s:SetFrameLevel(110)
 	s:SetPoint("TOP", B.bar, "BOTTOM", 0, -B.dp(3))
-	s.size, s.gap, s.opacity = stepper(s, "Size", GE.Size), stepper(s, "Gap", GE.Gap), stepper(s, "Opacity", GE.Opacity)
+	s.size, s.gap, s.opacity = stepper(s, "大小", GE.Size), stepper(s, "Gap", GE.Gap), stepper(s, "Opacity", GE.Opacity)
 	s.shape = look.shapes(s, GE.ShapeAll)
 	local a, g, o = s.size, s.gap, s.opacity
 	s.wide = flow(s, B.dp(PAD), B.dp(PAD + ROW / 2), { a.name, a.less, a.value, a.more, WIDE, g.name, g.less, g.value, g.more, WIDE, o.name, o.less, o.value, o.more })
@@ -631,7 +631,7 @@ end
 -- The grid's own parts of the row.
 local function buildTool()
 	local row = B.row
-	local tool = { shape = look.shapes(row, GE.Shape), target = newButton(row, "Target only", GE.Target), sticky = newButton(row, "Sticky", GE.Sticky), change = newButton(row, "Change", function() GE.OpenChange(P.sel) end) }
+	local tool = { shape = look.shapes(row, GE.Shape), target = newButton(row, "Target only", GE.Target), sticky = newButton(row, "跨页固定", GE.Sticky), change = newButton(row, "修改", function() GE.OpenChange(P.sel) end) }
 	for _, it in pairs(tool) do it:Hide() end
 	return tool
 end
@@ -696,7 +696,7 @@ local function nameOf(id)
 	i = tonumber(i)
 	local entry
 	if kind == "s" then entry = Bar.Entry(Bar.Ap(), i) else entry = Grid.Data().quick[i] end
-	if not entry then return EMPTY or "Empty" end
+	if not entry then return EMPTY or "空" end
 
 	return entry.name or entry.kind == "item" and GetItemInfo(entry.id) or tostring(entry.id)
 end

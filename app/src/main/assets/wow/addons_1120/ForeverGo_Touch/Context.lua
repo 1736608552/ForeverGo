@@ -66,7 +66,7 @@ end
 -- accepted or turned in with this NPC are skipped, so a repeatable offered again does not loop. Blizzard frames are only
 -- read; their buttons get an insecure :Click() from our own button's PostClick.
 local AVAILABLE, ACTIVE = [[Interface\GossipFrame\AvailableQuestIcon]], [[Interface\GossipFrame\ActiveQuestIcon]]
-local CAPTION = { quest = "Quest", accept = ACCEPT or "Accept", continue = CONTINUE or "Continue", turnIn = "Turn in", reward = "Reward", wait = "Wait" }
+local CAPTION = { quest = "任务", accept = "接受", continue = "继续", turnIn = "交付", reward = "选奖励", wait = "稍候" }
 local handled, npc, lastPickedKey, lastPickedAt = {}, nil, nil, 0
 
 local function shown(frame) return frame and frame:IsShown() end
@@ -303,7 +303,7 @@ if main.HookScript then
 				local fn = s.button.__fg_scripts and s.button.__fg_scripts["OnClick"]
 				if fn then pcall(fn, s.button, "LeftButton") end
 			end
-		elseif s.pick then ns.Print("Choose a reward, then tap again to turn the quest in.") end
+		elseif s.pick then ns.Print("请先选择任务奖励，再点一次主按钮交付任务。") end
 		paintNext()
 	end)
 end
@@ -324,7 +324,7 @@ local function applyBlizzard()
 	local addons = C_AddOns
 	if on and addons and not addons.IsAddOnLoaded(BLIZZARD_ADDON) then pcall(addons.LoadAddOn, BLIZZARD_ADDON) end
 	local ready = on and _G[BLIZZARD_BUTTON] ~= nil
-	if on and not ready then ns.Print("Blizzard interact is not available on this client; the ForeverGo button stays as it is.") end
+	if on and not ready then ns.Print("当前客户端不支持暴雪自带交互，ForeverGo 主按钮保持原样。") end
 	blizzard = ready
 	main:SetAttribute("*macrotext1", ready and Context.BLIZZARD_MACRO or nil)
 	paint()

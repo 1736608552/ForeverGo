@@ -24,7 +24,7 @@ function ns.FishingRowWidth() return (ns.FishRow.food and 4 or 3) * (size() + U.
 
 -- As in Spellbook.lua: the client reports one of these locales.
 local STRINGS = {
-	enUS = { equipAsk = "Equip fishing pole?", equip = "Equip", later = "Not now", backAsk = "Back to your weapons?", back = "Switch", keep = "Keep pole",
+	enUS = { equipAsk = "Equip fishing pole?", equip = "Equip", later = "暂不", backAsk = "Back to your weapons?", back = "Switch", keep = "Keep pole",
 		noPole = "No fishing pole", full = "Bags are full", noWeapons = "No weapons to switch to", noLure = "No lures", counts = "%d caught · %d got away",
 		gearAsk = "Back to your gear?", noFood = "No fishing food", lureOff = "Lure is off", title = "Fishing", quiet = "Quieter music, clearer splash", quietNote = "Only in fishing mode", thisTime = "This time",
 		casts = "Casts", caught = "Caught", away = "Got away", time = "Time", minutes = "%d min", nothing = "Nothing caught yet" },
@@ -66,7 +66,7 @@ local STRINGS = {
 		casts = "拋竿", caught = "釣到", away = "逃脫", time = "時間", minutes = "%d 分鐘", nothing = "還沒有釣到" },
 }
 local ALIASES = { enGB = "enUS", esMX = "esES" }
-local code = GetLocale and GetLocale() or "enUS"
+local code = "zhCN"
 Row.STRINGS, Row.T = STRINGS, STRINGS[ALIASES[code] or code] or STRINGS.enUS
 
 -- Fishing lines are private: only in the saved copy of the log. Items by their number.

@@ -306,7 +306,25 @@ if not HasBonusActionBar then
 end
 if not GetMultiCastTotemSpells then GetMultiCastTotemSpells = function() return nil end end
 if not GetUIPanel then GetUIPanel = function() return nil end end
-if not IsMouseButtonDown then IsMouseButtonDown = function() return false end end
+-- WoW 1.12.1 has NO IsMouseButtonDown (added in Patch 2.0.1): track real button state from OnMouseDown /
+-- OnMouseUp (WoW routes OnMouseUp back to the frame that captured OnMouseDown) and clear on OnClick.
+_fg_mouseButtons = { LeftButton = false, RightButton = false, MiddleButton = false }
+function _fg_noteMouseButton(btn, down)
+	if type(btn) ~= "string" or btn == "" then btn = "LeftButton" end
+	_fg_mouseButtons[btn] = down and true or false
+end
+function _fg_clearMouseButtons()
+	for k in pairs(_fg_mouseButtons) do _fg_mouseButtons[k] = false end
+end
+if not IsMouseButtonDown then
+	IsMouseButtonDown = function(btn)
+		if btn == nil then
+			for _, v in pairs(_fg_mouseButtons) do if v then return true end end
+			return false
+		end
+		return _fg_mouseButtons[btn] and true or false
+	end
+end
 if not IsFishingLoot then IsFishingLoot = function() return false end end
 if not RegisterAttributeDriver then RegisterAttributeDriver = function() end end
 if not SecureHandlerSetFrameRef then SecureHandlerSetFrameRef = function() end end
@@ -895,11 +913,19 @@ _fg_performInteract = function(force)
 	if nowHint - (rawget(_G, "_fg_lastInteractHintAt") or -100) > 6 then
 		rawset(_G, "_fg_lastInteractHintAt", nowHint)
 		_fg_print("|cffffd100拾取/交互：|r请直接在屏幕上|cffffffff长按尸体或目标约0.5秒|r触发原生右键（已同步开启自动拾取，可自动进包）；若拾取窗口已打开，再点主按钮即可一键全拿。")
+		if UIErrorsFrame and UIErrorsFrame.AddMessage then
+			pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, "请长按尸体0.5秒拾取（窗口已开时点此键全拿）", 1, 0.85, 0.2)
+		end
 	end
 	return false
 end
 
 if type(CreateFrame) == "function" then
+	local ok, mbFrame = pcall(CreateFrame, "Frame", "ForeverGoMouseStateFrame")
+	if ok and mbFrame and mbFrame.RegisterEvent then
+		mbFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+		mbFrame:SetScript("OnEvent", function() if _fg_clearMouseButtons then _fg_clearMouseButtons() end end)
+	end
 	local ok, alFrame = pcall(CreateFrame, "Frame", "ForeverGoAutoLootSyncFrame")
 	if ok and alFrame and alFrame.RegisterEvent then
 		alFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -930,6 +956,15 @@ local function _fg_setInteractBinding(owner, key)
 	if not (SetBinding and key) then return end
 	local action = _fg_interactActionForKey()
 	_fg_setBinding(owner, key, action)
+	-- Verify the client accepted the named Bindings.xml command; otherwise fall back to CLICK proxy binding.
+	if type(GetBindingAction) == "function" then
+		local ok, cur = pcall(GetBindingAction, key)
+		if (not ok) or cur ~= action then
+			_fg_ensureInteractProxy()
+			_fg_setBinding(owner, key, "CLICK ForeverGoInteractProxy:LeftButton")
+			_fg_print("已回退 Use 键绑定到代理按钮: " .. tostring(GetBindingAction and GetBindingAction(key)))
+		end
+	end
 end
 _fg_setInteractBindingKey = function(key) _fg_setInteractBinding(nil, key) end
 
@@ -2789,10 +2824,19 @@ function _fg_wrap_frame(frame, isSecureBtn)
 	local origGetScript = frame.GetScript
 	if origSetScript then
 		frame.__fg_scripts = {}
+		local function _fg_install_mouse(self, kind)
+			local isDownKind = (kind == "OnMouseDown")
+			return pcall(origSetScript, self, kind, function()
+				_fg_noteMouseButton(arg1, isDownKind)
+				local userFn = self.__fg_scripts and self.__fg_scripts[kind]
+				if userFn then userFn(this, arg1, arg2) end
+			end)
+		end
 		local function _fg_install_click(self)
 			local s = self.__fg_scripts
 			local pre, userFn, post = s["PreClick"], s["OnClick"], s["PostClick"]
 			return pcall(origSetScript, self, "OnClick", function()
+				_fg_noteMouseButton(arg1, false)
 				if pre then
 					local ok, err = pcall(pre, this, arg1, arg2)
 					if not ok and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffff4040FG PreClick:|r " .. tostring(err)) end
@@ -2810,9 +2854,14 @@ function _fg_wrap_frame(frame, isSecureBtn)
 			if kind == "OnClick" or kind == "PreClick" or kind == "PostClick" then
 				return _fg_install_click(self)
 			end
+			if kind == "OnMouseDown" or kind == "OnMouseUp" then
+				return _fg_install_mouse(self, kind)
+			end
 			if fn == nil then return pcall(origSetScript, self, kind, nil) end
 			return pcall(origSetScript, self, kind, _fg_wrap_script(kind, fn))
 		end
+		_fg_install_mouse(frame, "OnMouseDown")
+		_fg_install_mouse(frame, "OnMouseUp")
 		frame.GetScript = function(self, kind)
 			if self.__fg_scripts and self.__fg_scripts[kind] ~= nil then return self.__fg_scripts[kind] end
 			if kind == "PreClick" or kind == "PostClick" then return nil end
@@ -2825,7 +2874,7 @@ function _fg_wrap_frame(frame, isSecureBtn)
 		frame.HookScript = function(self, kind, fn)
 			if type(fn) ~= "function" then return end
 			local prev = self.__fg_scripts and self.__fg_scripts[kind]
-			if not prev and kind ~= "PreClick" and kind ~= "PostClick" and origGetScript then
+			if not prev and kind ~= "PreClick" and kind ~= "PostClick" and kind ~= "OnClick" and kind ~= "OnMouseDown" and kind ~= "OnMouseUp" and origGetScript then
 				local ok, res = pcall(origGetScript, self, kind)
 				if ok then prev = res end
 			end

@@ -478,7 +478,7 @@ local function buildPage()
 	local open = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
 	open:SetPoint("TOPLEFT", 16, -80)
 	open:SetSize(240, 40)
-	open:SetText("Open ForeverGo settings")
+	open:SetText("打开 ForeverGo 设置")
 	open:SetScript("OnClick", function() ns.Hub.Open() end)
 
 	return page

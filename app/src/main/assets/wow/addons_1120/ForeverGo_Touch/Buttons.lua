@@ -206,7 +206,7 @@ local function registerQuick(i)
 	local def = quickDefs[i]
 	if not def then
 		def = {
-			id = quickId(i), name = "Quick button " .. i, frame = quick[i], removable = true, minScale = 0.6, maxScale = 1.4,
+			id = quickId(i), name = "快捷按钮 " .. i, frame = quick[i], removable = true, minScale = 0.6, maxScale = 1.4,
 			default = api.quickDefault(i), apply = function(place) applyQuick(i, place) end,
 		}
 		quickDefs[i] = def
@@ -594,12 +594,12 @@ do
 	ns.Listen("UNIT_PET", function() placePA(ns.Place("petAttack") or { point = "BOTTOMRIGHT", x = 236, y = 92, scale = 1, visible = true }) end)
 	ns.Listen("PLAYER_ENTERING_WORLD", function() placePA(ns.Place("petAttack") or { point = "BOTTOMRIGHT", x = 236, y = 92, scale = 1, visible = true }) end)
 	ns.Element({
-		id = "petAttack", name = "Pet attack", frame = paBtn, minScale = 0.6, maxScale = 1.4, apply = placePA,
+		id = "petAttack", name = "宠物攻击", frame = paBtn, minScale = 0.6, maxScale = 1.4, apply = placePA,
 		default = { point = "BOTTOMRIGHT", x = 236, y = 92, scale = 1, visible = true },
 	})
 end
 ns.Element({
-	id = "pet", name = "Pet", frame = petRoot, shape = true, minScale = 0.6, maxScale = 1.4, apply = applyPet,
+	id = "pet", name = "宠物", frame = petRoot, shape = true, minScale = 0.6, maxScale = 1.4, apply = applyPet,
 	default = { point = "TOPRIGHT", x = 148, y = 26, scale = 0.88, visible = true },
 })
 
@@ -686,7 +686,7 @@ if menu.icon:GetAtlas() == MENU_ATLAS then menu.iconDy = MENU_DY end
 local menuLevel = menu:GetFrameLevel()
 linkAdd("menu")
 ns.Element({
-	id = "menu", name = "Menu", frame = menu, minScale = 0.6, maxScale = 1.4, link = "wheel",
+	id = "menu", name = "菜单", frame = menu, minScale = 0.6, maxScale = 1.4, link = "wheel",
 	default = { link = "wheel", x = LINKED.menu[1], y = LINKED.menu[2], scale = 1, visible = true },
 	gridPlace = { point = "BOTTOMRIGHT", x = 16, y = 10, scale = 1, visible = true },
 	apply = function(place)
@@ -701,16 +701,16 @@ ns.Element({
 -- SocialsMicroButton is absent and QuickJoin is mainline-only; GuildMicroButton is the social button. The micro menu has no
 -- map button, so that one clicks ForeverGoToggleWorldMap (ToggleWorldMap), and Professions falls back to ForeverGoToggleProfessions.
 local PANELS = {
-	{ id = "character", frame = "Character", name = "Character", icon = [[Interface\Icons\INV_Misc_Head_Human_01]], names = { "CharacterMicroButton" } },
-	{ id = "spellbook", frame = "Spellbook", name = "Spellbook", icon = [[Interface\Icons\INV_Misc_Book_09]], names = { "SpellbookMicroButton", "PlayerSpellsMicroButton" } },
-	{ id = "professions", frame = "Professions", name = "Professions", icon = [[Interface\Icons\Trade_BlackSmithing]], names = { "ProfessionMicroButton", "ForeverGoToggleProfessions" } },
+	{ id = "character", frame = "Character", name = "角色", icon = [[Interface\Icons\INV_Misc_Head_Human_01]], names = { "CharacterMicroButton" } },
+	{ id = "spellbook", frame = "Spellbook", name = "法术书", icon = [[Interface\Icons\INV_Misc_Book_09]], names = { "SpellbookMicroButton", "PlayerSpellsMicroButton" } },
+	{ id = "professions", frame = "Professions", name = "专业技能", icon = [[Interface\Icons\Trade_BlackSmithing]], names = { "ProfessionMicroButton", "ForeverGoToggleProfessions" } },
 	{ id = "talents", frame = "Talents", name = "天赋", icon = [[Interface\Icons\INV_Misc_Book_07]], names = { "TalentMicroButton" } },
 	{ id = "map", frame = "Map", name = "世界地图", icon = [[Interface\Icons\INV_Scroll_03]], names = { "WorldMapMicroButton", "MiniMapWorldMapButton", "ForeverGoToggleWorldMap" } },
 	{ id = "quest", frame = "Quest", name = "任务日志", icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
 	{ id = "social", frame = "Social", name = "社交", icon = [[Interface\Icons\INV_Letter_05]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
 -- LFT & PvP buttons live directly underneath the Minimap (Hud.lua) for 1-tap access.
 	{ id = "lfg", frame = "LFG", name = "组队", icon = [[Interface\Icons\INV_Misc_GroupNeedMore]], names = { "LFTMicroButton", "DFRLLFTMicroButton", "LFGMicroButton" } },
-	{ id = "gamemenu", frame = "GameMenu", name = "Game Menu", icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
+	{ id = "gamemenu", frame = "GameMenu", name = "游戏菜单", icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
 }
 
 local bags = roundButton("ForeverywhereTouchBags", function() end, "SecureActionButtonTemplate")
@@ -730,7 +730,7 @@ end)
 -- Handled directly by bags:SetScript("OnClick") on 1.12.1 to avoid OPEN->CLOSE double-toggle.
 -- The same press as macro text, for Bags.lua.
 api.BAGS_MACRO = _G[ALL_BAGS] and ALL_BAGS_MACRO or "/click MainMenuBarBackpackButton"
-linkedElement("bags", "Bags", bags, SIZE, LINKED.bags)
+linkedElement("bags", "背包", bags, SIZE, LINKED.bags)
 api.bags = bags
 
 -- Menu rail ----------------------------------------------------------------------------------------------------------------
@@ -758,18 +758,18 @@ api.bags = bags
 --   ForeverGo (the crest): no secure action; PostClick opens the settings hub (ns.Hub.Open, its last page).
 --   Quick Options: no secure action; PostClick tells the app through the beacon (ns.BeaconMenu). Fishing mode: the same (ns.BeaconFishing).
 local EXTRAS = {
-	collections = { id = "collections", frame = "Collections", name = "Collections", icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
-	shop = { id = "shop", frame = "Shop", name = "Shop", icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
-	achievements = { id = "achievements", frame = "Achievements", name = "Achievements", icon = [[Interface\Icons\Achievement_General]], names = { "AchievementMicroButton" } },
-	guide = { id = "guide", frame = "Guide", name = "Adventure Guide", icon = [[Interface\Icons\INV_Misc_Book_11]], names = { "EJMicroButton" } },
+	collections = { id = "collections", frame = "Collections", name = "收藏", icon = [[Interface\Icons\Ability_Mount_RidingHorse]], names = { "CollectionsMicroButton" } },
+	shop = { id = "shop", frame = "Shop", name = "商城", icon = [[Interface\Icons\INV_Misc_Coin_02]], names = { "StoreMicroButton", "ShopMicroButton" } },
+	achievements = { id = "achievements", frame = "Achievements", name = "成就", icon = [[Interface\Icons\Achievement_General]], names = { "AchievementMicroButton" } },
+	guide = { id = "guide", frame = "Guide", name = "冒险指南", icon = [[Interface\Icons\INV_Misc_Book_11]], names = { "EJMicroButton" } },
 }
 -- ForeverGo crest (from the launcher icon), 64x64 uncompressed 32-bit TGA.
 local CREST = [[Interface\AddOns\ForeverGo\Crest]]
 local FOREVERGO = { id = "forevergo", frame = "ForeverGo", name = "ForeverGo", icon = CREST, names = {} }
 -- The app's Quick Menu, over the game.
-local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = "Quick Options", icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
+local QUICK_OPTIONS = { id = "quickoptions", frame = "QuickOptions", name = "快捷选项", icon = [[Interface\AddOns\ForeverGo\Art\tab_quickoptions]], glyph = 0.12, names = {} }
 -- The app turns the phone, as with its Quick Menu's tile. Only with the setting on, which is the app's too.
-local FISHING = { id = "fishing", frame = "Fishing", name = "Fishing mode", icon = [[Interface\Icons\Trade_Fishing]], names = {} }
+local FISHING = { id = "fishing", frame = "Fishing", name = "钓鱼模式", icon = [[Interface\Icons\Trade_Fishing]], names = {} }
 local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, fishing = ns.app.fishing and FISHING or nil }
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
 local NO_BINDING = { forevergo = true, quickoptions = true, fishing = true, spellbook = true }
@@ -826,7 +826,7 @@ gameMenu:SetAttribute("_onclick", [[
 	local menu = self:GetFrameRef("gamemenu")
 	if menu and not PlayerInCombat() then menu:Show(true) end
 ]])
-local function tellCombat() if InCombatLockdown() then ns.Print("Game Menu: press Back in combat.") end end
+local function tellCombat() if InCombatLockdown() then ns.Print("游戏菜单：战斗中请点返回键。") end end
 gameMenu:SetScript("OnClick", function()
 	if ToggleGameMenu then ToggleGameMenu()
 	elseif GameMenuFrame then if GameMenuFrame:IsShown() then HideUIPanel(GameMenuFrame) else ShowUIPanel(GameMenuFrame) end end
@@ -1096,14 +1096,20 @@ scroll:SetScript("OnUpdate", function(_, elapsed)
 	local now = GetTime and GetTime() or 0
 	if math.abs(y - _fg_railLastY) > 0.5 then _fg_railLastY, _fg_railMoveT = y, now end
 	local realDown = IsMouseButtonDown and IsMouseButtonDown("LeftButton") and true or false
-	local down = realDown or (_fg_railDown and (now - _fg_railMoveT) < 0.35)
+	local down = realDown or (_fg_railDown and (now - _fg_railMoveT) < 1.5)
 	if _fg_railDown and not down then _fg_railDown = false end
 	if lift then
 		if (now - (lift.t0 or now)) > 4 then endLift(); placeEntries() end
 		if lift then trackLift(down, x, y, elapsed) end
 		return
 	end
-	api.RailTrack(down, scroll:IsMouseOver(), y)
+	local sl, sr, st, sb = scroll:GetLeft(), scroll:GetRight(), scroll:GetTop(), scroll:GetBottom()
+	local over = false
+	if sl and sr and st and sb then
+		local k = (scroll:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+		over = x >= sl * k and x <= sr * k and y >= sb * k and y <= st * k
+	end
+	api.RailTrack(down, over, y)
 end)
 
 -- Mirrors the rail's state: ns.railOpen/menuOpen and FWT_MENU for the HUD.
@@ -1175,6 +1181,10 @@ local function makeEntry(spec)
 	local gold = _G.NORMAL_FONT_COLOR
 	if gold and gold.GetRGB then button.text:SetTextColor(gold:GetRGB()) end
 	onRelease(button)
+	button:EnableMouseWheel(true)
+	button:SetScript("OnMouseWheel", function(_, delta)
+		api.RailScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * ns.Dp(RAIL.size + RAIL.gap))
+	end)
 	button:HookScript("OnMouseDown", function(_, mouse) if mouse == "RightButton" then startLift(spec.id) end end)
 	SecureHandlerWrapScript(button, "OnClick", rail, "return nil, true", HIDE_SNIPPET)
 	button:SetScript("OnClick", function()
@@ -1381,7 +1391,7 @@ for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "PLAYER_ENTERING_WORLD" }) d
 -- logout, and moves its rect. Until the app has applied the stamp (Settings.lua keysStamp) the holder keeps the saved place.
 
 -- Use follows the actual main button through Beacon.lua. It has no separate Edit Mode position.
-local KEY_NAMES = { JUMP = "Jump", MIC = "Voice", STICK = "Movement stick", LATCH = "Shift, Ctrl, Alt", CHAT = "Chat" }
+local KEY_NAMES = { JUMP = "跳跃", MIC = "Voice", STICK = "移动摇杆", LATCH = "Shift, Ctrl, Alt", CHAT = "聊天" }
 local keyFrames = {}
 api.keyFrames = keyFrames
 
@@ -1526,7 +1536,7 @@ for _, entry in ipairs(type(appKeys) == "table" and appKeys or {}) do local _, e
 		key.def = ns.Element({
 			id = "key:" .. entry.key, name = name, frame = holder, icon = key.face, shape = key.face ~= nil, default = default, link = default.link,
 			minScale = tonumber(entry.minScale) or 0.7, maxScale = tonumber(entry.maxScale) or 1.2,
-			option = entry.key == "STICK" and { key = "stickLock", label = "Lock stick" } or nil,
+			option = entry.key == "STICK" and { key = "stickLock", label = "锁定摇杆" } or nil,
 			apply = function(place) applyKey(key, place) end, onSave = function(place)
 				if not (place.link and (screenMoved() or not ns.ScreenSettled())) then api.saveKey(entry.key, api.keyScreen(key, place)) end
 			end,
@@ -1739,8 +1749,8 @@ end
 
 linkAdd("stance")
 ns.Element({
-	id = "stance", name = "Stances", frame = stanceRoot, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
-	default = api.stanceDefault(), apply = applyStance, option = { place = "vertical", label = "Vertical layout" },
+	id = "stance", name = "姿态/形态", frame = stanceRoot, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
+	default = api.stanceDefault(), apply = applyStance, option = { place = "vertical", label = "竖排布局" },
 })
 
 for _, event in ipairs({ "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED" }) do local _, event = _, event; ns.Listen(event, function() ns.Fire("FWT_LAYOUT", "stance") end) end

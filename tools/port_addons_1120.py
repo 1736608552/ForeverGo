@@ -1,3 +1,5 @@
+import sys as _sys, os as _os
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 #!/usr/bin/env python3
 """
 Lexer-aware transpiler that converts ForeverGo's 4 bundled WoW addons (Lua 5.1+ / 16001/11402)
@@ -2493,6 +2495,8 @@ syncAutoLootCVar()
 
     # 17. Lua 5.0 reuses one loop-control variable for all closures of a for loop and nils it at loop exit,
     #     unlike Lua 5.1 per-iteration closure upvalues. Shadow loop vars per iteration when body builds closures.
+    from zhCN_literals import apply_zhCN_literals
+    text = apply_zhCN_literals(text, addon_name, tokenize)
     text, _ = shadow_for_loop_vars(text)
     return text
 

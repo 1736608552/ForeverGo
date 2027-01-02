@@ -191,8 +191,8 @@ default.y = default.y + SLOT + 8
 
 ns.Link.Add("totems")
 ns.Element({
-	id = "totems", name = "Totems", frame = root, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
-	default = default, apply = apply, option = { place = "vertical", label = "Vertical layout" },
+	id = "totems", name = "图腾", frame = root, shape = true, minScale = 0.6, maxScale = 1.4, link = "wheel", linkPoint = "BOTTOMRIGHT",
+	default = default, apply = apply, option = { place = "vertical", label = "竖排布局" },
 })
 
 -- Its first place ---------------------------------------------------------------------------------------------------------------------

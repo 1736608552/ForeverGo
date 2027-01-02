@@ -122,7 +122,7 @@ local function encode()
 	-- interactable target, native's rows 2-5), so the app puts the real Interact key over it.
 	-- Fishing on the main button (Fishing.lua) wants a key too. The bit says nothing about the line or the bobber.
 	local kind = ns.Context and ns.Context.Kind()
-	put(19, (not ns.Wheel or not ns.Wheel.Shown or ns.Wheel.Shown()) and (kind == "interact" or kind == "fishing" or not ns.Context and select(2, pcall(UnitExists, "softinteract")) == true))
+	put(19, (not ns.Wheel or not ns.Wheel.Shown or ns.Wheel.Shown()) and (kind == "fishing"))
 	put(20, ns.Hub and ns.Hub.IsOpen())
 	-- Hub edits not in SavedVariables yet (ns.Dirty). The app only logs it: closing the game always saves.
 	put(21, ns.IsDirty())

@@ -79,7 +79,7 @@ local REMOVE_EDGE, REMOVE_HOT, REMOVE_FILL = { 0.7, 0.12, 0.08 }, { 1, 0.3, 0.22
 -- Strings. The client reports one of these locales (enGB uses enUS, esMX esES); Blizzard's own globals cover the rest.
 local STRINGS = {
 	enUS = {
-		edit = "Edit UI", combat = "In combat: browse only. Drag returns after combat.", max = "MAX",
+		edit = "编辑界面", combat = "In combat: browse only. Drag returns after combat.", max = "MAX",
 		maxTip = "Max Rank: always your highest rank", rankTip = "Rank %d: stays at this rank", go = "Go actions",
 		mounts = "Mounts & toys", choose = "Choose for %s", onWheel = "On the wheel: %s", onGrid = "On the grid: %s",
 		quickFull = "No room for another quick button", quickFailed = "Couldn't place that there",
@@ -142,11 +142,11 @@ local STRINGS = {
 local ALIASES = { enGB = "enUS", esMX = "esES" }
 
 function Book.Strings(locale)
-	local code = locale or (GetLocale and GetLocale()) or "enUS"
-	return STRINGS[ALIASES[code] or code] or STRINGS.enUS
+	local code = "zhCN"
+	return STRINGS.zhCN
 end
 
-local T = Book.Strings()
+local T = Book.Strings("zhCN")
 Book.STRINGS, Book.L = STRINGS, L
 
 -- Pages ----------------------------------------------------------------------------------------------------------------------
@@ -187,11 +187,11 @@ function Book.Pages(all, query)
 		local entries = expand(lines[line])
 		if _fg_len(entries) > 0 then specs[_fg_len(specs) + 1] = { name = line, entries = entries } end
 	end
-	add("spellbook", _G.SPELLBOOK or "Spellbook", SECTION_ICONS.spellbook, specs)
+	add("spellbook", _G.SPELLBOOK or "法术书", SECTION_ICONS.spellbook, specs)
 	for _, entry in ipairs(all.racial or {}) do general[_fg_len(general) + 1] = entry end
 	local first = general[1]
 	plain("general", first and first.section or _G.GENERAL or "General", first and first.icon, general)
-	plain("professions", _G.TRADE_SKILLS or "Professions", SECTION_ICONS.professions, all.professions)
+	plain("professions", _G.TRADE_SKILLS or "专业技能", SECTION_ICONS.professions, all.professions)
 	plain("items", _G.ITEMS or "Items", SECTION_ICONS.items, all.items)
 	if all.mounts then plain("mounts", T.mounts, SECTION_ICONS.mounts, all.mounts) end
 	plain("macros", _G.MACROS or "Macros", SECTION_ICONS.macros, all.macros)
@@ -280,7 +280,7 @@ function Book.ChooseSlot(button)
 		chosen = nil
 		if InCombatLockdown() or not wheel.Own() or wheel.Ap() ~= set or wheel.page ~= page then return end
 		local entry = ns.Slotless.FromBook(item)
-		if entry then wheel.SetEntry(set, i, entry) else ns.Print("This action could not be placed.") end
+		if entry then wheel.SetEntry(set, i, entry) else ns.Print("无法放置该动作。") end
 	end)
 	return true
 end
@@ -698,7 +698,7 @@ end
 
 -- The open tab's name, so the header says which page this is; while picking, what is being chosen for.
 local function paintTitle()
-	local picking, name = Actions.Picking(), _G.SPELLBOOK or "Spellbook"
+	local picking, name = Actions.Picking(), _G.SPELLBOOK or "法术书"
 	for _, page in ipairs(pages or {}) do
 		if page.id == current then name = page.name end
 	end
@@ -1010,7 +1010,7 @@ local function buildPill()
 	pill.text = pill:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	pill.text:SetPoint("LEFT", icon, "RIGHT", ns.Dp(6), 0)
 	pill.text:SetPoint("RIGHT", -ns.Dp(8), 0)
-	pill.text:SetText(_G.REMOVE or "Remove")
+	pill.text:SetText(_G.REMOVE or "移除")
 	pill:SetScript("OnUpdate", function(_, dt)
 		tickPill(dt or 0)
 		placeGhost()
@@ -1066,7 +1066,7 @@ local function build()
 	tool.undo:SetSize(72, L.field)
 	tool.undo:SetPoint("RIGHT", tool.edit, "LEFT", -L.gap, 0)
 	tool.undo:SetHitRectInsets(0, 0, (L.field - L.btn) / 2, (L.field - L.btn) / 2)
-	tool.undo:SetText(UNDO or "Undo")
+	tool.undo:SetText(UNDO or "撤销")
 	tool.undo:SetScript("OnClick", function()
 		cancelChoice()
 		spellBar().Undo()

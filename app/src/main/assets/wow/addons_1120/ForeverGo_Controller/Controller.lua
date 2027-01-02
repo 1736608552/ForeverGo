@@ -134,8 +134,8 @@ local function build()
 	end
 	button("-", x, BTN_W / 2, function() resize(-SCALE_STEP) end)
 	button("+", x + BTN_W / 2 + GAP, BTN_W / 2, function() resize(SCALE_STEP) end)
-	button(SAVE or "Save", BAR_W - 2 * (BTN_W + GAP), BTN_W, PadEdit.Save)
-	button(CANCEL or "Cancel", BAR_W - BTN_W - GAP, BTN_W, PadEdit.Close)
+	button(SAVE or "保存", BAR_W - 2 * (BTN_W + GAP), BTN_W, PadEdit.Save)
+	button(CANCEL or "取消", BAR_W - BTN_W - GAP, BTN_W, PadEdit.Close)
 end
 
 function PadEdit.IsOpen() return open end

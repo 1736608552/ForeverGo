@@ -22,7 +22,7 @@ lineBack:SetAllPoints()
 lineBack:SetColorTexture(1, 1, 1, 0.08)
 local hint = line:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 hint:SetPoint("LEFT", 10, 0)
-hint:SetText("Tap to type")
+hint:SetText("点按输入聊天")
 local away = CreateFrame("Frame", nil, UIParent)
 away:Hide()
 

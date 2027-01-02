@@ -19,8 +19,8 @@ local GRID_LEVEL = 28
 local GRID_TOUCH, GRID_DESKTOP = 20, 32
 local SCALE_STEP = 5
 local KIT_IDLE, KIT_SELECTED = "editmode-actionbar-highlight", "editmode-actionbar-selected"
-local COMBAT_MSG = "You can't edit the HUD in combat."
-local DRAFT_MSG = "Unsaved layout kept: tap Edit Mode to finish it."
+local COMBAT_MSG = "战斗中不能编辑 HUD。"
+local DRAFT_MSG = "有未保存的布局修改：请再点一次编辑模式完成或放弃。"
 local SELECTION_LAYOUT = {
 	TopRightCorner = { atlas = "%s-NineSlice-Corner", mirrorLayout = true, x = 8, y = 8 },
 	TopLeftCorner = { atlas = "%s-NineSlice-Corner", mirrorLayout = true, x = -8, y = 8 },
@@ -173,7 +173,7 @@ local function styleMover(m)
 	local grid, level = gridView() ~= nil, m.level or MOVER_LEVEL
 	m:EnableMouse(not grid)
 	m:SetAlpha(isHidden(m.def) and 0.45 or 1)
-	m.label:SetText((m.def.name or m.def.id) .. (isHidden(m.def) and " (hidden)" or ""))
+	m.label:SetText((m.def.name or m.def.id) .. (isHidden(m.def) and "（已隐藏）" or ""))
 	m:SetFrameStrata(grid and "MEDIUM" or "HIGH")
 	m:SetFrameLevel(grid and math.min(GRID_LEVEL, level - MOVER_LEVEL + 6) or level)
 end
@@ -599,7 +599,7 @@ local function buildOwn()
 	local look, row = B.look, B.row
 	ui.own = {
 		shape = look.shapes(row, function(shape) EM.SetSquare(S.selected, shape == "square") end),
-		visible = look.button(row, "Visible", function() local id = S.selected EM.SetVisible(id, ns.Place(id).visible == false) end),
+		visible = look.button(row, "显示/隐藏", function() local id = S.selected EM.SetVisible(id, ns.Place(id).visible == false) end),
 		option = look.button(row, "", function() EM.SetOption(S.selected, not optionOn(EM.Selected())) end),
 		reset = look.button(row, "Reset position", function() EM.Reset(S.selected) end),
 		note = look.text(row, "", "GameFontDisableSmall"),
@@ -790,7 +790,7 @@ local function leave(back) if back then back() elseif ns.Hub then ns.Hub.Open("l
 function EM.Enter(back)
 	if S.open or not ns.char then return end
 	if InCombatLockdown() then return ns.Print(COMBAT_MSG) end
-	if ns.Fishing() then return ns.Print(ns.FishingRefuses("Edit Mode")) end
+	if ns.Fishing() then return ns.Print(ns.FishingRefuses("编辑模式")) end
 
 	S.back = back
 	build()
@@ -892,7 +892,7 @@ function EM.Save()
 		notify()
 	end
 	-- The app reads the keys from SavedVariables, which the client writes only on a reload or logout.
-	if _fg_len(moved) > 0 then ns.Confirm(EM.ReloadText(moved), ReloadUI, RELOADUI or "Reload UI", CANCEL) end
+	if _fg_len(moved) > 0 then ns.Confirm(EM.ReloadText(moved), ReloadUI, RELOADUI or "重载界面", CANCEL) end
 end
 
 function EM.Discard()
