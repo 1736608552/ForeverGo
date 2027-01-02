@@ -209,7 +209,7 @@ class GraphicsPaneTest(private val size: String) {
         rule.onNodeWithText("Idle after").assertDoesNotExist()
         assertFalse(NextPlay.pending)
 
-        click("900")
+        click("900P")
         assertEquals(RenderSize.P900, RenderSizes.selected)
         assertTrue(NextPlay.pending)
     }

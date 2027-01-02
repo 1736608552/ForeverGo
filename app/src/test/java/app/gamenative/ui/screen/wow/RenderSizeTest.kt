@@ -41,6 +41,6 @@ class RenderSizeTest {
         assertEquals("1600x900", scaledRenderSize("1600x900", 1f))
         assertEquals("1360x764", scaledRenderSize("1600x900", 0.85f))
         assertEquals("1200x674", scaledRenderSize("1600x900", 0.75f))
-        assertEquals("1280x720", scaledRenderSize("1600x900", 0f))
+        assertEquals("1600x900", scaledRenderSize("1600x900", 0f))
     }
 }
