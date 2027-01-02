@@ -163,7 +163,7 @@
     <string name="fw_set_fix">解決問題</string>
     <string name="fw_set_show_tips">顯示提示</string>
     <string name="fw_set_next_play">下次開始遊戲時生效</string>
-    <string name="fw_set_play_with">操作方式</string>
+    <string name="fw_set_play_with">遊玩方式</string>
     <string name="fw_set_extra_modes">額外模式</string>
     <string name="fw_set_play_with_tip">連接手把時自動切換</string>
     <string name="fw_set_touch_controls_tip">搖桿、按鈕和大小</string>

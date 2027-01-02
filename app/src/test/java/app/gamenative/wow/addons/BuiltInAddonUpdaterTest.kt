@@ -73,6 +73,18 @@ class BuiltInAddonUpdaterTest {
     }
 
     @Test
+    fun hasUpdateOnlyTrueWhenRemoteTagDiffersFromHotOrBundledVersion() {
+        assertFalse(BuiltInAddonUpdater.hasUpdate(null, null, "v0.1.0-alpha.50-capy"))
+        assertFalse(BuiltInAddonUpdater.hasUpdate("", "addon-v33", "v0.1.0-alpha.50"))
+        assertTrue(BuiltInAddonUpdater.hasUpdate("turtle-v0.1.0-alpha.50", "turtle-v0.1.0-alpha.49"))
+        assertFalse(BuiltInAddonUpdater.hasUpdate("turtle-v0.1.0-alpha.50", "turtle-v0.1.0-alpha.50"))
+        assertTrue(BuiltInAddonUpdater.hasUpdate("addon-v34", "addon-v33"))
+        assertTrue(BuiltInAddonUpdater.hasUpdate("turtle-v0.1.0-alpha.50", null, "v0.1.0-alpha.49"))
+        assertFalse(BuiltInAddonUpdater.hasUpdate("turtle-v0.1.0-alpha.50", null, "v0.1.0-alpha.50"))
+        assertFalse(BuiltInAddonUpdater.hasUpdate("turtle-v0.1.0-alpha.50", null, "v0.1.0-alpha.50-capy"))
+    }
+
+    @Test
     fun installZipSwapsOnlyAllowedFoldersKeepsSettingsAndHonoursHotStamp() {
         val addOns = temp.newFolder("Interface", "AddOns")
         val core = File(addOns, "ForeverGo").apply { mkdirs() }

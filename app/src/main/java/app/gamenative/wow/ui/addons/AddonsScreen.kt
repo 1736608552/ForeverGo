@@ -351,14 +351,22 @@ private fun RecommendedCard(c: AddonsController) {
     }
 }
 
-/** One-tap hot update of the 4 built-in ForeverGo folders (and bundled companions) from the newest release zip. */
+/** One-tap hot update of the 4 built-in ForeverGo folders (and bundled companions), shown only when GitHub has a newer zip. */
 @Composable
 private fun BuiltInHotCard(c: AddonsController) {
+    LaunchedEffect(Unit) { c.checkBuiltInUpdate() }
     val job = c.builtInJob
+    val failed = job?.state == AddonJob.State.FAILED
+    val unchecked = c.builtInCheckFailed && c.builtInLatestTag == null
+    val checking = c.builtInChecking && c.builtInLatestTag == null
     val subtitle = when {
-        job?.state == AddonJob.State.FAILED -> failure(job)
-        c.builtInHotTag != null -> stringResource(R.string.fw_builtin_hot_current, c.builtInHotTag!!)
-        else -> stringResource(R.string.fw_builtin_hot_summary)
+        failed -> job?.let { failure(it) }
+        c.builtInUpdateAvailable && c.builtInLatestTag != null -> stringResource(R.string.fw_builtin_hot_available, c.builtInLatestTag!!)
+        c.builtInHotTag != null && c.builtInUpdateAvailable -> stringResource(R.string.fw_builtin_hot_current, c.builtInHotTag!!)
+        c.builtInUpdateAvailable -> stringResource(R.string.fw_builtin_hot_summary)
+        checking -> stringResource(R.string.fw_builtin_hot_checking)
+        unchecked -> stringResource(R.string.fw_builtin_hot_check_failed)
+        else -> stringResource(R.string.fw_builtin_hot_up_to_date)
     }
     FwSettingRow(
         title = stringResource(R.string.fw_builtin_hot_title),
@@ -366,23 +374,34 @@ private fun BuiltInHotCard(c: AddonsController) {
         icon = FwIcons.Reload,
         card = true,
     ) {
-        if (job != null && job.active) JobProgress(job)
-
-        val failed = job?.state == AddonJob.State.FAILED
-        FwButton(
-            stringResource(if (failed) R.string.fw_retry else R.string.fw_builtin_hot_button),
-            run {
-            val onClick: () -> Unit = if (failed) {
-                { c.retry(BUILT_IN_HOT_KEY); Unit }
-            } else {
-                { c.updateBuiltIn(); Unit }
+        when {
+            job != null && job.active -> JobProgress(job)
+            failed -> FwButton(
+                stringResource(R.string.fw_retry),
+                { c.retry(BUILT_IN_HOT_KEY) },
+                kind = FwButtonKind.Ghost,
+                enabled = c.working == null,
+                small = true,
+            )
+            c.builtInUpdateAvailable -> FwButton(
+                stringResource(R.string.fw_builtin_hot_button),
+                { c.updateBuiltIn() },
+                kind = FwButtonKind.Ghost,
+                enabled = c.working == null,
+                small = true,
+            )
+            unchecked && !checking -> FwButton(
+                stringResource(R.string.fw_retry),
+                { c.checkBuiltInUpdate(force = true) },
+                kind = FwButtonKind.Ghost,
+                enabled = c.working == null,
+                small = true,
+            )
+            !checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(FwIcons.Check, contentDescription = null, tint = Fw.Ok, modifier = Modifier.size(14.dp))
+                Text(stringResource(R.string.fw_builtin_hot_latest), style = Fw.Data.copy(fontSize = 11.5.sp, color = Fw.Ok, fontWeight = FontWeight(630)), maxLines = 1)
             }
-            onClick
-        },
-            kind = FwButtonKind.Ghost,
-            enabled = c.working == null && job?.active != true,
-            small = true,
-        )
+        }
     }
 }
 
@@ -497,8 +516,8 @@ private fun AddonList(c: AddonsController, state: LazyListState, rowFocus: Focus
                     onUpdate = { c.update(listing) },
                     onFavorite = { c.toggleFavorite(listing) },
                     builtInJob = if (!browse && c.supportsBuiltInHot) c.builtInJob else null,
-                    builtInHot = !browse && c.supportsBuiltInHot && c.builtInHotTag != null,
-                    onBuiltInUpdate = if (!browse && c.supportsBuiltInHot) ({ c.updateBuiltIn() }) else null,
+                    builtInUpdate = !browse && c.supportsBuiltInHot && c.builtInUpdateAvailable,
+                    onBuiltInUpdate = if (!browse && c.supportsBuiltInHot && (c.builtInUpdateAvailable || c.builtInJob?.state == AddonJob.State.FAILED)) ({ c.updateBuiltIn() }) else null,
                     modifier = if (selected) Modifier.focusRequester(rowFocus) else Modifier,
                 )
             }
@@ -521,7 +540,7 @@ private fun AddonRow(
     onUpdate: () -> Unit,
     onFavorite: () -> Unit,
     builtInJob: AddonJob? = null,
-    builtInHot: Boolean = false,
+    builtInUpdate: Boolean = false,
     onBuiltInUpdate: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -573,15 +592,10 @@ private fun AddonRow(
                         enabled = !busy,
                         small = true,
                     )
-                    builtInHot -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    builtInUpdate && onBuiltInUpdate != null -> FwButton(stringResource(R.string.fw_builtin_hot_button), onBuiltInUpdate, kind = FwButtonKind.Ghost, enabled = !busy, small = true)
+                    else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Icon(FwIcons.Check, contentDescription = null, tint = Fw.Ok, modifier = Modifier.size(14.dp))
-                        Text(stringResource(R.string.fw_builtin_hot_done), style = small.copy(color = Fw.Ok, fontWeight = FontWeight(630)), maxLines = 1)
-                    }
-                    else -> {
-                        Text(stringResource(R.string.fw_addon_built_in), style = small, maxLines = 1)
-                        if (onBuiltInUpdate != null) {
-                            FwButton(stringResource(R.string.fw_update), onBuiltInUpdate, kind = FwButtonKind.Ghost, enabled = !busy, small = true)
-                        }
+                        Text(stringResource(R.string.fw_builtin_hot_latest), style = small.copy(color = Fw.Ok, fontWeight = FontWeight(630)), maxLines = 1)
                     }
                 }
             }
@@ -759,20 +773,27 @@ private fun DetailActions(c: AddonsController, listing: AddonListing, installabl
                 installed.bundled -> {
                     if (c.supportsBuiltInHot) {
                         val bjob = c.builtInJob
-                        val hot = c.builtInHotTag != null && bjob?.state != AddonJob.State.FAILED
-                        FwButton(
-                            stringResource(
-                                when {
-                                    bjob?.state == AddonJob.State.FAILED -> R.string.fw_retry
-                                    hot -> R.string.fw_builtin_hot_done
-                                    else -> R.string.fw_builtin_hot_button
-                                },
-                            ),
-                            { c.updateBuiltIn() },
-                            enabled = idle && bjob?.active != true,
-                            icon = if (hot) FwIcons.Check else FwIcons.Reload,
-                            small = true,
-                        )
+                        when {
+                            bjob != null && bjob.active -> JobProgress(bjob)
+                            bjob?.state == AddonJob.State.FAILED -> FwButton(
+                                stringResource(R.string.fw_retry),
+                                { c.updateBuiltIn() },
+                                enabled = idle,
+                                icon = FwIcons.Reload,
+                                small = true,
+                            )
+                            c.builtInUpdateAvailable -> FwButton(
+                                stringResource(R.string.fw_builtin_hot_button),
+                                { c.updateBuiltIn() },
+                                enabled = idle,
+                                icon = FwIcons.Reload,
+                                small = true,
+                            )
+                            else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(FwIcons.Check, contentDescription = null, tint = Fw.Ok, modifier = Modifier.size(15.dp))
+                                Text(stringResource(R.string.fw_builtin_hot_latest), style = Fw.Data.copy(color = Fw.Ok, fontWeight = FontWeight(630)), maxLines = 1)
+                            }
+                        }
                     } else {
                         FwButton(stringResource(R.string.fw_addon_built_in), {}, enabled = false, small = true)
                     }

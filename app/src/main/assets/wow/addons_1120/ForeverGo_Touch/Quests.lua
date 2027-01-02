@@ -256,12 +256,14 @@ if api.art.header then
 	header.art:SetPoint("TOPLEFT", header, "TOPLEFT", -dp(ART_OVERSHOOT_DP), 0)
 	header.art:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", dp(ART_OVERSHOOT_DP), 0)
 else
-	header.art:SetTexture(UNDERLINE)
-	header.art:SetVertexColor(0.58, 0.42, 0.16, 0.90)
-	header.art:SetHeight(2)
-	header.art:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
-	header.art:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
-	header.art:SetHeight(dp(4))
+	-- 1.12 has no header atlas: draw the dark title bar with a gold bottom rule (matches the official Quests bar).
+	header.art:SetColorTexture(0.09, 0.07, 0.04, 0.90)
+	header.art:SetAllPoints(header)
+	local rule = header:CreateTexture(nil, "ARTWORK")
+	rule:SetColorTexture(0.66, 0.49, 0.19, 1)
+	rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
+	rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
+	rule:SetHeight(dp(2))
 end
 header.text = header:CreateFontString(nil, "OVERLAY", api.fonts.header)
 shadow(header.text)

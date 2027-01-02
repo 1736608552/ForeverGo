@@ -226,7 +226,7 @@ end
 
 -- Frames ---------------------------------------------------------------------------------------------------------------------
 
-local book, layer, scroll, grid, tool, banner, pill, ghost, hot, spot
+local book, layer, scroll, grid, inset, tool, banner, pill, ghost, hot, spot
 local cells, headers, tabs = {}, {}, {}
 local all, pages, sections, offsets, total = {}, {}, {}, {}, 0
 -- The open page's id and each page's scroll while the book is open (reset by Open and by a new search).
@@ -299,16 +299,22 @@ local function cursorUnits()
 	return x / scale, h - y / scale
 end
 
-local function room() return scroll and scroll:GetHeight() or 0 end
+-- Viewport height in book units, set by place() from the exact SetSize height. Never trust a scaled parent's two-anchor GetHeight.
+local function room()
+	if not scroll then return 0 end
+	local h = scroll._fgRoom
+	if h and h > 0 then return h end
+	return scroll:GetHeight() or 0
+end
 
 local function scrollTo(y)
 	if not scroll then return end
 
-	local v = math.max(0, math.min(y, total - room()))
+	local v = math.max(0, math.min(y, math.max(0, total - room())))
 	-- 1.12 (pre-2.3) ScrollFrame caches its scroll range; flush after child height changes or SetVerticalScroll clamps to 0.
 	if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
 	scroll:SetVerticalScroll(v)
-	memory[current] = v
+	memory[current] = scroll:GetVerticalScroll() or v
 end
 
 -- Shows that page (its tab lit) at the scroll it was left at.
@@ -878,9 +884,12 @@ local function trackScroll(dt)
 
 	press.scrolling = true
 	hideTip()
-	scrollTo(press.from - dy / ns.Dp(SCALE))
+	-- Book units per UIParent unit: the book's real scale (width clamp may lower it under ns.Dp(SCALE)).
+	local unit = book:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	if not unit or unit <= 0 then unit = ns.Dp(SCALE) end
+	scrollTo(press.from - dy / unit)
 	-- Book units per second, smoothed over the last frames: what the coast starts from.
-	if dt > 0 then press.v = 0.5 * press.v - 0.5 * (y - press.last) / ns.Dp(SCALE) / dt end
+	if dt > 0 then press.v = 0.5 * press.v - 0.5 * (y - press.last) / unit / dt end
 	press.last = y
 end
 
@@ -1090,12 +1099,10 @@ local function build()
 	end)
 	tool.search = search
 
-	local inset = CreateFrame("Frame", nil, book, "InsetFrameTemplate")
+	inset = CreateFrame("Frame", nil, book, "InsetFrameTemplate")
 	inset:SetPoint("TOPLEFT", L.inset, -(L.top + L.tool))
-	inset:SetPoint("BOTTOMRIGHT", -L.inset, L.inset)
 	scroll = CreateFrame("ScrollFrame", nil, inset)
 	scroll:SetPoint("TOPLEFT", L.pad, -L.pad)
-	scroll:SetPoint("BOTTOMRIGHT", -L.pad, L.pad)
 	scroll:EnableMouse(true)
 	scroll:EnableMouseWheel(true)
 	scroll:SetScript("OnMouseWheel", function(_, delta) scrollTo((scroll:GetVerticalScroll() or 0) - delta * L.row) end)
@@ -1176,14 +1183,27 @@ local function build()
 end
 
 -- Tall on the far left: from under the top safe inset (the crest on screen, ns.CrestTop) to the bottom one, at the hub's scale.
+-- Sizes inset and scroll with explicit SetSize in book units: on 1.12 a two-anchor height inside a scaled parent reports a
+-- scale-multiplied GetHeight, which made room() too big and stopped maxScroll short of the bottom rows.
 local function place()
 	local g = ns.Grid()
 	local k = math.min(ns.Dp(SCALE), (g.w - g.L - g.R) / L.w)
 	local top = ns.CrestTop(g.T, k)
+	local bh = (g.h - top - ns.SheetBottom()) / k
 	book:SetScale(k)
-	book:SetSize(L.w, (g.h - top - ns.SheetBottom()) / k)
+	book:SetSize(L.w, bh)
 	book:ClearAllPoints()
 	book:SetPoint("TOPLEFT", UIParent, "TOPLEFT", g.L / k, -top / k)
+	if inset and scroll then
+		local ih = math.max(1, bh - (L.top + L.tool) - L.inset)
+		local iw = L.w - 2 * L.inset
+		local sw, sh = math.max(1, iw - 2 * L.pad), math.max(1, ih - 2 * L.pad)
+		inset:SetSize(iw, ih)
+		scroll:SetSize(sw, sh)
+		scroll._fgRoom = sh
+		if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+		if book:IsShown() then scrollTo(scroll:GetVerticalScroll() or 0) end
+	end
 end
 
 -- Quick buttons and wheel lifts ---------------------------------------------------------------------------------------------

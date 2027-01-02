@@ -97,6 +97,17 @@ open class BuiltInAddonUpdater(
             return null
         }
 
+        /** True only when [latestTag] is a real release tag different from the installed hot stamp or this APK's bundled version. */
+        fun hasUpdate(latestTag: String?, currentHotTag: String?, apkVersionName: String = BuildConfig.VERSION_NAME): Boolean {
+            val latest = latestTag?.trim().orEmpty()
+            if (latest.isEmpty()) return false
+            val hot = currentHotTag?.trim().orEmpty()
+            if (hot.isNotEmpty()) return latest != hot
+            val clean = apkVersionName.removeSuffix("-capy").trim()
+            if (clean.isEmpty()) return true
+            return latest != clean && latest != "turtle-$clean" && latest != clean.removePrefix("turtle-")
+        }
+
         /** Replaces allowed folders from [zip] with staged copies, preserving `Settings.lua` and writing `.fg_hot`. */
         fun installZip(zip: File, addonsDir: File, tag: String, apkVersionCode: Int = BuildConfig.VERSION_CODE): List<String> {
             val topFolders = LinkedHashSet<String>()

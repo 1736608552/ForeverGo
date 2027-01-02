@@ -57,7 +57,7 @@ ns.DEFAULTS = {
 	winCharacter = true, winSpells = true, winMap = true, winSocial = true, winGroup = true, winCollections = true,
 	winNpc = true, winBank = true, winMenus = true, winOther = true,
 	bags = true, combinedBags = true, bagScale = 1.5,
-	hud = true, hudTracker = true, questBox = false, hudMinimap = true, hudBuffs = true, hudChat = true, hudMicroMenu = true,
+	hud = true, hudTracker = true, questBox = true, hudMinimap = true, hudBuffs = true, hudChat = true, hudMicroMenu = true,
 	chatPreview = true, chatPreviewLines = 3,
 	beacon = true,
 	wheel = true, wheelFold = false, wheelRow3Hide = true, wheelEmptyFade = true, wheelShadow = true, wheelHoldMove = true,
@@ -224,9 +224,6 @@ function ns.Set(key, value)
 end
 
 function ns.On(key)
-	-- On 1.12 the stock QuestWatchFrame is the official tracker; keep the plugin quest box off
-	-- even for old saved settings so no duplicate tracker is drawn.
-	if key == "questBox" then return false end
 	if sessionOff or not ns.Get("touch") or not ns.Get("addonUi") then return false end
 
 	return not not ns.Get(key)

@@ -24,8 +24,8 @@ data class TouchLayout(val v: Int = 2, val elements: List<Placed>)
 /** The Android-owned controls of the thin overlay. Everything else is an addon frame and the app never knows where it is. */
 object TouchLayoutStore {
     private const val PREFS = "wow_settings"
-    // v11: chat and mic sit in a row above the chat box, off the stick ring and off the chat lines; older saved layouts are dropped.
-    private const val KEY_PREFIX = "touch_layout_v11_"
+    // v12: chat bubble over mic in a vertical pair at the outer left of the chat box (official HUD); v11 row above chat is dropped.
+    private const val KEY_PREFIX = "touch_layout_v12_"
     // TouchSettings keeps its stamp key private; a saved layout must bump the same stamp.
     private const val KEY_STAMP = "touch_stamp"
     // Set once a profile's Jump and mic went back to their linked defaults (relink).
@@ -60,10 +60,10 @@ object TouchLayoutStore {
 
     fun defaults() = TouchLayout(elements = listOf(
         Placed("stick", Anchor.BOTTOMLEFT, 0f, 0f),
-        // Both sit above the 48 dp chat box (Hud.lua: chat top is 48 dp from the bottom): mic (26 dp) at y 54..80 dp, 6 dp above the
-        // chat and in line with chatLeft (234 dp), chat bubble (30 dp) beside it at x 268..298 dp, y 52..82 dp — clear of the stick ring.
-        Placed("mic", Anchor.BOTTOMLEFT, 236f, 54f),
-        Placed("key:CHAT", Anchor.BOTTOMLEFT, 268f, 52f),
+        // Vertical pair on the outer left of the chat box (official HUD): centre X = 205 dp for both; chatLeft is 218 dp + cluster,
+        // so neither button covers chat text. CHAT (30 dp) spans y 45..75 dp, mic (26 dp) spans y 10..36 dp (bottom 10 dp off screen edge).
+        Placed("mic", Anchor.BOTTOMLEFT, 192f, 10f),
+        Placed("key:CHAT", Anchor.BOTTOMLEFT, 190f, 45f),
         // Shift, Ctrl, Alt stacked in the bottom-left corner, left of the stick ring.
         Placed("latch", Anchor.BOTTOMLEFT, 3f, 8f),
         // Jump: 42 dp, centred under the lower end of the wheel arc (centre 189.5 / 43 dp from the bottom-right corner).

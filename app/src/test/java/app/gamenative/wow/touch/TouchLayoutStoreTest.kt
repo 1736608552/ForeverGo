@@ -38,7 +38,7 @@ class TouchLayoutStoreTest {
     @Test fun relinkPutsJumpAndMicBackOnTheirLinkedSpots() {
         val next = TouchLayoutStore.relink(stale).elements.associateBy { it.id }
         assertEquals(Placed("key:JUMP", Anchor.BOTTOMRIGHT, 168.5f, 22f, scale = 1.1f), next["key:JUMP"])
-        assertEquals(Placed("mic", Anchor.BOTTOMLEFT, 236f, 54f, visible = false), next["mic"])
+        assertEquals(Placed("mic", Anchor.BOTTOMLEFT, 192f, 10f, visible = false), next["mic"])
         assertEquals(stale.elements.first { it.id == "key:USE" }, next["key:USE"])
         assertEquals(stale.elements.first { it.id == "stick" }, next["stick"])
     }
@@ -54,6 +54,10 @@ class TouchLayoutStoreTest {
 
     @Test fun micIsTheAddonsSyncedSlot() {
         assertEquals(26f to 26f, TouchLayoutStore.sizeDp("mic"))
+        // Official HUD vertical pair: CHAT above mic on the outer left of the chat box, shared centre X = 205 dp.
+        val home = TouchLayoutStore.defaults().elements.associateBy { it.id }
+        assertEquals(190f to 45f, home["key:CHAT"]?.let { it.xDp to it.yDp })
+        assertEquals(192f to 10f, home["mic"]?.let { it.xDp to it.yDp })
         assertEquals("mic", TouchLayoutStore.SYNCED["MIC"])
         assertEquals(TouchLayoutStore.KEY_IDS.toSet() + "mic" + "stick" + "latch", TouchLayoutStore.SYNCED.values.toSet())
     }

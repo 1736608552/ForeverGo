@@ -42,8 +42,9 @@ class VoiceTalkButton(context: Context, private val sink: TouchSink, private val
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC101018.toInt() }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textSize = 15f * dp }
     private val rect = RectF()
-    private val discPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB3000000.toInt() }
-    private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); strokeCap = Paint.Cap.ROUND }
+    private val discPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC16120A.toInt() }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD8AE52.toInt(); style = Paint.Style.STROKE }
+    private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF2D06B.toInt(); strokeCap = Paint.Cap.ROUND }
 
     private var recognizer: SpeechRecognizer? = null
     private var pointerId = -1
@@ -194,6 +195,8 @@ class VoiceTalkButton(context: Context, private val sink: TouchSink, private val
     private fun drawMic(canvas: Canvas) {
         val (cx, cy, r) = Triple(width / 2f, height / 2f, radius)
         canvas.drawCircle(cx, cy, r, discPaint)
+        ringPaint.strokeWidth = maxOf(1.5f * dp, 0.075f * r)
+        canvas.drawCircle(cx, cy, r - ringPaint.strokeWidth / 2f, ringPaint)
         glyphPaint.style = Paint.Style.FILL
         rect.set(cx - 0.2f * r, cy - 0.55f * r, cx + 0.2f * r, cy + 0.15f * r)
         canvas.drawRoundRect(rect, 0.2f * r, 0.2f * r, glyphPaint)

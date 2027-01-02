@@ -960,10 +960,13 @@ end
 local function placeTracker(rect)
 	local frame = ObjectiveTrackerFrame or _G.QuestWatchFrame
 	local on = ns.On("hud") and ns.On("hudTracker") and not editModeOpen()
-	local own = false
-	local boxed = false
-	if ns.Quests then ns.Quests.Place(nil) end
+	local own = on and ns.Quests and (split() or ns.On("questBox")) and ns.Quests.Rect(rect)
+	local boxed = own and own.h > 0
+	if ns.Quests then ns.Quests.Place(boxed and own or nil) end
+	-- questBox on: park native QuestWatchFrame (and DragonflightUI's container) and show the plugin's Quests box instead.
+	if boxed and ns.On("questBox") then return parkTracker(frame) end
 	if on then restoreParkedTrackers(false) end
+	if boxed then rect = box(own.l, own.t, rect.w, own.h) end
 	if not on or not frame or rect.h <= 0 then
 		if frame then restoreChrome(frame, true) end
 		if trackerClip and trackerClip.Hide then trackerClip:Hide() end

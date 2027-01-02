@@ -844,6 +844,11 @@
     <string name="fw_builtin_hot_title">内置插件热更新</string>
     <string name="fw_builtin_hot_button">热更新</string>
     <string name="fw_builtin_hot_done">已热更</string>
+    <string name="fw_builtin_hot_latest">已是最新</string>
+    <string name="fw_builtin_hot_checking">正在检查插件更新…</string>
+    <string name="fw_builtin_hot_check_failed">暂时无法检查插件更新，请检查网络后重试。</string>
+    <string name="fw_builtin_hot_available">发现新版内置插件包 %1$s，点击热更新即可，无需重装应用。</string>
+    <string name="fw_builtin_hot_up_to_date">内置插件已是最新版本，无需热更新。</string>
     <string name="fw_builtin_hot_summary">一键下载最新 Release 插件热更包，覆盖更新内置插件（ForeverGo 四件套及法术书/地图/合并背包），无需重装 App；更新后进游戏输入 /reload 生效。</string>
     <string name="fw_builtin_hot_current">当前热更包：%1$s · 若插件已加载，游戏内输入 /reload 即可生效</string>
     <string name="fw_addon_bundled_protected">ForeverGo 随应用自带，无法替换。</string>
@@ -869,5 +874,5 @@
     <string name="fw_crash_copied">已复制</string>
     <string name="fw_crash_share">分享</string>
     <string name="fw_vpad_auto_on_fold">半折叠时自动切换</string>
-    <string name="fw_vpad_auto_on_fold_sub">在自动模式下，折叠成悬停或桌面姿态时自动切换为 Virtual pad</string>
+    <string name="fw_vpad_auto_on_fold_sub">在自动模式下，折叠成悬停或桌面姿态时自动切换为虚拟手柄</string>
 </resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fw_qm_ui_mode_virtual_pad">虚拟手柄</string>
+    <string name="fw_set_virtual_pad_tip">自定义屏幕 Xbox 手柄布局、分屏方式、摇杆位置与镜头灵敏度</string>
+    <string name="fw_vpad_button_size">按键大小</string>
+    <string name="fw_vpad_camera_sens">镜头摇杆速度</string>
+    <string name="fw_vpad_deadzone">摇杆死区</string>
+    <string name="fw_vpad_follow_hinge">分屏对齐折叠铰链</string>
+    <string name="fw_vpad_game_height">上方游戏画面高度</string>
+    <string name="fw_vpad_hint">修改会立即应用到游戏内。点击下方预览中的按键或拖动摇杆可测试布局。</string>
+    <string name="fw_vpad_layout_classic">经典</string>
+    <string name="fw_vpad_layout_xbox">Xbox</string>
+    <string name="fw_vpad_orient_auto">自动</string>
+    <string name="fw_vpad_orient_landscape">横屏</string>
+    <string name="fw_vpad_orient_portrait">竖屏</string>
+    <string name="fw_vpad_orientation">屏幕方向</string>
+    <string name="fw_vpad_overlay_opacity">手柄覆盖不透明度</string>
+    <string name="fw_vpad_preview_game">魔兽世界手柄界面</string>
+    <string name="fw_vpad_reset">恢复默认设置</string>
+    <string name="fw_vpad_section_controls">布局与摇杆</string>
+    <string name="fw_vpad_section_options">选项</string>
+    <string name="fw_vpad_section_screen">屏幕与方向</string>
+    <string name="fw_vpad_show_clicks">显示 L3 和 R3 按键</string>
+    <string name="fw_vpad_show_rstick">右摇杆（控制镜头）</string>
+    <string name="fw_vpad_stick_layout">摇杆布局</string>
+    <string name="fw_vpad_stick_size">摇杆大小</string>
+    <string name="fw_vpad_trigger_latch">点按 L2 / R2 锁定扳机</string>
+    <string name="fw_vpad_trigger_latch_sub">轻点锁定扳机，方便双拇指释放技能；长按再按可正常取消锁定</string>
+    <string name="fw_vpad_wide_mode">宽屏横屏布局</string>
+    <string name="fw_vpad_wide_overlay">覆盖在画面上</string>
+    <string name="fw_vpad_wide_split">分屏（上游戏下手柄）</string>
+</resources>

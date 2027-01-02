@@ -385,9 +385,10 @@ internal fun fitScreenSizeToWindow(context: Context, baseSize: String, choice: R
 }
 
 /**
- * The game's screen size for [choice], matched to the phone's current landscape aspect ratio:
- * [RenderSize.NATIVE] is the phone's exact pixels; [RenderSize.AUTO] follows the phone resolution (short edge capped at 1080);
- * 720p/900p/1080p are exact standard 16:9 resolutions (1280x720 / 1600x900 / 1920x1080), never widened to the phone aspect.
+ * The game's screen size for [choice], matched to the phone's current landscape aspect ratio so the picture fills the screen
+ * without side bars on any phone: [RenderSize.NATIVE] is the phone's exact pixels; [RenderSize.AUTO] follows the phone
+ * resolution (short edge capped at 1080); 720p/900p/1080p keep their short-edge tier (720/900/1080) and derive the width from
+ * the live window aspect ratio (rounded to an even pixel count).
  */
 internal fun renderSize(choice: RenderSize, profileSize: String, windowWidth: Int, windowHeight: Int): String {
     val landscapeW = maxOf(windowWidth, windowHeight)
@@ -396,7 +397,6 @@ internal fun renderSize(choice: RenderSize, profileSize: String, windowWidth: In
         return if (choice == RenderSize.AUTO) fitScreenSize(profileSize, landscapeW, landscapeH) else (choice.size ?: profileSize)
     }
     if (choice == RenderSize.NATIVE) return "${landscapeW / 2 * 2}x${landscapeH / 2 * 2}"
-    if (choice != RenderSize.AUTO && choice.size != null) return choice.size
     val aspect = landscapeW.toFloat() / landscapeH
     val targetH = when (choice) {
         RenderSize.AUTO -> minOf(landscapeH, 1080)

@@ -824,6 +824,11 @@
     <string name="fw_builtin_hot_title">內建外掛熱更新</string>
     <string name="fw_builtin_hot_button">熱更新</string>
     <string name="fw_builtin_hot_done">已熱更</string>
+    <string name="fw_builtin_hot_latest">已是最新</string>
+    <string name="fw_builtin_hot_checking">正在檢查插件更新…</string>
+    <string name="fw_builtin_hot_check_failed">暫時無法檢查插件更新，請檢查網路後重試。</string>
+    <string name="fw_builtin_hot_available">發現新版內建插件包 %1$s，點擊熱更新即可，無需重裝應用。</string>
+    <string name="fw_builtin_hot_up_to_date">內建插件已是最新版本，無需熱更新。</string>
     <string name="fw_builtin_hot_summary">一鍵下載最新 Release 外掛熱更包，無需重裝 App；更新後在遊戲內輸入 /reload 生效。</string>
     <string name="fw_builtin_hot_current">目前熱更包：%1$s · 若外掛已載入，輸入 /reload 即可生效</string>
     <string name="fw_addon_bundled_protected">ForeverGo 為應用程式內建，無法取代。</string>

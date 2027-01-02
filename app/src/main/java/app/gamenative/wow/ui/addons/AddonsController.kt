@@ -206,6 +206,55 @@ class AddonsController internal constructor(
     var builtInHotTag by mutableStateOf<String?>(null)
         private set
 
+    /** Latest release tag that carries a ForeverGo-addon zip; null until checked. */
+    var builtInLatestTag by mutableStateOf<String?>(null)
+        private set
+
+    /** True only after checking GitHub and finding a newer addon package than the installed one. */
+    var builtInUpdateAvailable by mutableStateOf(false)
+        private set
+
+    var builtInChecking by mutableStateOf(false)
+        private set
+
+    /** True when the last check never reached GitHub and we have no known remote tag to compare against. */
+    var builtInCheckFailed by mutableStateOf(false)
+        private set
+
+    private var builtInCheckJob: Job? = null
+    private var builtInCheckedAt: Long = 0L
+
+    private fun recomputeBuiltInUpdate() {
+        builtInUpdateAvailable = BuiltInAddonUpdater.hasUpdate(builtInLatestTag, builtInHotTag)
+    }
+
+    /** Checks once per [minIntervalMs] (forced after a hot update) whether a newer addon zip exists on GitHub. */
+    fun checkBuiltInUpdate(force: Boolean = false, minIntervalMs: Long = 30_000L) {
+        if (!supportsBuiltInHot || builtInCheckJob?.isActive == true) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && builtInLatestTag != null && now - builtInCheckedAt < minIntervalMs) {
+            builtInCheckFailed = false
+            recomputeBuiltInUpdate()
+            return
+        }
+        builtInCheckJob = scope.launch {
+            builtInChecking = true
+            try {
+                val tag = withContext(Dispatchers.IO) { runCatching { builtInHotUpdater.findLatestPackage().tag }.getOrNull() }
+                if (tag != null) {
+                    builtInLatestTag = tag
+                    builtInCheckedAt = android.os.SystemClock.elapsedRealtime()
+                    builtInCheckFailed = false
+                } else if (builtInLatestTag == null) {
+                    builtInCheckFailed = true
+                }
+                recomputeBuiltInUpdate()
+            } finally {
+                builtInChecking = false
+            }
+        }
+    }
+
     /** Downloads the newest release's plugin zip and swaps the built-in folders in, without reinstalling the APK. */
     fun updateBuiltIn() {
         if (!supportsBuiltInHot || builtInJob?.active == true) return
@@ -217,6 +266,9 @@ class AddonsController internal constructor(
                 onDownload = { bytes, total -> step(AddonManager.Step.Downloading(bytes, total)) },
                 onUnpack = { step(AddonManager.Step.Unpacking) },
             )
+            builtInHotTag = runCatching { BuiltInAddonUpdater.activeHotTag(addonsDir) }.getOrNull()
+            recomputeBuiltInUpdate()
+            checkBuiltInUpdate(force = true)
         }
     }
 
@@ -572,6 +624,8 @@ class AddonsController internal constructor(
                 Timber.w(e, "Listing installed addons failed")
                 installed.orEmpty()
             }
+            recomputeBuiltInUpdate()
+            checkBuiltInUpdate()
             browseCache.patch(::refreshed)
             if (mode == Mode.INSTALLED) show(installed.orEmpty()) else show(listings.map { l -> refreshed(l) })
             // Not in a finally: a replaced read would end the "reading" of the one that replaced it.
