@@ -1582,6 +1582,17 @@ function api.keyDrift(key, place)
 	api.saveKey(key.key, want)
 end
 
+-- The Android mic owns the gameplay hit rect. Its Lua face exists only as the Edit Mode drag handle: drawing it in
+-- gameplay produced a second mic circle beside the real one. Chat keeps its face (it sits on the native bubble).
+local function syncKeyFace(key)
+	if not key.face then return end
+	if key.key == "MIC" then
+		key.face:SetShown(not not (ns.EditMode and ns.EditMode.IsOpen()))
+	else
+		key.face:Show()
+	end
+end
+
 local function applyKey(key, place)
 	local size = ns.Dp(key.size)
 	key.frame:SetSize(size, ns.Dp(key.h))
@@ -1593,6 +1604,7 @@ local function applyKey(key, place)
 		Slot.Size(key.face, d, KEY_ICONS[key.key].inset)
 	end
 	key.frame:SetShown(place.visible ~= false)
+	syncKeyFace(key)
 	api.keyDrift(key, place)
 end
 
@@ -1717,7 +1729,10 @@ local function syncKeysForScreen()
 	for _, key in ipairs(keyFrames) do ns.Fire("FWT_LAYOUT", key.def.id) end
 end
 ns.Listen("FWT_SCREEN", syncKeysForScreen)
-ns.Listen("FWT_EDIT", function(on) if not on then syncKeysForScreen() end end)
+ns.Listen("FWT_EDIT", function(on)
+	if not on then syncKeysForScreen() end
+	for i = 1, _fg_len(keyFrames) do syncKeyFace(keyFrames[i]) end
+end)
 
 -- Saved places from before the cluster link (screen places) and of removed elements (the chat button, the top shortcut row and
 -- its Game Menu button) go once, with any draft holding them.
