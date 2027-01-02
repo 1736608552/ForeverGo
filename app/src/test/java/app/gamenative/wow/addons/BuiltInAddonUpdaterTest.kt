@@ -145,6 +145,8 @@ class BuiltInAddonUpdaterTest {
                   {"id":77,"name":"ForeverGo-addon-turtle-v0.1.0-alpha.45.zip","size":${zipBytes.size},"browser_download_url":"$pkgUrl"}]}]
             """.trimIndent()
             server.enqueue(MockResponse.Builder().body(Buffer().writeUtf8(json)).build())
+            // fetchFileParallel probes Range bytes=0-0 first, then falls back to a plain full download on a 200 response.
+            server.enqueue(MockResponse.Builder().body(Buffer().write(zipBytes)).build())
             server.enqueue(MockResponse.Builder().body(Buffer().write(zipBytes)).build())
 
             val addOns = temp.newFolder("HotAddOns")

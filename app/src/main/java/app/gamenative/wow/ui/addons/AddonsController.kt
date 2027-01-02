@@ -141,8 +141,8 @@ class AddonsController internal constructor(
     private val scope: CoroutineScope,
     private val context: Context,
     private val providers: List<AddonProvider> = addonProviders(BuildConfig.CURSEFORGE_API_KEY, BuildConfig.CURSEFORGE_PROXY, version.addonTarget()),
-    private val gameRunning: () -> Boolean = { false },
     private val builtInHotUpdater: BuiltInAddonUpdater = BuiltInAddonUpdater(),
+    private val gameRunning: () -> Boolean = { false },
 ) {
     /** The addons of one of the app's own installs. */
     constructor(gameRoot: File, product: WowProduct, scope: CoroutineScope, context: Context, gameRunning: () -> Boolean) :

@@ -88,12 +88,10 @@ open class BuiltInAddonUpdater(
         /** Tag of the active hot update on the core addon, or null when the folders come from the APK assets. */
         fun activeHotTag(addonsDir: File, apkVersionCode: Int = BuildConfig.VERSION_CODE): String? {
             for (folder in TouchSpec.ADDON_FOLDERS) {
-                val marker = File(File(addonsDir, folder), HOT_MARKER)
-                if (!marker.isFile) continue
-                val lines = runCatching { marker.readLines(Charsets.UTF_8) }.getOrNull() ?: continue
-                if (lines.getOrNull(1)?.trim()?.toIntOrNull() == apkVersionCode) {
-                    lines.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
-                }
+                val dir = File(addonsDir, folder)
+                if (!isHotActive(dir, apkVersionCode)) continue
+                val lines = runCatching { File(dir, HOT_MARKER).readLines(Charsets.UTF_8) }.getOrNull() ?: continue
+                lines.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
             }
             return null
         }

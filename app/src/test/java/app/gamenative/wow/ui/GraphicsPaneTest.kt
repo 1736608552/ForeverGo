@@ -184,7 +184,7 @@ class GraphicsPaneTest(private val size: String) {
         show { GraphicsPane(launcher, {}) }
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("70%")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("70%").assertIsSelected()
-        val lefts = listOf("75%", "70%", "85%", "100%").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.left }
+        val lefts = listOf("70%", "75%", "85%", "100%").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.left }
         assertEquals(lefts.sorted(), lefts)
 
         click("70%")
