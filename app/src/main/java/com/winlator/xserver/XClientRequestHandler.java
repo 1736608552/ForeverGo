@@ -469,6 +469,14 @@ public class XClientRequestHandler implements RequestHandler {
             Timber.e("handleNormalRequest: XRequestError for opcode=%d: %s", opcode, e);
             e.sendError(client, opcode);
         }
+        catch (RuntimeException e) {
+            // Never let a single malformed request or handler exception escape into the epoll loop and kill X.
+            client.skipRequest();
+            Timber.e("handleNormalRequest: RuntimeException for opcode=%d: %s", opcode, e.toString());
+        }
+        if (client.getRemainingRequestLength() > 0) {
+            client.skipRequest();
+        }
 
         return true;
     }

@@ -256,6 +256,8 @@ internal object GameLaunch {
 private const val EXIT_PROCESS_TIMEOUT_MS = 30_000L
 private const val EXIT_PROCESS_POLL_INTERVAL_MS = 1_000L
 private const val EXIT_PROCESS_RESPONSE_TIMEOUT_MS = 2_000L
+private const val EXIT_PROCESS_INITIAL_GRACE_MS = 1_500L
+private const val EXIT_PROCESS_CONFIRMATIONS = 4
 private const val QUICK_MENU_PROCESS_POLL_INTERVAL_MS = 2_000L
 private const val DEFAULT_FPS_LIMITER_MAX_HZ = 60
 private const val DEFAULT_FPS_LIMITER_TARGET_HZ = 60
@@ -481,6 +483,7 @@ fun XServerScreen(
     var win32AppWorkarounds: Win32AppWorkarounds? by remember { mutableStateOf(null) }
     var physicalControllerHandler: PhysicalControllerHandler? by remember { mutableStateOf(null) }
     var exitWatchJob: Job? by remember { mutableStateOf(null) }
+    val lastGameWindowMappedAt = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     val keyboardEscMenuHandler = remember(scope) { KeyboardEscMenuHandler(scope) }
 
     DisposableEffect(Unit) {
@@ -881,7 +884,14 @@ fun XServerScreen(
         )
         if (!windowMatchesExecutable(window, targetExecutable)) return
 
+        val unmapAt = System.currentTimeMillis()
         exitWatchJob = CoroutineScope(Dispatchers.IO).launch {
+            // Changing display resolution in WoW 1.12 unmaps and recreates the X11 window in <100 ms. A single
+            // transient process-list snapshot with only system processes used to tear down the whole X server
+            // (Exit: processes_exited -> Wine XIO fatal IO error). Require a grace delay and 4 consecutive
+            // allowlist-only snapshots over ~4s, and abort immediately if the game window remaps.
+            delay(EXIT_PROCESS_INITIAL_GRACE_MS)
+            var emptyStreak = 0
             val allowlist = buildEssentialProcessAllowlist()
             val previousListener = winHandler.getOnGetProcessInfoListener()
             val lock = Any()
@@ -926,20 +936,29 @@ fun XServerScreen(
                         val hasNonEssential = snapshot.any {
                             !allowlist.contains(normalizeProcessName(it.name))
                         }
-                        if (!hasNonEssential) {
-                            withContext(Dispatchers.Main) {
-                                exit(
-                                    winHandler,
-                                    frameRating,
-                                    container,
-                                    appId,
-                                    onExit,
-                                    navigateBack,
-                                    "processes_exited",
-                                )
+                        if (hasNonEssential) {
+                            emptyStreak = 0
+                        } else {
+                            emptyStreak++
+                            if (emptyStreak >= EXIT_PROCESS_CONFIRMATIONS &&
+                                lastGameWindowMappedAt.get() <= unmapAt
+                            ) {
+                                withContext(Dispatchers.Main) {
+                                    exit(
+                                        winHandler,
+                                        frameRating,
+                                        container,
+                                        appId,
+                                        onExit,
+                                        navigateBack,
+                                        "processes_exited",
+                                    )
+                                }
+                                break
                             }
-                            break
                         }
+                    } else {
+                        emptyStreak = 0
                     }
                     delay(EXIT_PROCESS_POLL_INTERVAL_MS)
                 }
@@ -2016,6 +2035,9 @@ fun XServerScreen(
                             val isGameWindow = isGameExecutable ||
                                     (window.isApplicationWindow() && !window.name.equals("shell", ignoreCase = true) && !window.className.contains("explorer", ignoreCase = true))
                             if (isGameWindow) {
+                                lastGameWindowMappedAt.set(System.currentTimeMillis())
+                                exitWatchJob?.cancel()
+                                exitWatchJob = null
                                 onWindowMapped?.invoke(context, window)
                                 // Vanilla 1.12.1 WoW.exe often reports title "World of Warcraft" / class "GxWindowClass",
                                 // so match on isGameWindow instead of exact WM_NAME/WM_CLASS == "wow".

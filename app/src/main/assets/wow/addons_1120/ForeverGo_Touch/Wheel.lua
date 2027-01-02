@@ -740,13 +740,18 @@ for page, bar in pairs(PAGE_BARS) do fixed[_fg_len(fixed) + 1] = string.format((
 -- The grid (GridButtons.lua) asks the same for its pages.
 Wheel.SET_SNIPPET = [[
 local ap, own = nil, true
+local main = (type(GetActionBarPage) == "function" and GetActionBarPage()) or 1
 if page == 1 then
-	if HasVehicleActionBar() then ap, own = GetVehicleBarIndex(), false
-	elseif HasOverrideActionBar() then ap, own = GetOverrideBarIndex(), false
-	elseif HasTempShapeshiftActionBar() then ap, own = GetTempShapeshiftBarIndex(), false
-	elseif HasBonusActionBar() and GetActionBarPage() == 1 then ap = GetBonusBarIndex()
-	else ap = GetActionBarPage() end
+	if type(HasVehicleActionBar) == "function" and HasVehicleActionBar() and type(GetVehicleBarIndex) == "function" then ap, own = GetVehicleBarIndex(), false
+	elseif type(HasOverrideActionBar) == "function" and HasOverrideActionBar() and type(GetOverrideBarIndex) == "function" then ap, own = GetOverrideBarIndex(), false
+	elseif type(HasTempShapeshiftActionBar) == "function" and HasTempShapeshiftActionBar() and type(GetTempShapeshiftBarIndex) == "function" then ap, own = GetTempShapeshiftBarIndex(), false
+	elseif type(HasBonusActionBar) == "function" and HasBonusActionBar() and main == 1 and type(GetBonusBarIndex) == "function" then
+		local bbi = tonumber(GetBonusBarIndex()) or 0
+		-- Only real stance/form sets 7-10 exist in ForeverGo; ghost/other bonus indices fall back to main bar.
+		ap = (bbi >= 7 and bbi <= 10) and bbi or main
+	else ap = main end
 end
+if type(ap) ~= "number" or ap < 1 then ap = 1 end
 ]] .. table.concat(fixed, "\n")
 Wheel.PAGE_SNIPPET = [[
 local page = tonumber(self:GetAttribute("state-page")) or 1
@@ -1309,11 +1314,16 @@ function Wheel.Own() return header:GetAttribute("own") == 1 end
 
 -- The set page p shows now (page 1: the main bar or stance page, read as the page snippet does, outside a vehicle).
 function Wheel.PageSet(page)
-	if page ~= 1 then return PAGE_BARS[page] end
+	if page ~= 1 then return PAGE_BARS[page] or 1 end
 
-	local main = GetActionBarPage and GetActionBarPage() or 1
-	local ap = HasBonusActionBar and HasBonusActionBar() and main == 1 and GetBonusBarIndex and GetBonusBarIndex() or main
-	return ap <= OWN_SETS and ap or 1
+	local main = GetActionBarPage and tonumber(GetActionBarPage()) or 1
+	if main < 1 then main = 1 end
+	local ap = main
+	if HasBonusActionBar and HasBonusActionBar() and main == 1 and GetBonusBarIndex then
+		local bbi = tonumber(GetBonusBarIndex()) or 0
+		if bbi >= 7 and bbi <= OWN_SETS then ap = bbi end
+	end
+	return (ap >= 1 and ap <= OWN_SETS) and ap or 1
 end
 
 local function writeAttrs(set, i, entry)
@@ -1837,7 +1847,12 @@ local function migrate()
 end
 ns.Listen("PLAYER_ENTERING_WORLD", migrate)
 local function _fg_wheelSyncPage()
+	-- Re-write saved sets before refreshing so ghost/empty action-bar states never leave blank slots behind.
+	for set = 1, OWN_SETS do
+		for i = 1, SLOTS do writeAttrs(set, i, Wheel.Entry(set, i)) end
+	end
 	if _fg_apply_page_1120 then _fg_apply_page_1120(Wheel.page or 1) end
+	pcall(function() header:Execute(Wheel.PAGE_SNIPPET) end)
 	showSet()
 	paintAll()
 end
@@ -1845,6 +1860,20 @@ ns.Listen("ACTIONBAR_PAGE_CHANGED", _fg_wheelSyncPage)
 ns.Listen("UPDATE_BONUS_ACTIONBAR", _fg_wheelSyncPage)
 ns.Listen("UPDATE_SHAPESHIFT_FORM", _fg_wheelSyncPage)
 ns.Listen("UPDATE_SHAPESHIFT_FORMS", _fg_wheelSyncPage)
+-- Releasing spirit / resurrecting often fires neither ACTIONBAR_PAGE_CHANGED nor UPDATE_SHAPESHIFT_FORMS on 1.12,
+-- while action slots momentarily report HasAction=false. Re-sync immediately and again once slots settle.
+local function _fg_wheelLifeState()
+	ns.AfterCombat("wheel:life", function()
+		_fg_wheelSyncPage()
+		if C_Timer and C_Timer.After then
+			C_Timer.After(0.5, _fg_wheelSyncPage)
+			C_Timer.After(2.0, _fg_wheelSyncPage)
+		end
+	end)
+end
+ns.Listen("PLAYER_DEAD", _fg_wheelLifeState)
+ns.Listen("PLAYER_ALIVE", _fg_wheelLifeState)
+ns.Listen("PLAYER_UNGHOST", _fg_wheelLifeState)
 -- Refresh wheel icons unconditionally on 1.12.1 (Wheel.Own() is always true without SecureHandlerStateTemplate).
 ns.Listen("ACTIONBAR_SLOT_CHANGED", function()
 	if ns.char and not sets().migrated and not InCombatLockdown() then Wheel.Migrate() end

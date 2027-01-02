@@ -486,9 +486,9 @@ internal suspend fun prepareLaunch(
             app.gamenative.wow.LayoutBackup.backup(context, flavorDir)
         } else {
             BattleNetSignIn.load(context)?.let { BattleNetSignIn.ensureTurtleAccountName(gameRoot, it.email) }
-            // 1.12 has no RenderScale CVar: render scale scales the actual render buffer (X11 screen + gxResolution together).
-            // X11 root size and gxResolution MUST match in a non-maximized window, otherwise WoW letterboxes or scales its UI
-            // against the X11 root and touch buttons / addon HUD rects drift away from the game picture.
+            // 1.12 has no RenderScale CVar: render scale scales the backbuffer (gxResolution); fullscreen stretches it to X11 root.
+            // Must use gxWindowed "0" + gxMaximize "1": gxWindowed "1" + gxMaximize "0" creates a decorated Wine window with
+            // a title bar (WoW icon + minimize/maximize/close) and black side bars when gxResolution != phone aspect.
             val cfg = File(flavorDir, "WTF/Config.wtf")
             cfg.parentFile?.mkdirs()
             if (!cfg.isFile) cfg.writeText("")
@@ -498,7 +498,7 @@ internal suspend fun prepareLaunch(
             val scale = app.gamenative.wow.GameGraphicsPresets.renderScale(context, gameRoot, product)
             // Use phone-fitted screenSize directly (not GameScreen.startSize's square fishing/pad canvas) so aspect == phone aspect.
             val startRes = app.gamenative.wow.product.scaledRenderSize(screenSize, scale)
-            legacyX11Size = startRes
+            legacyX11Size = screenSize
             if (startRes.matches(Regex("\\d+x\\d+"))) {
                 val kept = cfg.readLines().filterNot {
                     val t = it.trimStart()
@@ -513,13 +513,14 @@ internal suspend fun prepareLaunch(
                     "SET gxResolution \"$startRes\"",
                     "SET gxWindowedResolution \"$startRes\"",
                     "SET gxFullscreenResolution \"$startRes\"",
-                    "SET gxWindowed \"1\"",
-                    "SET gxMaximize \"0\"",
+                    "SET gxWindowed \"0\"",
+                    "SET gxMaximize \"1\"",
                 )
                 cfg.writeText(updated.joinToString("\n", postfix = "\n"))
             }
         }
         TouchAddonInstaller.sync(context, gameRoot, product, touch)
+        if (product.isLegacyVanilla) app.gamenative.wow.LegacyBridgeInstaller.sync(context, flavorDir)
         app.gamenative.wow.debug.DebugReport.gameFolder = flavorDir
     } catch (e: Exception) {
         if (e.isPermissionDenied()) throw StorageAccessDeniedException(e)

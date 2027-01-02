@@ -40,7 +40,7 @@ jobs:
       - name: Install Lua 5.4 and zstd
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq lua5.4 zstd zip unzip > /dev/null
+          sudo apt-get install -y -qq lua5.4 zstd zip unzip binutils-mingw-w64-i686 > /dev/null
           sudo ln -sfn "$(command -v lua5.4)" /usr/local/bin/lua
 
       - name: Run Lua specs
@@ -139,6 +139,19 @@ jobs:
           fetch_companion "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
           fetch_companion "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
 
+      - name: Build bundled Interact Bridge into APK assets (proxy d3d9.dll + ClassicAPI.dll)
+        env:
+          TAG: ${{ env.TAG }}
+        run: |
+          set -e
+          bash tools/bridge/build_bridge.sh
+          DEST="app/src/main/assets/wow/bridge_1120"
+          mkdir -p "$DEST"
+          cp dist-bridge/stage/d3d9.dll "$DEST/d3d9.dll"
+          cp dist-bridge/stage/ClassicAPI.dll "$DEST/ClassicAPI.dll"
+          cp "dist-bridge/stage/ClassicAPI-来源与GPL许可.txt" "$DEST/ClassicAPI-来源与GPL许可.txt"
+          ls -lh "$DEST"
+
       - name: Restore stable debug keystore
         env:
           DEBUG_KEYSTORE_B64: ${{ secrets.CAPYBARA_DEBUG_KEYSTORE_BASE64 }}
@@ -227,16 +240,14 @@ jobs:
             dist/ForeverGo-*-debug.apk.sha256
             dist/ForeverGo-addon-${{ env.TAG }}.zip
           body: |
-            面向 **水豚服 / 乌龟服（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 的测试版（内置 **addon-v30** 全套 6 个插件），**同版三个包名**：
+            面向 **水豚服 / 乌龟服（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 的测试版（内置 **全套 6 个插件** + **交互桥接 ClassicAPI v1.27.9 + 代理 d3d9.dll**），**同版三个包名**：
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（直接覆盖安装，保留数据与设置）
-            - **Steam 社区包名（`com.valvesoftware.android.steam.community`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.valvesoftware.android.steam.community-debug.apk`（新包名独立安装，游戏在公共目录无需重拷，画质/插件设置需重调一次）
+            - **Steam 社区包名（`com.valvesoftware.android.steam.community`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.valvesoftware.android.steam.community-debug.apk`（新包名独立安装，游戏在公共目录无需重拷，画质/按键设置需重调一次）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`
 
-            ### 本版变更（分辨率跟随手机 + 按键位置随分辨率联动 + 插件全内置）
-            1. **分辨率按当前手机分辨率判断**：新增/默认 `自动` 模式直接按手机当前屏幕分辨率与长宽比计算（短边最高 1080，兼容 20:9 等非 16:9 屏幕）；`原生` 用满手机原生像素；`720P / 900P / 1080P` 按手机长宽比等比计算，不再拉伸画面。
-            2. **1.12 分辨率真正生效**：修正 `gxResolution` + `gxWindowed "1"` + `gxMaximize "0"`，并让 X11 根窗口尺寸与 `gxResolution` 完全一致；渲染比例直接缩放实际渲染缓冲，不再依赖 1.12 不认识的 `RenderScale` CVar。画质预设（极速/均衡/精细）在 1.12 只写入有效 CVar。
-            3. **按键位置随分辨率对应**：画面铺满与手机同比例，插件新增监听 `UIParent` 尺寸变化（1.12 分辨率切换时不稳定触发系统事件），分辨率改变后自动重排所有 HUD 按键、滚轮、动作条与窗口锚点。
-            4. **插件整合进 App（每次启动强制覆盖，去掉 `.dev` 拦截）**：内置 `ForeverGo` 四件套 + `ModernSpellBook`（现代法术书）+ `ModernMapMarkers`（地图标记）共 6 个插件，启动时自动同步到游戏 `Interface/AddOns`。**巨龙插件 DragonflightUI-Reforged 完全不动**。
-            5. **任务追踪与小地图**：移除插件自带 `Quests` 任务框，只保留官方任务追踪框并放进支持手指上下滑动的容器；小地图 `地图/组队/战场` 三按钮收在小地图底缘内侧，不挡下方技能。
-            6. **镜头与快捷操作（延续）**：推摇杆/自动奔跑自动进入右键跟随（人物随镜头转、A/D 平移），松开回左键；单指空白拖动转镜头人物跟随、双指拖动只转镜头、双指轻点右键交互；选中目标弹出 `观察/组队/交易/菜单`（NPC 为 `对话/拾取/菜单`）大按钮条。
-
+            ### 本版变更（桥接内置自动部署 + 全屏修复 + 改分辨率不再闪退 + 灵魂滚轮修复）
+            1. **桥接文件自动部署进游戏根目录（原版水豚服不带 `ClassicAPI.dll`）**：App 启动时自动把代理 `d3d9.dll` 与官方原版 `ClassicAPI.dll`（v1.27.9，哈希/导出已校验）放入游戏目录，并把原 DXVK `d3d9.dll` **改名为 `d3d9_real.dll`** 备份（只改一次，绝不把代理改过去，重复启动幂等）。你之前手动放过的那份会直接识别并平滑更新。
+            2. **修复窗口化黑边和标题栏**：1.12 启动改回 `gxWindowed "0"` + `gxMaximize "1"`（全屏无边框铺满手机画面，不再有 WoW 图标 + 最小化/最大化/关闭按钮的窗口标题栏，也不再有左右黑边）；`gxResolution` 按手机分辨率与渲染比例写入。
+            3. **修复改分辨率闪退**：改分辨率时 WoW 会先注销再重建窗口（间隔不到 100 毫秒），旧版进程监听只凭**单次**进程快照只剩系统进程就误判“游戏已退出”，主动关闭整个 XServer 导致游戏报 `XIO: fatal IO error` 闪退。现在改为 1.5 秒宽限期 + 连续 4 次确认（约 4 秒）+ 窗口一重新映射立即取消退出。另对 X11 请求处理加了异常兜底与剩余字节跳过重同步。
+            4. **修复释放灵魂后滚轮变空/不回来**：补上 1.12 缺失的载具/覆盖动作条函数垫片，动作条页码超出 1-10 时回退主条；新增 `PLAYER_DEAD` / `PLAYER_ALIVE` / `PLAYER_UNGHOST` 监听并在复活后延迟补刷两次，强制从存档重写所有滚轮格子。
+            5. **插件整合与界面（延续）**：内置 `ForeverGo` 四件套 + `ModernSpellBook` + `ModernMapMarkers`，启动强制覆盖；**巨龙插件 DragonflightUI-Reforged 完全不动**；只保留可手指上下滑动的官方任务追踪框；小地图三按钮收在小地图底缘内侧；默认 `自动` 分辨率跟随当前手机长宽比；选中目标快捷按钮条；推摇杆自动右键跟随。

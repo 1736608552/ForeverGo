@@ -304,6 +304,13 @@ if not HasBonusActionBar then
 		return (GetBonusBarOffset and GetBonusBarOffset() > 0) or false
 	end
 end
+-- 1.12 has no vehicle/override/temp-shapeshift bars (Wrath+ APIs). Safe stubs keep Wheel's page snippet from calling nil.
+if not HasVehicleActionBar then HasVehicleActionBar = function() return false end end
+if not GetVehicleBarIndex then GetVehicleBarIndex = function() return (GetActionBarPage and GetActionBarPage()) or 1 end end
+if not HasOverrideActionBar then HasOverrideActionBar = function() return false end end
+if not GetOverrideBarIndex then GetOverrideBarIndex = function() return (GetActionBarPage and GetActionBarPage()) or 1 end end
+if not HasTempShapeshiftActionBar then HasTempShapeshiftActionBar = function() return false end end
+if not GetTempShapeshiftBarIndex then GetTempShapeshiftBarIndex = function() return (GetActionBarPage and GetActionBarPage()) or 1 end end
 if not GetMultiCastTotemSpells then GetMultiCastTotemSpells = function() return nil end end
 if not GetUIPanel then GetUIPanel = function() return nil end end
 -- WoW 1.12.1 has NO IsMouseButtonDown (added in Patch 2.0.1): track real button state from OnMouseDown /
