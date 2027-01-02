@@ -296,6 +296,28 @@ local function mapFullscreen(name)
 	return not not (entry and entry.frame.IsMaximized and entry.frame:IsMaximized())
 end
 
+-- The windowed world map is a freely movable Edit Mode element (and the game's own drag moves it too): the dock poll
+-- would otherwise pull it back to the left edge every tick. Its default is the game's own window (scale 1, centred,
+-- 20 UIParent units up); the player drags or resizes it in Edit Mode. The fullscreen map is left completely to the
+-- game: every write here bails out while mapFullscreen says the map is not the window (WORLDMAP_WINDOWED ~= 1).
+local MAP_DEFAULT = { point = "CENTER", x = 0, y = ns.Unit and ns.Unit(20) or 0, scale = 1, visible = true }
+local function applyFreeMap(place)
+	local f = _G.WorldMapFrame
+	local entry = info["WorldMapFrame"]
+	if not f or mapFullscreen("WorldMapFrame") then return end
+	place = place or MAP_DEFAULT
+	local s = place.scale or MAP_DEFAULT.scale
+	if math.abs((f:GetScale() or 1) - s) > 0.005 then f:SetScale(s) end
+	if setChildScale then setChildScale("WorldMapFrame", s) end
+	local point, x, y = place.point or "CENTER", ns.Dp(place.x or 0), ns.Dp(place.y or 0)
+	if string.find(point, "RIGHT") then x = -x end
+	if string.find(point, "TOP") then y = -y end
+	f:ClearAllPoints()
+	f:SetPoint(point, UIParent, point, x / s, y / s)
+	-- So undock/restore lift our scale again when the map turns fullscreen or the window option is switched off.
+	if entry then entry.applied = true end
+end
+
 -- Width in frame units of the frame plus its visible direct children that stick out on the right (the map's "Place Story" panel).
 local function unionWidth(name, w)
 	local entry = info[name]
@@ -401,6 +423,13 @@ end
 
 -- Map and quest log: 5% of the height above and below, from the left inset to the right margin; narrower than that is centred.
 local function dockMap(name, w, h)
+	-- The windowed map keeps whatever place it has (Edit Mode or the game's own drag); the poll only grows its close
+	-- button. Re-anchoring it here every tick was what pinned it to the screen and made it feel unfree.
+	if name == "WorldMapFrame" then
+		closeTargets(name, ns.On("bigClose"))
+		syncHits(name)
+		return
+	end
 	local entry = info[name]
 	local frame = entry.frame
 	local W, H = ns.Screen()
@@ -504,7 +533,13 @@ local function apply(name, force)
 	end
 	if mapFullscreen(name) then
 		if entry.applied then note(name, "fullscreen, left to the game") end
+		entry.wasFullscreen = true
 		return undock(name)
+	end
+	-- Back from fullscreen: the game put the window back in the middle; return it to the place the player gave it.
+	if entry.wasFullscreen then
+		entry.wasFullscreen = nil
+		applyFreeMap(ns.Place("map"))
 	end
 	if frame.IsMaximized and frame:IsMaximized() then return end
 
@@ -801,3 +836,21 @@ for _, message in ipairs({ "FWT_SETTING", "FWT_SCREEN", "FWT_ENABLED" }) do ns.L
 
 -- A layout re-anchors our HUD and would otherwise paint it solid over an open sheet.
 ns.Listen("FWT_LAYOUT", function() if sheetOpen then fadeHud(true) end end)
+
+-- Edit Mode's mover for the windowed world map. Registered once the Blizzard frame exists (it normally does at load).
+local mapRegistered
+local function registerMap()
+	if mapRegistered or not _G.WorldMapFrame or not ns.Element then return end
+	mapRegistered = true
+	-- The old free-map build shipped a 1.25x default: a place still exactly at that is no choice of the player's.
+	local layout = ns.char and ns.char.layout
+	local saved = layout and layout.map
+	if type(saved) == "table" and saved.point == "CENTER" and tonumber(saved.x) == 0 and tonumber(saved.y) == 0 and math.abs((tonumber(saved.scale) or 1) - 1.25) < 0.001 then
+		layout.map = nil
+	end
+	ns.Element({ id = "map", name = "大地图", frame = _G.WorldMapFrame, default = MAP_DEFAULT, blizz = true,
+		minScale = 0.7, maxScale = 2.5, apply = function(place) applyFreeMap(place) end })
+end
+registerMap()
+ns.Listen("FWT_READY", registerMap)
+

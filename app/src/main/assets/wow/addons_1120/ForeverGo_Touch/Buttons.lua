@@ -1826,6 +1826,19 @@ ns.Listen("FWT_READY", function()
 	pcall(repairBottomLeftKeys)
 end)
 
+-- A place saved in Edit Mode that the app never applied leaves the native touch rect on the old spot while the Lua icon
+-- sits on the new one: the mic looked moved in Edit Mode but the real button did not follow. Ask for one more reload
+-- per saved stamp; the app applies ForeverGoDB.keys on every launch, so the next load has both on the same place.
+ns.Listen("FWT_READY", function()
+	local pending = api.pendingKeys()
+	if pending and ns.db and ns.db.keysReloaded ~= pending.stamp then
+		ns.db.keysReloaded = pending.stamp
+		ns.Dirty(true)
+		ns.saveWanted = true
+		if ns.UpdateReload then ns.UpdateReload() end
+	end
+end)
+
 -- Stance row ---------------------------------------------------------------------------------------------------------------
 -- Stances, forms, auras, presences and stealth: a row of 30 dp slots just above the chat, ending where the chat ends (left of
 -- the wheel), or a column up from that corner (place.vertical, first form on top), hidden with fewer than two. Each button
