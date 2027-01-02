@@ -291,7 +291,6 @@
     <string name="fw_game_account">Game account</string>
     <string name="fw_the_game_s_choice">The game\'s choice</string>
     <string name="fw_app">App</string>
-    <string name="fw_app_update">App update</string>
     <string name="fw_couldn_t_reach_github_to_check_for">Couldn\'t reach GitHub to check for an update. Try again later.</string>
     <string name="fw_install_update">Install update</string>
     <string name="fw_update_app">Update app</string>

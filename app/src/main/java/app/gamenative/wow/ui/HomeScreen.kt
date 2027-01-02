@@ -37,6 +37,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.width
@@ -299,6 +300,7 @@ private fun BoxScope.Shortcuts(
         Shortcut(
             title = stringResource(if (update != null) R.string.fw_app_update else R.string.fw_app),
             icon = FwIcons.AppInfo,
+            modifier = Modifier.testTag("homeAppShortcut"),
             detail = when {
                 launcher.isDownloadingAppUpdate -> stringResource(R.string.fw_app_update_progress, (launcher.appUpdateProgress * 100).toInt())
                 update != null -> stringResource(R.string.fw_app_1_s_available, update.version)
