@@ -128,6 +128,20 @@ end
 
 function EM.Clamp(l, t, w, h, W, H) return math.max(0, math.min(l, W - w)), math.max(0, math.min(t, H - h)) end
 
+local function rectOfFrame(frame)
+	if not (frame and frame.GetRect) then return nil end
+	local l, b, w, h = frame:GetRect()
+	if not l or not b or not w or not h then return nil end
+	local us = (UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+	if us == 0 then us = 1 end
+	local s = ((frame.GetEffectiveScale and frame:GetEffectiveScale()) or us) / us
+	local ul = (UIParent.GetLeft and UIParent:GetLeft()) or 0
+	local ut
+	if UIParent.GetTop then ut = UIParent:GetTop() end
+	if not ut then local _, sh = ns.Screen(); ut = sh end
+	return l * s - ul, ut - (b + h) * s, (l + w) * s - ul, ut - b * s
+end
+
 local function elementRect(def)
 	local l, t, r, b = ns.Rect(def.id)
 	if l and t and r and b and r > l and b > t then return l, t, math.max(r - l, MIN_SIDE), math.max(b - t, MIN_SIDE) end
@@ -135,8 +149,11 @@ local function elementRect(def)
 	-- Hidden frames have no rect, and a 0,0 rect is truthy. The size set by apply still keeps neighbours apart;
 	-- FALLBACK is only until that size exists. A shared 64 would overlap the 53 dp panel row and block drags.
 	local frame = def.frame
-	local w = frame and frame.GetWidth and frame:GetWidth() or 0
-	local h = frame and frame.GetHeight and frame:GetHeight() or 0
+	local us = (UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+	if us == 0 then us = 1 end
+	local s = frame and frame.GetEffectiveScale and (frame:GetEffectiveScale() / us) or 1
+	local w = (frame and frame.GetWidth and frame:GetWidth() or 0) * s
+	local h = (frame and frame.GetHeight and frame:GetHeight() or 0) * s
 	if not w or w < MIN_SIDE then w = FALLBACK end
 	if not h or h < MIN_SIDE then h = FALLBACK end
 	local W, H = ns.Screen()
@@ -159,21 +176,80 @@ local function shownInEdit(def)
 	return def.frame:IsShown() or isHidden(def)
 end
 
+local TAG_FONT_SIZE, TAG_H, TAG_PAD_X = 18, 24, 8
+local IDLE_EDGE, IDLE_FILL = { 0.32, 0.84, 1.0, 0.98 }, { 0.14, 0.46, 0.66, 0.16 }
+local SEL_EDGE, SEL_FILL = { 0.32, 1.0, 0.46, 1 }, { 0.20, 0.78, 0.32, 0.22 }
+
+local function colorTex(tex, c)
+	if tex and tex.SetColorTexture then tex:SetColorTexture(c[1], c[2], c[3], c[4]) end
+end
+
+-- Estimated text width for when GetStringWidth is unavailable: UTF-8 lead bytes count as one glyph.
+local function textWidth(fs, text)
+	local ok, w = pcall(function() return fs:GetStringWidth() end)
+	local minW = 0
+	local n, bytes = 0, string.len(text)
+	for i = 1, bytes do
+		local b = string.byte(text, i)
+		if b < 128 then minW = minW + TAG_FONT_SIZE * 0.58; n = n + 1 elseif b >= 192 then minW = minW + TAG_FONT_SIZE; n = n + 1 end
+	end
+	if ok and type(w) == "number" and w > minW * 0.7 then return w end
+	return minW
+end
+
+local function layoutTag(m)
+	if not m.tag then return end
+	local text = m.label:GetText() or ""
+	local tw = textWidth(m.label, text)
+	local W, H = ns.Screen()
+	local tagW = math.max(48, math.min(tw + 2 * TAG_PAD_X, math.max(48, W - 8)))
+	local tagH = TAG_H
+	-- The wheel's own box also contains the outer arc slots: put its tag under the main sword button, not over an arc icon.
+	local lx, ly = m.l + m.w / 2, m.t + m.h / 2
+	if m.def.id == "wheel" and m.def.icon then
+		local il, it, ir, ib = rectOfFrame(m.def.icon)
+		if il and ib then lx, ly = (il + ir) / 2, ib + 6 + tagH / 2 end
+	end
+	local tx = math.max(4, math.min(lx - tagW / 2, W - tagW - 4))
+	local ty = math.max(4, math.min(ly - tagH / 2, H - tagH - 4))
+	if W < tagW + 8 then tx = 0 end
+	if H < tagH + 8 then ty = 0 end
+
+	m.tag:ClearAllPoints()
+	m.tag:SetPoint("TOPLEFT", UIParent, "TOPLEFT", tx, -ty)
+	m.tag:SetSize(tagW, tagH)
+	m.label:ClearAllPoints()
+	m.label:SetWidth(math.max(tw + 16, 48))
+	m.label:SetHeight(tagH)
+	m.label:SetPoint("TOPLEFT", UIParent, "TOPLEFT", tx + TAG_PAD_X, -(ty + 2))
+end
+
 local function layoutMover(m, l, t, w, h)
+	if m.SetScale then m:SetScale(1) end
 	m:ClearAllPoints()
 	m:SetPoint("TOPLEFT", UIParent, "TOPLEFT", l, -t)
 	m:SetSize(w, h)
+	m.l, m.t, m.w, m.h = l, t, w, h
 	m.area = w * h
+	layoutTag(m)
+end
+
+local function paintMover(m, selected)
+	local edge, fill = selected and SEL_EDGE or IDLE_EDGE, selected and SEL_FILL or IDLE_FILL
+	colorTex(m.fillTex, fill)
+	for i = 1, 4 do colorTex(m.edges and m.edges[i], edge) end
+	colorTex(m.tag, { 0.05, 0.06, 0.09, selected and 0.94 or 0.86 })
 end
 
 local function styleMover(m)
 	local selected = S.selected == m.def.id
-	m.sel:SetKit(selected and KIT_SELECTED or KIT_IDLE)
+	paintMover(m, selected)
 	-- The grid's buttons lie over the boxes, and get the touch first (EM.PressAt).
 	local grid, level = gridView() ~= nil, m.level or MOVER_LEVEL
 	m:EnableMouse(not grid)
 	m:SetAlpha(isHidden(m.def) and 0.45 or 1)
 	m.label:SetText((m.def.name or m.def.id) .. (isHidden(m.def) and "（已隐藏）" or ""))
+	layoutTag(m)
 	m:SetFrameStrata(grid and "MEDIUM" or "HIGH")
 	m:SetFrameLevel(grid and math.min(GRID_LEVEL, level - MOVER_LEVEL + 6) or level)
 end
@@ -207,7 +283,6 @@ local function syncMover(def, clamp)
 	end
 
 	layoutMover(m, l, t, w, h)
-	m.label:SetWidth(math.max(w, 40))
 	restack()
 end
 
@@ -343,9 +418,11 @@ end
 local function cursor()
 	local x, y = GetCursorPosition()
 	local scale = UIParent:GetEffectiveScale()
-	local _, H = ns.Screen()
+	if not scale or scale == 0 then scale = 1 end
+	local _, sh = ns.Screen()
+	local top = (UIParent.GetTop and UIParent:GetTop()) or sh
 
-	return x / scale, H - y / scale
+	return x / scale, top - y / scale
 end
 
 EM.Cursor = cursor
@@ -406,23 +483,40 @@ function EM.Release() if S.press then onUp(S.press.m) end end
 local function newMover(def)
 	local m = CreateFrame("Frame", nil, UIParent)
 	m.def = def
-	m.sel = make("Frame", m, "NineSliceCodeTemplate")
-	m.sel:SetAllPoints()
-	m.sel.SetKit = function(self, kit)
-		if self.kit == kit then return end
-
-		self.kit = kit
-		if NineSliceUtil and NineSliceUtil.ApplyLayout then NineSliceUtil.ApplyLayout(self, SELECTION_LAYOUT, kit) end
+	if m.SetScale then m:SetScale(1) end
+	-- Solid textures instead of NineSliceCodeTemplate: 1.12 has neither NineSlice layout nor editmode-actionbar atlases,
+	-- so the NineSlice mover rendered invisible and left only floating labels behind.
+	m.fillTex = m:CreateTexture(nil, "BACKGROUND")
+	m.fillTex:SetAllPoints(m)
+	local thick = math.max(2, math.floor(ns.Dp(0.8) + 0.5))
+	m.edges = {}
+	local specs = {
+		{ "TOPLEFT", "TOPRIGHT", thick, true },
+		{ "BOTTOMLEFT", "BOTTOMRIGHT", thick, true },
+		{ "TOPLEFT", "BOTTOMLEFT", thick, false },
+		{ "TOPRIGHT", "BOTTOMRIGHT", thick, false },
+	}
+	for i = 1, 4 do
+		local sp = specs[i]
+		local t = m:CreateTexture(nil, "ARTWORK")
+		t:SetPoint(sp[1], m, sp[1])
+		t:SetPoint(sp[2], m, sp[2])
+		if sp[4] then t:SetHeight(sp[3]) else t:SetWidth(sp[3]) end
+		m.edges[i] = t
 	end
-	m.hov = make("Frame", m, "NineSliceCodeTemplate")
-	m.hov:SetAllPoints()
-	m.hov:SetAlpha(0.4)
+	m.hov = m:CreateTexture(nil, "OVERLAY")
+	m.hov:SetAllPoints(m)
+	if m.hov.SetColorTexture then m.hov:SetColorTexture(1, 1, 1, 0.18) end
 	m.hov:Hide()
-	if NineSliceUtil and NineSliceUtil.ApplyLayout then NineSliceUtil.ApplyLayout(m.hov, SELECTION_LAYOUT, KIT_IDLE) end
-	if m.hov.SetBlendMode then m.hov:SetBlendMode("ADD") end
+	-- Tag texture before the FontString on the same layer so the label draws on top of its dark backing.
+	m.tag = m:CreateTexture(nil, "OVERLAY")
 	m.label = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	m.label:SetPoint("CENTER")
-	m.label:SetMaxLines(2)
+	if m.label.GetFont and m.label.SetFont then
+		local ff = m.label:GetFont()
+		m.label:SetFont(ff or [[Fonts\FRIZQT__.TTF]], TAG_FONT_SIZE, "OUTLINE")
+	end
+	if m.label.SetJustifyH then m.label:SetJustifyH("LEFT") end
+	paintMover(m, false)
 	m:SetScript("OnEnter", function(self) self.hov:Show() end)
 	m:SetScript("OnLeave", function(self) self.hov:Hide() end)
 	m:SetScript("OnMouseDown", onDown)

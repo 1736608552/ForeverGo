@@ -583,5 +583,19 @@ if tbOk then
 	check(bar:IsShown() == false, "TargetBar hides when targeting self")
 end
 
+-- Secure type="pet" attribute executes pet slot cast on left click and autocast toggle on right click
+do
+	local petCalls = {}
+	function CastPetAction(i) table.insert(petCalls, { "cast", i }); return true end
+	function TogglePetAutocast(i) table.insert(petCalls, { "ac", i }); return true end
+	local pb = CreateFrame("Button", "TestSecurePetBtn", nil, "SecureActionButtonTemplate")
+	pb:SetAttribute("type", "pet")
+	pb:SetAttribute("action", 3)
+	pb:FireClick("LeftButton")
+	pb:FireClick("RightButton")
+	check(petCalls[1] and petCalls[1][1] == "cast" and petCalls[1][2] == 3, 'Secure type="pet" left click calls CastPetAction(3)')
+	check(petCalls[2] and petCalls[2][1] == "ac" and petCalls[2][2] == 3, 'Secure type="pet" right click calls TogglePetAutocast(3)')
+end
+
 out(string.format("=== %s finished: %d passed, %d failed ===", MODE, passed, failed))
 if failed > 0 then os.exit(1) end

@@ -430,7 +430,14 @@ function Slot.SkinAction(button)
 		count:SetPoint("BOTTOMRIGHT", s.box, "BOTTOMRIGHT", -5, 5)
 		count:SetJustifyH("RIGHT")
 	end
-	local checked = button.CheckedTexture
+	local checked = button.CheckedTexture or (button.GetCheckedTexture and button:GetCheckedTexture())
+	if not Slot.Native() then
+		-- Without the modern selected atlas a CheckButton's stock CheckedTexture is a square highlight box: keep it off
+		-- and show current state through Slot.Selected's ring instead.
+		if checked then checked:SetAlpha(0); checked:Hide() end
+		local okD, disabled = pcall(function() return button.DisabledTexture or (button.GetDisabledTexture and button:GetDisabledTexture()) end)
+		if okD and disabled then disabled:SetAlpha(0); if disabled.Hide then disabled:Hide() end end
+	end
 	if Slot.Native() then
 		if button.Border then
 			button.Border:SetAtlas(SLOT_ART.equipped)

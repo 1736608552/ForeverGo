@@ -466,7 +466,9 @@ end
 -- A secret answer keeps the last.
 local function current(button, on)
 	if secret(on) then return end
-	if button.SetChecked and button.fgAction then return button:SetChecked(not not on) end
+	local nativeSlot = ns.Slot.Native and ns.Slot.Native()
+	if button.SetChecked and button.fgAction and nativeSlot then return button:SetChecked(not not on) end
+	if button.SetChecked then button:SetChecked(false) end
 
 	ns.Slot.Selected(button, on)
 end

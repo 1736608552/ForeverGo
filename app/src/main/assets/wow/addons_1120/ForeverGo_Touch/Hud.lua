@@ -135,7 +135,7 @@ local MOVABLE = {
 	{ key = "buff", id = "blz:buffs", frame = "BuffFrame", name = "增益效果", corner = "TOPRIGHT" },
 	{ key = "debuff", id = "blz:debuffs", frame = "DebuffFrame", name = "减益效果", corner = "TOPRIGHT" },
 	{ key = "xp", id = "blz:xp", frame = "ForeverGoXPBar", name = "经验条", corner = "TOPLEFT" },
-	{ key = "chat", id = "blz:chat", frame = "ChatFrame1", name = "聊天", corner = "BOTTOMLEFT" },
+	{ key = "chat", id = "blz:chat", frame = "ChatFrame1", name = "聊天框", corner = "BOTTOMLEFT" },
 	{ key = "cast", id = "blz:castbar", frame = "PlayerCastingBarFrame", name = "施法条", corner = "BOTTOM" },
 	{ key = "loot", id = "blz:loot", frame = "LootFrame", name = "拾取窗口", corner = "TOPLEFT" },
 	{ key = "vehicle", id = "blz:vehicle", frame = "MainMenuBarVehicleLeaveButton", name = "离开载具", corner = "TOPLEFT" },

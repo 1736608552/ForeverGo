@@ -3186,7 +3186,7 @@ local function _fg_run_macro_lines(txt)
 end
 
 -- Helper to run a "secure" action attribute directly on WoW 1.12.1 (no combat lockdown!).
-local function _fg_exec_secure(btn)
+local function _fg_exec_secure(btn, mouse)
 	local attrs = btn.__fg_attrs
 	local function attr(k)
 		if attrs and attrs[k] ~= nil then return attrs[k] end
@@ -3286,6 +3286,16 @@ local function _fg_exec_secure(btn)
 	elseif t == "action" then
 		local slot = tonumber(attr("action") or attr("action1"))
 		if slot and UseAction then UseAction(slot) end
+	elseif t == "pet" then
+		local slot = tonumber(attr("action") or attr("action1") or attr("pet"))
+		if slot then
+			if mouse == "RightButton" then
+				local fn = TogglePetAutocast or TogglePetAutoCast
+				if type(fn) == "function" then pcall(fn, slot) end
+			elseif type(CastPetAction) == "function" then
+				pcall(CastPetAction, slot)
+			end
+		end
 	elseif t == "target" then
 		local unit = attr("unit") or nil
 		unit = unit or attr("unit1")
@@ -3893,7 +3903,7 @@ function _fg_wrap_frame(frame, isSecureBtn)
 					local ok, err = pcall(pre, this, arg1, arg2)
 					if not ok and DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffff4040FG PreClick:|r " .. tostring(err)) end
 				end
-				if isSecureBtn then _fg_exec_secure(this) end
+				if isSecureBtn then _fg_exec_secure(this, arg1) end
 				if userFn then userFn(this, arg1, arg2) end
 				if post then
 					local ok, err = pcall(post, this, arg1, arg2)

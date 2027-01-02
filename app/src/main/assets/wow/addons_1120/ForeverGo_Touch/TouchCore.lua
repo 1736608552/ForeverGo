@@ -100,23 +100,41 @@ function ns.Grid()
 	}
 end
 
--- An element's frame rect in UIParent units from the top-left, or nil while the frame has no position yet.
+-- UIParent's top-left in its own units from the game surface's bottom-left, and its effective scale. GetRect() and
+-- GetLeft()/GetBottom() are measured from the game surface's bottom-left, while SetPoint("TOPLEFT", UIParent, "TOPLEFT")
+-- is measured from UIParent's own top-left: on 1.12 the two origins can differ (e.g. a 1296-high UIParent on a 1440 px
+-- surface leaves UIParent's bottom ~144 px above the bottom), so frame rects must subtract UIParent's origin.
+local function uipOrigin()
+	local us = (UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+	if not us or us == 0 then us = 1 end
+	local ul = (UIParent.GetLeft and UIParent:GetLeft()) or 0
+	local ut
+	if UIParent.GetTop then ut = UIParent:GetTop() end
+	if not ut and UIParent.GetBottom and UIParent.GetHeight then ut = (UIParent:GetBottom() or 0) + (UIParent:GetHeight() or 0) end
+	if not ut then local _, sh = ns.Screen(); ut = sh or 0 end
+	return ul or 0, ut, us
+end
+
+-- An element's frame rect in UIParent units from UIParent's top-left, or nil while the frame has no position yet.
 local function frameRect(frame)
 	if not frame or not frame.GetRect then return nil end
 
 	local l, b, w, h = frame:GetRect()
-	if not l then return nil end
+	if not l or not b or not w or not h then return nil end
 
-	local s = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	local _, sh = ns.Screen()
-	return l * s, sh - (b + h) * s, (l + w) * s, sh - b * s
+	local ul, ut, us = uipOrigin()
+	local s = ((frame.GetEffectiveScale and frame:GetEffectiveScale()) or us) / us
+	return l * s - ul, ut - (b + h) * s, (l + w) * s - ul, ut - b * s
 end
 
 function ns.Rect(name)
 	local rect = appRects[name]
-	if type(rect) == "table" then
-		local w, h = ns.Screen()
-		return rect[1] * w, rect[2] * h, rect[3] * w, rect[4] * h
+	if type(rect) == "table" and rect[1] and rect[2] and rect[3] and rect[4] then
+		local ul, ut, us = uipOrigin()
+		local sw, sh = ns.Screen()
+		local pw = tonumber(ns.app.screen and ns.app.screen.w) or sw * us
+		local ph = tonumber(ns.app.screen and ns.app.screen.h) or sh * us
+		return rect[1] * pw / us - ul, ut - (ph - rect[2] * ph) / us, rect[3] * pw / us - ul, ut - (ph - rect[4] * ph) / us
 	end
 
 	local def = byId[name]

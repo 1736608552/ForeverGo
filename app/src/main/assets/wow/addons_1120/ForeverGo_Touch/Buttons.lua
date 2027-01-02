@@ -454,18 +454,30 @@ local function updatePet()
 	-- The client's own round cut would leave a square one without corners.
 	SetPortraitTexture(petFace.icon, "pet", petFace.square)
 	for i, button in pairs(pet) do
-		pcall(button.UpdateButtonState, button)
+		-- Reset the state stock PetActionButton_Update / CheckButton toggles leave behind (grey icon, square checked box, disabled art).
+		pcall(button.Enable, button)
+		pcall(button.SetChecked, button, false)
 		local bname = button.GetName and button:GetName()
+		local checked = button.CheckedTexture or (button.GetCheckedTexture and button:GetCheckedTexture())
+		if checked then checked:SetAlpha(0); checked:Hide() end
+		if button.GetDisabledTexture then
+			local okD, dt = pcall(button.GetDisabledTexture, button)
+			if okD and dt then dt:SetAlpha(0); dt:Hide() end
+		end
 		if bname then
 			local nt2 = _G[bname .. "NormalTexture2"]
 			if nt2 and nt2.SetAlpha then nt2:SetAlpha(0) end
 			local acable = _G[bname .. "AutoCastable"]
 			if acable and acable.SetAlpha then acable:SetAlpha(0) end
+			local xmlIcon = _G[bname .. "Icon"]
+			if xmlIcon and xmlIcon ~= button.icon then xmlIcon:SetAlpha(0); xmlIcon:Hide() end
 		end
 		local name, _, texture, isToken, isActive, autoCastAllowed, autoCastEnabled = GetPetActionInfo(i)
 		if isToken and texture and _G[texture] then texture = _G[texture] end
 		if texture and button.icon then
 			if _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+			if button.icon.SetVertexColor then button.icon:SetVertexColor(1, 1, 1) end
+			if button.icon.Show then button.icon:Show() end
 		end
 		local _fg_acOn = (autoCastEnabled == 1 or autoCastEnabled == true)
 		local _fg_actOn = (isActive == 1 or isActive == true)
@@ -479,6 +491,45 @@ local function updatePet()
 		Slot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
 	end
 	ns.AfterCombat("pet:slots", showPetSlots)
+end
+
+-- 1.12's PetActionButtonTemplate attaches its own XML OnLoad/OnEvent/OnClick/OnUpdate and CheckButton toggles a checked
+-- square on every tap. Compat1120 keeps that template, so those native handlers fought updatePet (leaving grey icons after
+-- Edit Mode's state driver re-showed the ring). Take the scripts over explicitly: tap casts the pet slot, right-click
+-- (the app's 450 ms long-press) toggles auto-cast, and Edit Mode exit re-paints after visibility settles.
+local function petCast(idx, mouse)
+	if not idx then return end
+	local right = mouse == "RightButton"
+	local ok = false
+	if right then
+		local fn = TogglePetAutocast or TogglePetAutoCast
+		if type(fn) == "function" then ok = pcall(fn, idx) end
+	elseif type(CastPetAction) == "function" then
+		ok = pcall(CastPetAction, idx)
+	end
+	if not ok then
+		local stock = _G["PetActionButton" .. idx]
+		if stock then
+			if stock.Click then
+				pcall(stock.Click, stock, right and "RightButton" or "LeftButton")
+			elseif stock.GetScript then
+				local okS, fn = pcall(stock.GetScript, stock, "OnClick")
+				if okS and type(fn) == "function" then pcall(fn, stock, right and "RightButton" or "LeftButton") end
+			end
+		end
+	end
+end
+
+for i, button in pairs(pet) do
+	pcall(button.RegisterForClicks, button, "LeftButtonUp", "RightButtonUp")
+	button:SetScript("OnEvent", function() updatePet() end)
+	button:SetScript("OnUpdate", nil)
+	button:SetScript("OnClick", function(self, mouse)
+		petCast((self.GetID and self:GetID()) or self.index, mouse or "LeftButton")
+		pcall(self.SetChecked, self, false)
+		updatePet()
+		if C_Timer and C_Timer.After then pcall(C_Timer.After, 0.1, updatePet) end
+	end)
 end
 
 petRoot:HookScript("OnShow", updatePet)
@@ -1392,7 +1443,7 @@ for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "PLAYER_ENTERING_WORLD" }) d
 -- logout, and moves its rect. Until the app has applied the stamp (Settings.lua keysStamp) the holder keeps the saved place.
 
 -- Use follows the actual main button through Beacon.lua. It has no separate Edit Mode position.
-local KEY_NAMES = { JUMP = "跳跃", MIC = "Voice", STICK = "移动摇杆", LATCH = "Shift, Ctrl, Alt", CHAT = "聊天" }
+local KEY_NAMES = { JUMP = "跳跃", MIC = "语音话筒", STICK = "移动摇杆", LATCH = "Shift/Ctrl/Alt", CHAT = "聊天按钮" }
 local keyFrames = {}
 api.keyFrames = keyFrames
 
@@ -1856,4 +1907,6 @@ ns.Listen("FWT_EDIT", function(on)
 	editing = not not on
 	ns.Fire("FWT_LAYOUT", "pet")
 	ns.Fire("FWT_LAYOUT", "stance")
+	updatePet()
+	if C_Timer and C_Timer.After then pcall(C_Timer.After, 0.25, updatePet) end
 end)
