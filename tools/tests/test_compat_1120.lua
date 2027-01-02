@@ -517,7 +517,7 @@ if CAPI then
 end
 
 -- Interact binding -----------------------------------------------------------
-_fg_setInteractBindingKey and _fg_setInteractBindingKey("CTRL-SHIFT-F8")
+if _fg_setInteractBindingKey then _fg_setInteractBindingKey("CTRL-SHIFT-F8") end
 if CAPI then
 	check(savedBind["CTRL-SHIFT-F8"] == "INTERACTTARGET", "fishing reel binding INTERACTTARGET under ClassicAPI")
 else
