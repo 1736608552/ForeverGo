@@ -297,10 +297,10 @@ local function mapFullscreen(name)
 end
 
 -- The windowed world map is a freely movable Edit Mode element (and the game's own drag moves it too): the dock poll
--- would otherwise pull it back to the left edge every tick. Its default is the game's own window (scale 1, centred,
--- 20 UIParent units up); the player drags or resizes it in Edit Mode. The fullscreen map is left completely to the
--- game: every write here bails out while mapFullscreen says the map is not the window (WORLDMAP_WINDOWED ~= 1).
-local MAP_DEFAULT = { point = "CENTER", x = 0, y = ns.Unit and ns.Unit(20) or 0, scale = 1, visible = true }
+-- would otherwise pull it back to the left edge every tick. Its default is the game's own window 25% larger (scale
+-- 1.25, centred, 20 UIParent units up); the player drags or resizes it in Edit Mode. The fullscreen map is left
+-- completely to the game: every write here bails out while mapFullscreen says the map is not the window (WORLDMAP_WINDOWED ~= 1).
+local MAP_DEFAULT = { point = "CENTER", x = 0, y = ns.Unit and ns.Unit(20) or 0, scale = 1.25, visible = true }
 local function applyFreeMap(place)
 	local f = _G.WorldMapFrame
 	local entry = info["WorldMapFrame"]
@@ -842,11 +842,14 @@ local mapRegistered
 local function registerMap()
 	if mapRegistered or not _G.WorldMapFrame or not ns.Element then return end
 	mapRegistered = true
-	-- The old free-map build shipped a 1.25x default: a place still exactly at that is no choice of the player's.
+	-- Untouched defaults written by earlier free-map builds are no choice of the player's: 1.25 at the centre (first
+	-- free map) and 1 at the centred 20-unit spot (the build that shrank it). Both go so the 1.25 default applies.
 	local layout = ns.char and ns.char.layout
 	local saved = layout and layout.map
-	if type(saved) == "table" and saved.point == "CENTER" and tonumber(saved.x) == 0 and tonumber(saved.y) == 0 and math.abs((tonumber(saved.scale) or 1) - 1.25) < 0.001 then
-		layout.map = nil
+	if type(saved) == "table" and saved.point == "CENTER" and tonumber(saved.x) == 0 then
+		local y, s = tonumber(saved.y) or 0, tonumber(saved.scale) or 1
+		local oldSpot = MAP_DEFAULT.y or 0
+		if (math.abs(s - 1.25) < 0.001 and math.abs(y) < 0.5) or (math.abs(s - 1) < 0.001 and math.abs(y - oldSpot) < 1) then layout.map = nil end
 	end
 	ns.Element({ id = "map", name = "大地图", frame = _G.WorldMapFrame, default = MAP_DEFAULT, blizz = true,
 		minScale = 0.7, maxScale = 2.5, apply = function(place) applyFreeMap(place) end })
