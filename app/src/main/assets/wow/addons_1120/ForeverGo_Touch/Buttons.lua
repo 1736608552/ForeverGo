@@ -31,7 +31,7 @@ local MENU_ATLAS, MENU_FILE, MENU_INSET = "questlog-icon-setting", [[Interface\A
 local MENU_DY = -0.005
 local BAGS_ATLAS, BAGS_FILE, BAGS_INSET = "gamepad-radial-icon-bags", [[Interface\Icons\INV_Misc_Bag_08]], 0.14
 -- Linked cluster spots, dp from the main button's centre (x right, y up), each >= 4 dp from its neighbours.
-local LINKED = { menu = { 59, -79 }, bags = { 9, -77 }, MIC = { -64, -82 } }
+local LINKED = { menu = { 59, -79 }, bags = { 9, -77 } }
 -- (menu rail below) a full-height ButtonFrameTemplate window on the right, rows in 2 columns, Game Menu across the bottom (dp).
 -- Close: Blizzard's close button at 1.5x in a 44 dp target.
 local MENU_DP, MENU_LEVEL = 32, 60
@@ -400,6 +400,17 @@ for i = 1, PET_SLOTS do
 		button:SetID(i)
 		button.index = i
 		Slot.SkinAction(button)
+		-- Keep the stock 3D cooldown Model from parking an opaque dark disc over small pet icons; use a fresh cooldown
+		-- frame hung on the icon just like stance/wheel slots (Slotless.lua / stance below).
+		if button.cooldown then
+			pcall(button.cooldown.Hide, button.cooldown)
+			if button.cooldown.SetAlpha then pcall(button.cooldown.SetAlpha, button.cooldown, 0) end
+		end
+		local okCd, cd = pcall(CreateFrame, "Cooldown", nil, button, "CooldownFrameTemplate")
+		if okCd and cd then
+			button.fgCooldown = cd
+			if Slot.Cooldown then pcall(Slot.Cooldown, button, cd, 3, true) end
+		end
 		pet[i] = button
 	end
 end
@@ -469,6 +480,12 @@ local function updatePet()
 			if nt2 and nt2.SetAlpha then nt2:SetAlpha(0) end
 			local acable = _G[bname .. "AutoCastable"]
 			if acable and acable.SetAlpha then acable:SetAlpha(0) end
+			local xmlCd = _G[bname .. "Cooldown"]
+			if xmlCd and xmlCd ~= button.fgCooldown then
+				if xmlCd.Clear then pcall(xmlCd.Clear, xmlCd) end
+				if xmlCd.Hide then pcall(xmlCd.Hide, xmlCd) end
+				if xmlCd.SetAlpha then pcall(xmlCd.SetAlpha, xmlCd, 0) end
+			end
 			local xmlIcon = _G[bname .. "Icon"]
 			if xmlIcon and xmlIcon ~= button.icon then xmlIcon:SetAlpha(0); xmlIcon:Hide() end
 		end
@@ -476,7 +493,8 @@ local function updatePet()
 		if isToken and texture and _G[texture] then texture = _G[texture] end
 		if texture and button.icon then
 			if _fg_set_round_icon then _fg_set_round_icon(button.icon, texture) else button.icon:SetTexture(texture); button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-			if button.icon.SetVertexColor then button.icon:SetVertexColor(1, 1, 1) end
+			if button.icon.SetAlpha then button.icon:SetAlpha(1) end
+			if button.icon.SetVertexColor then button.icon:SetVertexColor(1, 1, 1, 1) end
 			if button.icon.Show then button.icon:Show() end
 		end
 		local _fg_acOn = (autoCastEnabled == 1 or autoCastEnabled == true)
@@ -488,7 +506,7 @@ local function updatePet()
 			if ac then ac:Hide() end
 		end
 		if not Slot.Secret(name) then button:SetAlpha(texture ~= nil and 1 or 0) end
-		Slot.SetCooldown(button.cooldown, GetPetActionCooldown(i))
+		Slot.SetCooldown(button.fgCooldown or button.cooldown, GetPetActionCooldown(i))
 	end
 	ns.AfterCombat("pet:slots", showPetSlots)
 end
@@ -504,8 +522,16 @@ local function petCast(idx, mouse)
 	if right then
 		local fn = TogglePetAutocast or TogglePetAutoCast
 		if type(fn) == "function" then ok = pcall(fn, idx) end
-	elseif type(CastPetAction) == "function" then
-		ok = pcall(CastPetAction, idx)
+	else
+		-- Stock Turtle PetActionButton_OnClick: tapping an active attack button stops the pet's attack, else casts it.
+		if type(IsPetAttackActive) == "function" and type(PetStopAttack) == "function" then
+			local okA, active = pcall(IsPetAttackActive, idx)
+			if okA and (active == true or active == 1) then
+				ok = pcall(PetStopAttack)
+				if ok then updatePet(); return end
+			end
+		end
+		if type(CastPetAction) == "function" then ok = pcall(CastPetAction, idx) end
 	end
 	if not ok then
 		local stock = _G["PetActionButton" .. idx]
@@ -1562,7 +1588,8 @@ local function applyKey(key, place)
 	api.keyDrift(key, place)
 end
 
--- Jump and the mic are linked to the wheel cluster: Jump under the lower end of both arcs (Wheel.Jump), the mic left of it.
+-- Only Jump is linked to the wheel cluster (Wheel.Jump). The mic and chat button keep their own screen places from the
+-- app so Edit Mode drags them freely instead of pulling them off the left-bottom cluster into a wheel-linked offset.
 local function keyDefault(entry)
 	local spot = LINKED[entry.key]
 	local wheel = ns.Wheel
@@ -1698,10 +1725,80 @@ local function migratePlaces()
 	char.buttonPlaces = 4
 end
 
+-- One-time cleanup for the bottom-left trio (stick ring, mic, chat button). The mic used to be wheel-linked, and the stick
+-- box can be dragged on top of the mic/chat icons: while the stick is a native view above the game surface, a chat icon under
+-- the stick knob looks hidden. Separate them once back to the stock non-overlapping layout (stick in the corner, mic and chat
+-- stacked to the right of its ring, matching TouchLayoutStore.defaults()); afterwards the player can move any of them freely.
+local function topLeftRect(place, w, h, W, H)
+	local point, x, y = place.point or "BOTTOMLEFT", place.x or 0, place.y or 0
+	local l = string.find(point, "LEFT") and x or string.find(point, "RIGHT") and W - x - w or W / 2 + x - w / 2
+	local t = string.find(point, "TOP") and y or string.find(point, "BOTTOM") and H - y - h or H / 2 - y - h / 2
+	return l, t
+end
+
+local function repairBottomLeftKeys()
+	local db = ns.db
+	if not db or db.stickChatMicFix == 1 then return end
+	db.stickChatMicFix = 1
+	ns.Dirty(true)
+
+	local byName = {}
+	for _, key in ipairs(keyFrames) do byName[key.key] = key end
+	local stick, mic, chat = byName.STICK, byName.MIC, byName.CHAT
+	if not stick then return end
+
+	local W, H = ns.Screen()
+	local u = ns.Dp(1) or 1
+	if u <= 0 then u = 1 end
+	local wd, hd = W / u, H / u
+
+	local function geom(key, baseW, baseH)
+		local place = key.app or {}
+		local s = place.scale or 1
+		local w, h = baseW * s, baseH * s
+		local l, t = topLeftRect(place, w, h, wd, hd)
+		return l, t, w, h, s
+	end
+
+	local touched = {}
+	local sl, st, sw, sh, ss = geom(stick, (stick.entry and stick.entry.size) or 324, (stick.entry and stick.entry.height) or 161)
+	local scx, scy, sr = sl + 0.3 * sw, st + 0.6 * sh, 56 * ss
+	local function overlapsStick(key, bw)
+		if not key then return false end
+		local l, t, w, h = geom(key, bw, bw)
+		local cx, cy = l + w / 2, t + h / 2
+		local dx, dy = cx - scx, cy - scy
+		return math.sqrt(dx * dx + dy * dy) < (sr + w / 2) * 0.95
+	end
+
+	local hitStick = overlapsStick(mic, (mic and mic.entry and mic.entry.size) or 26) or overlapsStick(chat, (chat and chat.entry and chat.entry.size) or 30)
+	if not hitStick and mic and chat then
+		local ml, mt, mw, mh = geom(mic, (mic.entry and mic.entry.size) or 26, (mic.entry and mic.entry.size) or 26)
+		local cl, ct, cw, ch = geom(chat, (chat.entry and chat.entry.size) or 30, (chat.entry and chat.entry.size) or 30)
+		local dx, dy = (ml + mw / 2) - (cl + cw / 2), (mt + mh / 2) - (ct + ch / 2)
+		if math.sqrt(dx * dx + dy * dy) < (math.max(mw, mh) + math.max(cw, ch)) / 2 then hitStick = true end
+	end
+	if not hitStick then return end
+
+	api.saveKey("STICK", { point = "BOTTOMLEFT", x = 0, y = 0, scale = math.min(1, (stick.app and stick.app.scale) or 1), visible = not stick.app or stick.app.visible ~= false })
+	touched[_fg_len(touched) + 1] = "key:STICK"
+	if mic then
+		api.saveKey("MIC", { point = "BOTTOMLEFT", x = 192, y = 10, scale = (mic.app and mic.app.scale) or 1, visible = not mic.app or mic.app.visible ~= false })
+		touched[_fg_len(touched) + 1] = "key:MIC"
+	end
+	if chat then
+		api.saveKey("CHAT", { point = "BOTTOMLEFT", x = 190, y = 45, scale = (chat.app and chat.app.scale) or 1, visible = not chat.app or chat.app.visible ~= false })
+		touched[_fg_len(touched) + 1] = "key:CHAT"
+	end
+	syncKeyPlaces()
+	for i = 1, _fg_len(touched) do ns.Fire("FWT_LAYOUT", touched[i]) end
+end
+
 ns.Listen("FWT_READY", function()
 	migratePlaces()
 	migrateKeys()
 	syncKeyPlaces()
+	pcall(repairBottomLeftKeys)
 end)
 
 -- Stance row ---------------------------------------------------------------------------------------------------------------

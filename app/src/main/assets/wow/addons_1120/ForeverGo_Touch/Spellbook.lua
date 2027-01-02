@@ -1455,3 +1455,86 @@ ns.Listen("FWT_LAYOUT", function(id) if Book.IsOpen() and string.find(tostring(i
 ns.Listen("FWT_SCREEN", function() if Book.IsOpen() then place() Book.Paint() end end)
 local function reloadShown() if Book.IsOpen() then Book.Reload() end end
 for _, event in ipairs({ "SPELLS_CHANGED", "UPDATE_MACROS", "BAG_UPDATE_DELAYED", "NEW_MOUNT_ADDED", "TOYS_UPDATED" }) do ns.Listen(event, reloadShown) end
+
+-- ModernSpellBook sizing & alignment (ModernSpellBook is fetched at pack time, so adapt it from here instead of editing it).
+-- Its stock two-page frame is 1058 x 560 local units and MSB's own resize handle caps windowScale at 1.2, which renders small
+-- on a ~384 dp-high tablet screen. Scale it to a comfortable share of UIParent (~56% width, <=74% height), persist
+-- ModernSpellBook_DB.windowScale so MSB's own show handler keeps the larger size, and centre it once per session cleanly.
+do
+	local us = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+	if not us or us == 0 then us = 1 end
+	local alignedOnce = false
+	local hookedFrame = nil
+
+	local function fitModernSpellBook()
+		local f = _G and _G["ModernSpellBookFrame"]
+		if not f or not f.SetScale or not f.IsShown or not f:IsShown() then return false end
+
+		local uw = (UIParent.GetWidth and UIParent:GetWidth()) or 0
+		local uh = (UIParent.GetHeight and UIParent:GetHeight()) or 0
+		if uw <= 0 or uh <= 0 then uw, uh = ns.Screen() end
+		local bw = (f.GetWidth and f:GetWidth()) or 1058
+		local bh = (f.GetHeight and f:GetHeight()) or 560
+		if not bw or bw < 900 then bw = 1058 end
+		if not bh or bh < 100 then bh = 560 end
+
+		local eff = (f.GetEffectiveScale and f:GetEffectiveScale()) or us
+		local curWU = bw * (eff / us)
+		local targetWU = math.min(0.56 * uw, 0.74 * uh * (bw / bh))
+		local curScale = (f.GetScale and f:GetScale()) or 1
+		if curWU <= 0 then return false end
+
+		-- Never shrink a window the player already sized up themselves; only lift a small one.
+		local ratio = targetWU / curWU
+		if ratio < 1 then ratio = 1 end
+		if ratio > 1.9 then ratio = 1.9 end
+		local newScale = curScale * ratio
+		pcall(f.SetScale, f, newScale)
+
+		local closeBtn = _G and _G["SpellBookCloseButton"]
+		if closeBtn and closeBtn.SetScale then pcall(closeBtn.SetScale, closeBtn, newScale) end
+		if ModernSpellBook_DB then
+			ModernSpellBook_DB.windowScale = newScale
+			ModernSpellBook_DB.fgTouchSizeVer = 1
+		end
+
+		if not alignedOnce and f.ClearAllPoints and f.SetPoint then
+			alignedOnce = true
+			local _, sh = ns.Screen()
+			local effRel = ((f.GetEffectiveScale and f:GetEffectiveScale()) or us) / us
+			if effRel <= 0 then effRel = 1 end
+			local yOff = (sh * 0.015) / effRel
+			pcall(f.ClearAllPoints, f)
+			pcall(f.SetPoint, f, "CENTER", UIParent, "CENTER", 0, yOff)
+			if ModernSpellBook_DB then
+				ModernSpellBook_DB.position = { point = "CENTER", relPoint = "CENTER", x = 0, y = yOff }
+			end
+		end
+		return true
+	end
+
+	local function later(sec, fn)
+		if C_Timer and C_Timer.After then pcall(C_Timer.After, sec, fn) end
+	end
+
+	local function attachMSB()
+		local f = _G and _G["ModernSpellBookFrame"]
+		if f and f ~= hookedFrame and f.HookScript then
+			hookedFrame = f
+			pcall(f.HookScript, f, "OnShow", function()
+				later(0.1, function() fitModernSpellBook() end)
+			end)
+		end
+	end
+
+	-- Also hook Blizzard's SpellBookFrame show: ModernSpellBook opens through it, and attaching after it shows covers lazy init.
+	local sf = _G and _G["SpellBookFrame"]
+	if sf and sf.HookScript then
+		pcall(sf.HookScript, sf, "OnShow", function()
+			later(0.12, function() attachMSB() fitModernSpellBook() end)
+		end)
+	end
+	attachMSB()
+	if ns.Listen then ns.Listen("FWT_READY", function() later(0.5, attachMSB) end) end
+	later(2, attachMSB)
+end

@@ -364,6 +364,7 @@ local function onDown(_, mouse)
 	if GE.CloseChoose() then return end
 
 	local x, y = EM.Cursor()
+	if EM.PressKeyAt and EM.PressKeyAt(x, y) then return end
 	local now, a = Grid.Live(), Grid.CellAt(x, y)
 	local id = Grid.Under(now.set, a, now.m)[1]
 	if id then

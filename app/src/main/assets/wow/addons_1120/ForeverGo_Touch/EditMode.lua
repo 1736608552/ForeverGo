@@ -406,6 +406,7 @@ function EM.MoveTo(id, l, t)
 		place.link, place.point, place.x, place.y = def.link, nil, round(x), round(y)
 	else
 		local point, x, y = EM.Anchor(l, t, l + w, t + h, W, H)
+		place.link = nil
 		place.point, place.x, place.y = point, round(ns.Unit(x)), round(ns.Unit(y))
 		-- def.height: the frame's height follows something else until its first move, which keeps the height of that moment.
 		if def.height then place.h = place.h or round(ns.Unit(def.height())) end
@@ -421,8 +422,9 @@ local function cursor()
 	if not scale or scale == 0 then scale = 1 end
 	local _, sh = ns.Screen()
 	local top = (UIParent.GetTop and UIParent:GetTop()) or sh
+	local left = (UIParent.GetLeft and UIParent:GetLeft()) or 0
 
-	return x / scale, top - y / scale
+	return x / scale - left, top - y / scale
 end
 
 EM.Cursor = cursor
@@ -479,6 +481,24 @@ function EM.PressAt(x, y)
 end
 
 function EM.Release() if S.press then onUp(S.press.m) end end
+
+-- Press an Android key box (key:MIC / key:CHAT / key:STICK ...) from the grid's layer before grid buttons claim the touch.
+-- Those boxes are not grid slots: dragging one there moves the key 1:1 instead of snapping a grid slot underneath.
+function EM.PressKeyAt(x, y)
+	local top
+	for _, m in pairs(S.movers) do
+		if m:IsShown() and string.sub(m.def.id, 1, 4) == "key:" and m.def.id ~= "key:STICK" then
+			local _, _, _, left, down = m:GetPoint(1)
+			local t = -(down or 0)
+			if left and x >= left and x <= left + m:GetWidth() and y >= t and y <= t + m:GetHeight() then
+				if not top or (m.level or 0) > (top.level or 0) then top = m end
+			end
+		end
+	end
+	if top then onDown(top, "LeftButton") end
+
+	return top ~= nil
+end
 
 local function newMover(def)
 	local m = CreateFrame("Frame", nil, UIParent)
