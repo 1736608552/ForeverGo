@@ -23,7 +23,9 @@ local follow, safeFollow
 local function gamepadUI() return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() end
 
 -- The combined bag while it is open. Separate bags get no slots: Blizzard's set sits in the combined one.
+-- Bagnon (bundled on 1.12.1) already renders its own BagnonBags strip, so no extra side plate is drawn for it.
 local function window()
+	if _G.Bagnon then return nil end
 	local frame = ns.On("bags") and not gamepadUI() and _G.ContainerFrameCombinedBags
 	return frame and frame:IsShown() and frame or nil
 end

@@ -539,6 +539,7 @@ function api.ScrollTo(y)
 	if locked() then return end
 
 	y = math.max(0, math.min(y, maxScroll()))
+	if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
 	scroll:SetVerticalScroll(y)
 	scroll:SetHeight(wholeHeight(y))
 	api.PaintBar()

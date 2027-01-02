@@ -924,6 +924,7 @@ end
 -- Clamped at both ends.
 local updateRailVisibility
 function api.RailScrollTo(y)
+	if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
 	scroll:SetVerticalScroll(math.max(0, math.min(y, railMax())))
 	paintBar()
 	if updateRailVisibility then updateRailVisibility() end

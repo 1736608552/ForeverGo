@@ -371,6 +371,8 @@ local function paintBar()
 end
 
 local function scrollTo(y)
+	-- 1.12 needs UpdateScrollChildRect after the rows grow, or SetVerticalScroll stays clamped at the old range.
+	if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
 	scroll:SetVerticalScroll(math.max(0, math.min(y, maxScroll())))
 	paintBar()
 end

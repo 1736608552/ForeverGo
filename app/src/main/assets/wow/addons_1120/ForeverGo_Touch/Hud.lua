@@ -843,6 +843,7 @@ local function scrollTo(frame, y)
 	local maxS = scrollMax(frame)
 	if y < 0 then y = 0 end
 	if y > maxS then y = maxS end
+	if frame.UpdateScrollChildRect then frame:UpdateScrollChildRect() end
 	frame:SetVerticalScroll(y)
 	if trackerFade and trackerFade.SetShown then trackerFade:SetShown(y < maxS - 1) end
 end

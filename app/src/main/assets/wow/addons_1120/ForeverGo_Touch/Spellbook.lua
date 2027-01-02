@@ -305,6 +305,8 @@ local function scrollTo(y)
 	if not scroll then return end
 
 	local v = math.max(0, math.min(y, total - room()))
+	-- 1.12 (pre-2.3) ScrollFrame caches its scroll range; flush after child height changes or SetVerticalScroll clamps to 0.
+	if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
 	scroll:SetVerticalScroll(v)
 	memory[current] = v
 end

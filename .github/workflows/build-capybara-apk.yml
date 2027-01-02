@@ -121,7 +121,7 @@ jobs:
           sh tools/wow-screen-size/build.sh "$RUNNER_TEMP/$LLVM_MINGW/bin/aarch64-w64-mingw32-clang" \
             app/src/main/assets/wow-screen-size.exe
 
-      - name: Fetch bundled 1.12 companion addons (ModernSpellBook, ModernMapMarkers)
+      - name: Fetch bundled 1.12 companion addons (ModernSpellBook, ModernMapMarkers, Bagnon)
         run: |
           set -e
           fetch_companion() {
@@ -132,12 +132,15 @@ jobs:
             src=$(find "$tmp/ext" -maxdepth 1 -mindepth 1 -type d | head -n1)
             rm -rf "app/src/main/assets/wow/addons_1120/$name"
             cp -r "$src" "app/src/main/assets/wow/addons_1120/$name"
-            rm -rf "app/src/main/assets/wow/addons_1120/$name/screenshots" "app/src/main/assets/wow/addons_1120/$name/README.md"
+            rm -rf "app/src/main/assets/wow/addons_1120/$name/screenshots" "app/src/main/assets/wow/addons_1120/$name/README.md" \
+              "app/src/main/assets/wow/addons_1120/$name/Reading from other addons.txt"
             test -f "app/src/main/assets/wow/addons_1120/$name/$name.toc" || { echo "Missing $name.toc"; exit 1; }
             rm -rf "$tmp"
           }
           fetch_companion "ModernSpellBook" "https://codeload.github.com/lioryx/ModernSpellBook/zip/refs/heads/master"
           fetch_companion "ModernMapMarkers" "https://codeload.github.com/tilare/ModernMapMarkers/zip/refs/heads/main"
+          # Turtle WoW 1.12.1 combined-bag addon (single folder, zhCN built in); replaces 1.12 native split ContainerFrame1..5.
+          fetch_companion "Bagnon" "https://codeload.github.com/McPewPew/Bagnon/zip/refs/heads/master"
 
       - name: Build bundled Interact Bridge into APK assets (proxy d3d9.dll + ClassicAPI.dll)
         env:
@@ -216,9 +219,9 @@ jobs:
           # 3) Steam community package name: com.valvesoftware.android.steam.community
           build_one "-com.valvesoftware.android.steam.community" "com.valvesoftware.android.steam.community"
 
-          # Plugin zip with all 6 bundled addons (no .dev marker, DragonflightUI excluded so local install is never touched).
+          # Plugin zip with all 7 bundled addons (no .dev marker, DragonflightUI is released by the app installer on install).
           rm -f app/src/main/assets/wow/addons_1120/*/.dev
-          (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing ModernSpellBook ModernMapMarkers)
+          (cd app/src/main/assets/wow/addons_1120 && zip -qr "$GITHUB_WORKSPACE/dist/ForeverGo-addon-$TAG.zip" ForeverGo ForeverGo_Touch ForeverGo_Controller ForeverGo_Fishing ModernSpellBook ModernMapMarkers Bagnon)
           ls -lh dist/
 
       - name: Upload build artifacts
@@ -240,16 +243,22 @@ jobs:
             dist/ForeverGo-*-debug.apk.sha256
             dist/ForeverGo-addon-${{ env.TAG }}.zip
           body: |
-            面向 **水豚服 / 乌龟服（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 的测试版（内置 **全套 6 个插件** + **交互桥接 ClassicAPI v1.27.9 + 代理 d3d9.dll**），**同版三个包名**：
+            面向 **水豚服 / 乌龟服（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 的测试版（内置 **7 个触控/合并背包插件 + 安装时释放巨龙插件 DragonflightUI-Reforged 汉化版** + **交互桥接 ClassicAPI v1.27.9 + 代理 d3d9.dll**），**同版三个包名**：
             - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（直接覆盖安装，保留数据与设置）
             - **Steam 社区包名（`com.valvesoftware.android.steam.community`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.valvesoftware.android.steam.community-debug.apk`（新包名独立安装，游戏在公共目录无需重拷，画质/按键设置需重调一次）
             - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`
 
-            ### 本版变更（桥接内置自动部署 + 全屏修复 + 改分辨率不再闪退 + 灵魂滚轮修复）
+            ### 本版变更（内置合并背包与巨龙插件 + 镜头左右键规格 + 滚动/图标/任务框修复）
             1. **桥接文件自动部署进游戏根目录（原版水豚服不带 `ClassicAPI.dll`）**：App 启动时自动把代理 `d3d9.dll` 与官方原版 `ClassicAPI.dll`（v1.27.9，哈希/导出已校验）放入游戏目录，并把原 DXVK `d3d9.dll` **改名为 `d3d9_real.dll`** 备份（只改一次，绝不把代理改过去，重复启动幂等）。你之前手动放过的那份会直接识别并平滑更新。
             2. **修复窗口化黑边和标题栏**：1.12 启动改回 `gxWindowed "0"` + `gxMaximize "1"`（全屏无边框铺满手机画面，不再有 WoW 图标 + 最小化/最大化/关闭按钮的窗口标题栏，也不再有左右黑边）；`gxResolution` 按手机分辨率与渲染比例写入。
             3. **修复改分辨率闪退**：改分辨率时 WoW 会先注销再重建窗口（间隔不到 100 毫秒），旧版进程监听只凭**单次**进程快照只剩系统进程就误判“游戏已退出”，主动关闭整个 XServer 导致游戏报 `XIO: fatal IO error` 闪退。现在改为 1.5 秒宽限期 + 连续 4 次确认（约 4 秒）+ 窗口一重新映射立即取消退出。另对 X11 请求处理加了异常兜底与剩余字节跳过重同步。
             4. **修复释放灵魂后滚轮变空/不回来**：补上 1.12 缺失的载具/覆盖动作条函数垫片，动作条页码超出 1-10 时回退主条；新增 `PLAYER_DEAD` / `PLAYER_ALIVE` / `PLAYER_UNGHOST` 监听并在复活后延迟补刷两次，强制从存档重写所有滚轮格子。
-            5. **插件整合与界面（延续）**：内置 `ForeverGo` 四件套 + `ModernSpellBook` + `ModernMapMarkers`，启动强制覆盖；**巨龙插件 DragonflightUI-Reforged 完全不动**；只保留可手指上下滑动的官方任务追踪框；小地图三按钮收在小地图底缘内侧；默认 `自动` 分辨率跟随当前手机长宽比；选中目标快捷按钮条；推摇杆自动右键跟随。
+            5. **插件整合与界面（延续）**：内置 `ForeverGo` 四件套 + `ModernSpellBook` + `ModernMapMarkers`（启动强制覆盖），新增内置 `Bagnon` 合并背包与 `DragonflightUI-Reforged` 汉化版（安装时释放，不覆盖同版本）；只保留可手指上下滑动的官方任务追踪框；小地图三按钮收在小地图底缘内侧；默认 `自动` 分辨率跟随当前手机长宽比；选中目标快捷按钮条。
             6. **首页标题更新**：App 首页主标题及版本状态栏名称改为 **魔兽世界(水豚乐园)**。
             7. **插件内存 0 内置**：1.12 启动时自动在 `WTF/Config.wtf` 写入 `SET scriptMemory "0"`（取消默认 48 MB 插件内存上限，避免插件内存超限报错/被踢下线），并清理旧的同名设置，重复启动幂等。
+            8. **内置合并背包（Bagnon Turtle 版）**：1.12 客户端没有 `ContainerFrameCombinedBags` 合并背包框架，原生是 4 个独立小包窗口。现内置单文件夹中文版 Bagnon（Interface 11200），启动强制覆盖，把行囊和 4 个背包合成一个窗口；同时让 ForeverGo 的触控背包按钮、停靠缩放与附魔/装备手形逻辑适配合并窗口，Bagnon 自带背包槽条，不再重复叠加。
+            9. **巨龙插件内置安装时释放**：`DragonflightUI-Reforged`（Reforged 简体汉化版，Interface 11200）已随 APK 内置，安装/首次启动自动释放到游戏 `Interface/AddOns`；按版本号比对，同版本不重复覆盖，保留你的 `DFRL_*` 配置；不改动巨龙插件本体代码。
+            10. **镜头左右键规格修正**：不走路时单指拖世界 = 左键（只转镜头，不平移/不触发右键菜单）；走路/自动跑时 = 右键跟随镜头并支持 A/D 横移。WASD 加进入/退出滞回（0.30 / 0.20），消除拇指贴阈值时 A/D/W/S 反复按下释放导致的镜头上下左右乱晃与左右移动断断续续；自动右键的物理抖动改小并只在首次建立时注入一次。
+            11. **技能图标发暗修复**：1.12 没有 `IsUsableSpell`，旧兼容桩仅凭图标猜测动作条槽，把大量满蓝可用技能误染成暗蓝/灰。现让无动作条槽的轮盘/法术书技能保持明亮，可用性着色只交给原生动作按钮。
+            12. **法术书与设置界面滚动卡住修复**：1.12（2.3 之前）的 `ScrollFrame` 在内容高度变化后必须调用 `UpdateScrollChildRect()` 才会刷新滚动范围，否则 `SetVerticalScroll` 被钳制在旧范围而滑不动。已在法术书、设置 Hub、菜单轨、任务框与网格选择等全部自建滚动框补齐刷新。
+            13. **pfQuest 任务框抑制**：保留 pfQuest 的世界/小地图标点与数据库，仅隐藏屏幕中间那个 `? [等级] 任务 (100%)` 浮动追踪框，避免遮挡画面；1.12 原生可滚动任务栏照常显示。

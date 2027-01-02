@@ -28,11 +28,13 @@ object AppUpdater {
     var lastCheckFailed = false
         private set
 
-    // Verified GitHub Release accelerators tried in order before direct GitHub.
+    // Direct GitHub Release CDN first: its release-assets edge supports HTTP Range, so 8 parallel shards beat single-stream
+    // third-party proxies in mainland China (mobile / telecom). Proxies remain as fallbacks if github.com is unreachable.
+    // A dedicated domestic APK CDN can be inserted here as "https://<cdn>/https://github.com/" without touching the downloader.
     private val DOWNLOAD_MIRRORS = listOf(
+        "",
         "https://gh-proxy.com/",
         "https://ghproxy.net/",
-        "",
     )
 
     internal fun candidateUrls(url: String): List<String> =
@@ -242,7 +244,7 @@ object AppUpdater {
         for (url in candidateUrls(release.downloadUrl)) {
             val attempt = runCatching {
                 onProgress(0f)
-                Net.fetchFile(url, dest, onProgress)
+                Net.fetchFileParallel(url, dest, onProgress)
                 if (expectedSha != null) {
                     val actual = fileSha256(dest)
                     check(actual == expectedSha) { "SHA-256 mismatch from $url: expected $expectedSha, got $actual" }

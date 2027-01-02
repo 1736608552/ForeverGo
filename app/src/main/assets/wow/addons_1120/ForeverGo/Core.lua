@@ -224,7 +224,8 @@ function ns.Set(key, value)
 end
 
 function ns.On(key)
-	-- Official scrollable tracker is used on 1.12; the plugin quest box stays off even for old saved settings.
+	-- On 1.12 the stock QuestWatchFrame is the official tracker; keep the plugin quest box off
+	-- even for old saved settings so no duplicate tracker is drawn.
 	if key == "questBox" then return false end
 	if sessionOff or not ns.Get("touch") or not ns.Get("addonUi") then return false end
 
@@ -317,7 +318,15 @@ function ns.Screen() return UIParent:GetWidth(), UIParent:GetHeight() end
 -- The frames themselves, never ContainerFrameSettingsManager:GetBagsShown(): that one stores its list (and the list of bag frames
 -- behind it) for Blizzard's own code, so a call from here taints the next bank visit. The free first bank slot is then refused
 -- ("blocked from an action") and BankPanel.bankType stays tainted, which blocks every item used from the bags after it.
+-- On 1.12.1 there is no ContainerFrameCombinedBags; the bundled Bagnon addon provides the combined bag as global `Bagnon`.
+-- While Bagnon is open it owns all bags, so Blizzard's split frames are not docked beside it.
+local function bagnonShown()
+	local frame = _G.Bagnon
+	return frame and type(frame.IsShown) == "function" and frame:IsShown() and frame or nil
+end
+
 function ns.AnyBagShown()
+	if bagnonShown() then return true end
 	local combined, container = ContainerFrameCombinedBags, ContainerFrameContainer
 	if combined and combined:IsShown() then return true end
 	for _, frame in ipairs(container and container.ContainerFrames or {}) do
@@ -327,6 +336,8 @@ function ns.AnyBagShown()
 end
 
 function ns.BagsShown()
+	local bagnon = bagnonShown()
+	if bagnon then return { bagnon } end
 	local shown = {}
 	local combined, container = ContainerFrameCombinedBags, ContainerFrameContainer
 	if combined and combined:IsShown() then shown[1] = combined end

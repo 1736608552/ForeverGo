@@ -264,6 +264,15 @@ class AppUpdaterTest {
     }
 
     @Test
+    fun candidateUrls_triesDirectCdnFirst() {
+        val url = "https://github.com/1736608552/ForeverGo/releases/download/turtle-v0.1.0-alpha.43/a.apk"
+        val urls = AppUpdater.candidateUrls(url)
+        assertEquals(url, urls.first())
+        assertTrue(urls.size >= 2)
+        assertEquals(listOf(url), AppUpdater.candidateUrls("https://example.com/a.apk"))
+    }
+
+    @Test
     fun tagFromLatestRedirect_readsTag() {
         assertEquals("v1.0.8", AppUpdater.tagFromLatestRedirect("https://github.com/YoruDev-Ryland/WoWForeverywhere/releases/tag/v1.0.8"))
     }

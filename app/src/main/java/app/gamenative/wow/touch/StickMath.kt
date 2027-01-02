@@ -18,6 +18,27 @@ object StickMath {
     fun steerRmbHeld(moveEnabled: Boolean, inTouchMode: Boolean, wasdActive: Boolean, autoRun: Boolean) =
         moveEnabled && inTouchMode && (wasdActive || autoRun)
 
+    /**
+     * WASD with Schmitt hysteresis: a key already down survives until its axis falls below [exit], a new key needs [enter],
+     * and flipping direction needs [enter]. Stops A/D/W/S from chattering at one threshold when a thumb rests near it,
+     * which otherwise flickers the shared right button and shakes the camera / drops strafe.
+     * [x]/[y] are unit-normalised, +y forward, +x right.
+     */
+    fun wasdKeys(x: Float, y: Float, held: Set<Dir>, enter: Float, exit: Float): Set<Dir> {
+        val want = mutableSetOf<Dir>()
+        axisKey(y, Dir.FWD, Dir.BACK, held, enter, exit)?.let(want::add)
+        axisKey(x, Dir.RIGHT, Dir.LEFT, held, enter, exit)?.let(want::add)
+        return want
+    }
+
+    private fun axisKey(v: Float, pos: Dir, neg: Dir, held: Set<Dir>, enter: Float, exit: Float): Dir? {
+        val cur = if (pos in held) pos else if (neg in held) neg else null
+        val same = cur != null && ((cur == pos && v > 0) || (cur == neg && v < 0))
+        val threshold = if (same) exit else enter
+        if (abs(v) <= threshold) return null
+        return if (v > 0) pos else neg
+    }
+
     /** The finger is at the ring edge; once there it stays tilted down to 0.9, so a thumb resting on the edge ticks once. */
     fun fullTilt(rawMag: Float, was: Boolean) = rawMag >= if (was) 0.9f else 1f
 

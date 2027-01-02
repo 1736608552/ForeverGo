@@ -26,8 +26,12 @@ import timber.log.Timber
 object TouchAddonInstaller {
     private const val SETTINGS = "Settings.lua"
 
-    /** Extra 1.12 companion addons bundled in the APK assets (fetched at CI build time); DragonflightUI is left untouched. */
-    private val LEGACY_EXTRA_FOLDERS = listOf("ModernSpellBook", "ModernMapMarkers")
+    /** Extra 1.12 companion addons bundled in the APK assets (fetched at CI build time), force-synced every launch. */
+    private val LEGACY_EXTRA_FOLDERS = listOf("ModernSpellBook", "ModernMapMarkers", "Bagnon")
+
+    /** DragonflightUI-Reforged zhCN ships in the APK under wow/zhCN_addons and is released into AddOns on install. */
+    internal const val DRAGONFLIGHT_FOLDER = "DragonflightUI-Reforged"
+    private const val DRAGONFLIGHT_ASSET_ROOT = "wow/zhCN_addons"
 
     /** Forever always gets the addon, also in controller mode, so it can drop its bindings and give the HUD layout back. */
     fun sync(context: Context, gameRoot: File, product: WowProduct, touch: Boolean) {
@@ -48,6 +52,7 @@ object TouchAddonInstaller {
             val extra = if (product.isLegacyVanilla) LEGACY_EXTRA_FOLDERS else emptyList()
             (TouchSpec.ADDON_FOLDERS + extra).forEach { folder -> File(File(addOns, folder), ".dev").delete() }
             installFolders(context, addOns, assetRoot, extra)
+            if (product.isLegacyVanilla) releaseDragonflightOnce(context, addOns)
             if (BuildConfig.DEV) DevLog.session("addon sync: folders ${TouchSpec.ADDON_FOLDERS + extra} copied")
             // Key moves and hub settings saved in game first, so Settings.lua carries them and newer in-game changes win.
             val wtf = File(flavorDir, "WTF")
@@ -119,6 +124,40 @@ object TouchAddonInstaller {
 
         context.assets.open(path).use { input -> to.outputStream().use { input.copyTo(it) } }
     }
+
+    /**
+     * Releases the bundled DragonflightUI-Reforged zhCN addon on install / first launch. Version-checked: an identical toc
+     * version is never overwritten, so a player's local copy stays intact; DFRL_* SavedVariables live in WTF and are untouched,
+     * and the addon's own code/assets are never modified. Staged through a sibling folder so a killed launch cannot leave a half copy.
+     */
+    internal fun releaseDragonflightOnce(context: Context, addOns: File) {
+        val asset = "$DRAGONFLIGHT_ASSET_ROOT/$DRAGONFLIGHT_FOLDER"
+        val toc = "$DRAGONFLIGHT_FOLDER.toc"
+        val children = context.assets.list(asset)
+        if (children.isNullOrEmpty() || toc !in children) {
+            Timber.w("DragonflightUI assets missing: $asset/$toc")
+            return
+        }
+        val dir = File(addOns, DRAGONFLIGHT_FOLDER)
+        val localToc = File(dir, toc)
+        val assetVer = runCatching { context.assets.open("$asset/$toc").bufferedReader().useLines(::versionOf) }.getOrNull()
+        if (localToc.isFile && (assetVer == null || assetVer == runCatching { localToc.bufferedReader().useLines(::versionOf) }.getOrNull())) return
+
+        val stage = File(addOns, "$DRAGONFLIGHT_FOLDER.stage")
+        FileUtils.delete(stage)
+        stage.mkdirs()
+        children.forEach { copyAsset(context, "$asset/$it", File(stage, it)) }
+        FileUtils.delete(dir)
+        if (!stage.renameTo(dir)) {
+            stage.copyRecursively(dir, overwrite = true)
+            FileUtils.delete(stage)
+        }
+        if (BuildConfig.DEV) DevLog.session("addon sync: released $DRAGONFLIGHT_FOLDER ($assetVer) into ${dir.path}")
+    }
+
+    /** Value of the `## Version:` line of a .toc, or null. */
+    internal fun versionOf(lines: Sequence<String>): String? =
+        lines.firstOrNull { it.startsWith("## Version:", ignoreCase = true) }?.substringAfter(':')?.trim()
 
     /**
      * The client loads SavedVariables by the addon's folder name, so the old addon's files (account and every character) become

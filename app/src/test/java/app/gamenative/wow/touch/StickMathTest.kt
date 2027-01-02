@@ -84,6 +84,33 @@ class StickMathTest {
         assertTrue(TouchSpec.STICK_DEADZONE_MAX == 0.2f)
     }
 
+    @Test fun wasdHysteresisStopsChatteringAtOneThreshold() {
+        val enter = TouchSpec.STICK_WASD_ENTER
+        val exit = TouchSpec.STICK_WASD_EXIT
+        assertTrue(enter > exit)
+        // Press needs ENTER; a value between exit and enter does nothing when no key is down.
+        assertEquals(emptySet<Dir>(), StickMath.wasdKeys(0f, 0.25f, emptySet(), enter, exit))
+        val held = StickMath.wasdKeys(0f, 0.35f, emptySet(), enter, exit)
+        assertEquals(setOf(Dir.FWD), held)
+        // A held key survives while the axis stays above EXIT, even below ENTER.
+        assertEquals(setOf(Dir.FWD), StickMath.wasdKeys(0f, 0.25f, held, enter, exit))
+        assertEquals(setOf(Dir.FWD), StickMath.wasdKeys(0f, 0.20f, held, enter, exit))
+        // Below EXIT it releases.
+        assertEquals(emptySet<Dir>(), StickMath.wasdKeys(0f, 0.17f, held, enter, exit))
+        // Flipping direction needs ENTER, so a thumb crossing zero cannot ping-pong W/S or A/D.
+        assertEquals(emptySet<Dir>(), StickMath.wasdKeys(0f, -0.25f, held, enter, exit))
+        assertEquals(setOf(Dir.BACK), StickMath.wasdKeys(0f, -0.35f, held, enter, exit))
+    }
+
+    @Test fun wasdBothAxesWithHysteresis() {
+        val enter = TouchSpec.STICK_WASD_ENTER
+        val exit = TouchSpec.STICK_WASD_EXIT
+        val held = StickMath.wasdKeys(0.6f, 0.6f, emptySet(), enter, exit)
+        assertEquals(setOf(Dir.FWD, Dir.RIGHT), held)
+        assertEquals(setOf(Dir.RIGHT), StickMath.wasdKeys(0.6f, 0.1f, held, enter, exit))
+        assertEquals(emptySet<Dir>(), StickMath.wasdKeys(0.1f, 0.1f, held, enter, exit))
+    }
+
     // One tick per push to the edge: a thumb wobbling on the ring stays tilted until it drops below 0.9.
     @Test fun fullTiltTicksOncePerPush() {
         val path = listOf(0.5f, 0.99f, 1f, 1.2f, 0.95f, 1.05f, 0.85f, 1f)

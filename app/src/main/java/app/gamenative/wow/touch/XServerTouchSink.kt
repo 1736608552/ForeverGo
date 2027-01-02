@@ -158,18 +158,18 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
     private var stickDropLogged = false
     private var wasdLogged = false
     private val wasdHeld = mutableSetOf<XKeycode>()
+    private var wasdDirs = emptySet<Dir>()
 
     private fun updateWasd(x: Float, y: Float) {
         if (!wasdLogged && (x != 0f || y != 0f)) {
             wasdLogged = true
             android.util.Log.i(TouchSession.TAG, "stick mapped to WASD for 1.12.1 client")
         }
-        val want = mutableSetOf<XKeycode>()
-        // In leftStick(x, y), +y is forward/up and +x is right.
-        if (y > STICK_WASD_DEADZONE) want.add(XKeycode.KEY_W)
-        else if (y < -STICK_WASD_DEADZONE) want.add(XKeycode.KEY_S)
-        if (x > STICK_WASD_DEADZONE) want.add(XKeycode.KEY_D)
-        else if (x < -STICK_WASD_DEADZONE) want.add(XKeycode.KEY_A)
+        // In leftStick(x, y), +y is forward/up and +x is right. Hysteresis keeps a key down until the axis
+        // falls below EXIT and needs ENTER to press or flip, so a resting thumb cannot chatter the keys or RMB.
+        val dirs = StickMath.wasdKeys(x, y, wasdDirs, TouchSpec.STICK_WASD_ENTER, TouchSpec.STICK_WASD_EXIT)
+        wasdDirs = dirs
+        val want = dirs.mapNotNull(WASD_KEY).toSet()
         val release = wasdHeld.filter { it !in want }
         val press = want.filter { it !in wasdHeld }
         release.forEach { key ->
@@ -182,16 +182,19 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
                 xServer.injectKeyPress(key)
             }
         }
+        TouchSession.stickMoving = wasdHeld.isNotEmpty()
         refreshMoveSteer()
     }
 
     private fun releaseWasd() {
+        wasdDirs = emptySet()
         if (wasdHeld.isNotEmpty()) {
             wasdHeld.toList().forEach { key ->
                 wasdHeld.remove(key)
                 if (held.remove(key)) xServer.injectKeyRelease(key)
             }
         }
+        TouchSession.stickMoving = false
         refreshMoveSteer()
     }
 
@@ -273,8 +276,9 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
         physicalRight = want
         if (want) {
             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_RIGHT)
-            // Nudge only for movement-owned presses so WoW never reads release as a right-click interact.
-            if (moveRmb) xServer.injectPointerMoveDelta(TouchSpec.STEER_NUDGE_PX, 0)
+            // Nudge only when movement alone owns the press and no camera finger is already holding RIGHT:
+            // WoW then treats RMB-up as ending a drag, never a stationary right-click interact.
+            if (moveRmb && !buttons.contains(MouseButton.RIGHT)) xServer.injectPointerMoveDelta(TouchSpec.STEER_NUDGE_PX, 0)
         } else {
             xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT)
         }
@@ -354,6 +358,9 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
         const val CLICK_MS = 40L
         const val STICK_STEPS = 128f
         const val STICK_HYSTERESIS = 1.5f / STICK_STEPS
-        const val STICK_WASD_DEADZONE = 0.25f
+        val WASD_KEY = mapOf(
+            Dir.FWD to XKeycode.KEY_W, Dir.BACK to XKeycode.KEY_S,
+            Dir.LEFT to XKeycode.KEY_A, Dir.RIGHT to XKeycode.KEY_D,
+        )
     }
 }

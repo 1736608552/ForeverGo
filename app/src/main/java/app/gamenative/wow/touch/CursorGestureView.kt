@@ -16,7 +16,9 @@ import timber.log.Timber
 /** One finger is the mouse (D9). Sits at the bottom of the touch layer and takes every finger no control claimed. */
 @SuppressLint("ViewConstructor")
 class CursorGestureView(context: Context, private val sink: TouchSink) : View(context) {
-    private val reducer = GestureReducer(context.resources.displayMetrics.density).apply { steer = { TouchSession.autoRunning } }
+    // Walking (WASD stick) or auto-running holds physical RMB in the sink, so a camera drag at the same time uses RIGHT too;
+    // idle world drags use LEFT (turn camera only, no strafe/mouselook).
+    private val reducer = GestureReducer(context.resources.displayMetrics.density).apply { steer = { TouchSession.autoRunning || TouchSession.stickMoving } }
     private val handler = Handler(Looper.getMainLooper())
     private val wake = Runnable { apply(reducer.tick(SystemClock.uptimeMillis())) }
     private val movieTap = MovieTap()

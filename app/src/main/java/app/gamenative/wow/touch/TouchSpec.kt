@@ -77,7 +77,11 @@ object TouchSpec {
     val AUTORUN_CHORD = cs(XKeycode.KEY_F3)
     // Small relative cursor nudge right after an automatic mouselook press: WoW then treats RMB-up as ending
     // a drag (never a stationary right-click that would open gossip / unit menu / loot).
-    const val STEER_NUDGE_PX = 6
+    const val STEER_NUDGE_PX = 3
+    // Schmitt hysteresis for the 1.12 WASD stick: enter above this, release only below EXIT, so a thumb resting
+    // near one threshold cannot chatter A/D/W/S and flicker the shared right button.
+    const val STICK_WASD_ENTER = 0.30f
+    const val STICK_WASD_EXIT = 0.18f
     val STICK_FWD = XKeycode.KEY_W; val STICK_BACK = XKeycode.KEY_S
     val STICK_LEFT = XKeycode.KEY_Q; val STICK_RIGHT = XKeycode.KEY_E          // strafe, WoW defaults
 

@@ -83,6 +83,42 @@ class TouchAddonInstallerTest {
         verify { future.cancel(false) }
     }
 
+    @Test fun versionOfReadsTocVersion() {
+        assertEquals(
+            "1.3.5",
+            TouchAddonInstaller.versionOf(listOf("## Interface: 11200", "## Version: 1.3.5", "## Title: Dragonflight UI").asSequence()),
+        )
+        assertEquals(null, TouchAddonInstaller.versionOf(listOf("## Interface: 11200").asSequence()))
+    }
+
+    @Test fun dragonflightIsReleasedOnceAndOnlyUpdatedWhenVersionChanges() {
+        val addOns = Files.createTempDirectory("addons").toFile()
+        val asset = "wow/zhCN_addons/DragonflightUI-Reforged"
+        val toc = "DragonflightUI-Reforged.toc"
+        var assetVersion = "1.3.5"
+        val assets = mockk<android.content.res.AssetManager>()
+        every { assets.list(asset) } returns arrayOf(toc, "core.lua")
+        every { assets.open("$asset/$toc") } answers { "## Interface: 11200\n## Version: $assetVersion\n".byteInputStream() }
+        every { assets.open("$asset/core.lua") } answers { "-- core $assetVersion".byteInputStream() }
+        val context = mockk<android.content.Context> { every { this@mockk.assets } returns assets }
+        val dir = File(addOns, TouchAddonInstaller.DRAGONFLIGHT_FOLDER)
+
+        TouchAddonInstaller.releaseDragonflightOnce(context, addOns)
+        assertTrue(File(dir, toc).isFile)
+        assertEquals("-- core 1.3.5", File(dir, "core.lua").readText())
+
+        // Same version: never overwrite the player's local copy.
+        File(dir, "core.lua").writeText("-- local edit")
+        TouchAddonInstaller.releaseDragonflightOnce(context, addOns)
+        assertEquals("-- local edit", File(dir, "core.lua").readText())
+
+        // New bundled version: release again cleanly.
+        assetVersion = "1.4.0"
+        TouchAddonInstaller.releaseDragonflightOnce(context, addOns)
+        assertEquals("-- core 1.4.0", File(dir, "core.lua").readText())
+        assertFalse(File(addOns, "${TouchAddonInstaller.DRAGONFLIGHT_FOLDER}.stage").exists())
+    }
+
     @Test fun heartbeatRewritesOnlyItsLineAtomically() {
         val dir = Files.createTempDirectory("ForeverGo").toFile()
         val before = "-- GENERATED\r\nForeverGoAppSettings = {\n\tstamp = 7,\n\theartbeat = 100,\n\tkeys = { heartbeat = 3 },\n}\n"

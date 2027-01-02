@@ -348,6 +348,8 @@ object TouchSession {
         }
     @Volatile var onAutoRunChanged: ((Boolean) -> Unit)? = null
     @Volatile var moveSteerEnabled = true
+    /** True while the 1.12 WASD stick holds a movement key; camera drags then use the right button (mouselook). */
+    @Volatile var stickMoving = false
 
     /** Touch layer is live: the sink exists and the HUD is the touch session's. */
     val attached get() = sink != null
@@ -419,6 +421,7 @@ object TouchSession {
         beacon = null
         ui = null
         autoRunning = false
+        stickMoving = false
         onAutoRunChanged = null
         mode = SessionMode.TOUCH
         virtualPad = false

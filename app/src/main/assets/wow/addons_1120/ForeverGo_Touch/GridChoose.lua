@@ -107,7 +107,10 @@ local function choose(item)
 	GE.Select(id or nil)
 end
 
-local function scrollTo(y) list:SetVerticalScroll(math.max(0, math.min(y, content:GetHeight() - list:GetHeight()))) end
+local function scrollTo(y)
+	if list.UpdateScrollChildRect then list:UpdateScrollChildRect() end
+	list:SetVerticalScroll(math.max(0, math.min(y, content:GetHeight() - list:GetHeight())))
+end
 
 local function build()
 	window = look.panel(GE.ui.layer, "ForeverywhereTouchGridChoose")

@@ -1779,14 +1779,9 @@ if not C_Spell then
 					return (usable and usable ~= 0) and true or false, (noMana and noMana ~= 0) and true or false
 				end
 			end
-			-- Vanilla 1.12.1 has no IsUsableSpell: use the native action slot's IsUsableAction (returns usable, noMana).
-			local slot = _fg_findActionSlot(id)
-			if slot and IsUsableAction then
-				local ok, u, nm = pcall(IsUsableAction, slot)
-				if ok and (u ~= nil or nm ~= nil) then
-					return (u and u ~= 0) and true or false, (nm and nm ~= 0) and true or false
-				end
-			end
+			-- Vanilla 1.12.1 has neither IsUsableSpell nor spell names on action slots (GetActionText returns macro text only):
+			-- matching a slot by icon alone mis-tints unrelated slot-free wheel spells, turning full-mana usable skills dark
+			-- blue / grey. Keep slot-free spell icons bright; native action buttons still tint via C_ActionBar.IsUsableAction.
 			return true, false
 		end,
 		IsSpellInRange = function(id, unit)
@@ -4084,4 +4079,75 @@ do
 	nf:RegisterEvent("PLAYER_LOGIN")
 	nf:RegisterEvent("ADDON_LOADED")
 	nf:SetScript("OnEvent", function() pcall(_G._fg_protectNineSlice) end)
+end
+
+-- Suppress pfQuest's floating quest tracker ("? [lvl] Quest (100%)" in the middle of the screen).
+-- pfQuest / pfQuest-turtle ship with the player's game data (not bundled by this app). Keep their world/minimap
+-- markers and database, and only hide the on-screen tracker window so it no longer covers the game. pfQuest loads
+-- after ForeverGo alphabetically, so catch its global `tracker` (pfQuestMapTracker) on ADDON_LOADED and for 2 s.
+do
+	local hooked = false
+	local function _fg_hidePfTracker()
+		if type(_G.pfQuest_config) == "table" then _G.pfQuest_config["showtracker"] = "0" end
+		local t = _G.tracker
+		if type(t) ~= "table" or (type(t.GetName) == "function" and t:GetName() ~= "pfQuestMapTracker") then
+			t = _G.pfQuestMapTracker
+		end
+		if type(t) ~= "table" or type(t.Hide) ~= "function" then return end
+		if not hooked and type(t.HookScript) == "function" then
+			hooked = true
+			t:HookScript("OnShow", function(self)
+				if type(_G.pfQuest_config) == "table" then _G.pfQuest_config["showtracker"] = "0" end
+				pcall(self.Hide, self)
+			end)
+		end
+		pcall(t.Hide, t)
+	end
+	local f = CreateFrame("Frame")
+	f:RegisterEvent("ADDON_LOADED")
+	f:RegisterEvent("PLAYER_ENTERING_WORLD")
+	f:RegisterEvent("PLAYER_LOGIN")
+	f:SetScript("OnEvent", _fg_hidePfTracker)
+	local elapsed, ticks = 0, 0
+	f:SetScript("OnUpdate", function()
+		if ticks >= 8 then f:SetScript("OnUpdate", nil); return end
+		elapsed = elapsed + (arg1 or 0)
+		if elapsed < 0.25 then return end
+		elapsed = 0
+		ticks = ticks + 1
+		_fg_hidePfTracker()
+	end)
+	_fg_hidePfTracker()
+end
+
+-- Adapt the bundled Bagnon (1.12.1 combined bags) to ForeverGo's touch docking. Bagnon's own files are never modified:
+-- give its frame the IsCombinedBagContainer predicate Bags.lua expects, and re-dock whenever Bagnon repositions or resizes.
+do
+	local hooked = {}
+	local function _fg_adaptBagnon()
+		local frame = _G.Bagnon
+		if type(frame) ~= "table" then return end
+		if type(frame.IsCombinedBagContainer) ~= "function" then
+			frame.IsCombinedBagContainer = function() return true end
+		end
+		for _, name in ipairs({ "BagnonFrame_Reposition", "BagnonFrame_TrimToSize", "BagnonFrame_Generate" }) do
+			local fn = _G[name]
+			if type(fn) == "function" and not hooked[name] then
+				hooked[name] = true
+				-- All three Bagnon hooks take a single frame argument (Lua 5.0 compatible: no vararg expression).
+				_G[name] = function(frame)
+					pcall(fn, frame)
+					if type(ForeverGoUI) == "table" and type(ForeverGoUI.LayoutBags) == "function" then
+						pcall(ForeverGoUI.LayoutBags)
+					end
+				end
+			end
+		end
+	end
+	local f = CreateFrame("Frame")
+	f:RegisterEvent("ADDON_LOADED")
+	f:RegisterEvent("PLAYER_LOGIN")
+	f:RegisterEvent("PLAYER_ENTERING_WORLD")
+	f:SetScript("OnEvent", _fg_adaptBagnon)
+	_fg_adaptBagnon()
 end

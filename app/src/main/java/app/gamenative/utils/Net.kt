@@ -70,6 +70,81 @@ object Net {
         }
     }
 
+    /**
+     * Parallel HTTP Range download for large release assets. GitHub's release CDN is single-stream slow from mainland
+     * China mobile/telecom, but aggregates several times the throughput across parallel byte ranges. Probes with a
+     * 1-byte Range first and falls back to [fetchFile] when the host/mirror does not support 206 Partial Content.
+     */
+    suspend fun fetchFileParallel(
+        url: String,
+        dest: File,
+        onProgress: (Float) -> Unit,
+        threads: Int = 8,
+    ) = withContext(Dispatchers.IO) {
+        val total = runCatching {
+            downloadHttp.newCall(Request.Builder().url(url).header("Range", "bytes=0-0").build()).execute().use { rsp ->
+                val range = rsp.header("Content-Range") ?: error("no Content-Range (HTTP ${rsp.code})")
+                check(rsp.code == 206) { "no 206 Partial Content (HTTP ${rsp.code})" }
+                check(rsp.header("Accept-Ranges")?.contains("bytes", ignoreCase = true) != false) { "Accept-Ranges missing" }
+                range.substringAfterLast('/').toLongOrNull()?.takeIf { it > 0 } ?: error("bad Content-Range: $range")
+            }
+        }.getOrNull()
+        if (total == null || total < 8L * 1024 * 1024) return@withContext fetchFile(url, dest, onProgress)
+
+        val count = threads.coerceIn(2, 12)
+        val chunk = (total + count - 1) / count
+        val ranges = (0 until count).mapNotNull { i ->
+            val from = i * chunk
+            if (from >= total) null else i to (from..minOf(from + chunk - 1, total - 1))
+        }
+        val tmp = File(dest.absolutePath + ".part")
+        val parts = ranges.map { (i, _) -> File(dest.absolutePath + ".part.$i") }
+        val done = java.util.concurrent.atomic.AtomicLong(0L)
+        val shownPermille = java.util.concurrent.atomic.AtomicLong(0L)
+        try {
+            kotlinx.coroutines.coroutineScope {
+                ranges.map { (i, byteRange) ->
+                    launch(Dispatchers.IO) {
+                        val req = Request.Builder().url(url)
+                            .header("Range", "bytes=${byteRange.first}-${byteRange.last}")
+                            .build()
+                        downloadHttp.newCall(req).execute().use { rsp ->
+                            check(rsp.code == 206) { "shard $i HTTP ${rsp.code}" }
+                            val body = rsp.body ?: error("empty shard $i")
+                            val part = parts[i]
+                            part.outputStream().use { out -> body.byteStream().copyTo(out, 16 * 1024) }
+                            val want = byteRange.last - byteRange.first + 1
+                            check(part.length() == want) { "short shard $i: ${part.length()} != $want" }
+                        }
+                        val permille = (done.addAndGet(byteRange.last - byteRange.first + 1) * 1000L / total).toInt().toLong()
+                        while (true) {
+                            val prev = shownPermille.get()
+                            if (permille <= prev || shownPermille.compareAndSet(prev, permille)) break
+                        }
+                        onProgress(shownPermille.get() / 1000f)
+                    }
+                }.joinAll()
+            }
+            tmp.outputStream().use { out -> parts.forEach { part -> part.inputStream().use { it.copyTo(out, 64 * 1024) } } }
+            check(tmp.length() == total) { "incomplete parallel download: ${tmp.length()} != $total" }
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+            }
+        } catch (e: CancellationException) {
+            parts.forEach { it.delete() }
+            tmp.delete()
+            throw e
+        } catch (e: Exception) {
+            parts.forEach { it.delete() }
+            tmp.delete()
+            throw e
+        } finally {
+            parts.forEach { it.delete() }
+            tmp.delete()
+        }
+    }
+
     /** Reports -1 at the start of each attempt until the total size is known. */
     suspend fun fetchFileWithFallback(
         fileName: String,

@@ -140,8 +140,9 @@ object TouchSettings {
 
     fun setStickDeadzone(context: Context, value: Float) = prefs(context).edit().putFloat(KEY_STICK_DEADZONE, value).apply()
 
-    // App-only gesture toggles kept out of TouchOption so enum-driven sync lists stay unchanged: world drags steer the character.
-    fun worldSteer(context: Context) = prefs(context).getBoolean("touch_worldSteer", true)
+    // App-only gesture toggles kept out of TouchOption so enum-driven sync lists stay unchanged.
+    // Idle world drags use the left button (turn camera); walking/auto-running holds the right button (mouselook + strafe).
+    fun worldSteer(context: Context) = prefs(context).getBoolean("touch_worldSteer", false)
     fun setWorldSteer(context: Context, on: Boolean) = prefs(context).edit().putBoolean("touch_worldSteer", on).apply()
 
     // Stick/auto-run holds shared RMB (mouselook + A/D strafe) and releases to left-click on stop.
