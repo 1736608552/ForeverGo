@@ -350,9 +350,9 @@ ns.Listen("FWT_CONTEXT", refresh)
 ns.Listen("INPUT_DEVICE_INTERFACE_TRANSITION", refresh)
 ns.Listen("GAME_PAD_CONNECTED", refresh)
 ns.Listen("GAME_PAD_DISCONNECTED", refresh)
-for event, kind in pairs(ALERT_KIND) do ns.Listen(event, function() raise(kind) end) end
+for event, kind in pairs(ALERT_KIND) do local event, kind = event, kind; ns.Listen(event, function() raise(kind) end) end
 -- Blizzard shows its movie frames on these same events, maybe after us: watch() reads them from the next frame.
-for _, event in ipairs({ "PLAY_MOVIE", "CINEMATIC_START", "STOP_MOVIE", "CINEMATIC_STOP" }) do
+for _, event in ipairs({ "PLAY_MOVIE", "CINEMATIC_START", "STOP_MOVIE", "CINEMATIC_STOP" }) do local _, event = _, event;
 	ns.Listen(event, function()
 		watching, watchElapsed = true, HOVER_TICK
 		refresh()

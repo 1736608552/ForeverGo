@@ -877,7 +877,7 @@ function Wheel.TurnParts(button)
 		button.Name, button.Border, button.CheckedTexture, button.SpellHighlightTexture, button.Flash, button.cooldown, button.chargeCooldown, button.lossOfControlCooldown)
 end
 
-for i = 1, SLOTS do
+for i = 1, SLOTS do local i = i;
 	-- Left button only (Slotless.Make): the overlay's hold is a right click (tooltip), which must not cast.
 	local button = ns.Slotless.Make("ForeverywhereTouchWheel" .. i, i <= INNER_SLOTS and inner or outer, function(_, entry) Wheel.SetEntry(Wheel.Ap(), i, entry) end, true)
 	button.fwtIndex = i
@@ -1025,7 +1025,7 @@ local function applyTarget(button, place, id)
 	RegisterStateDriver(button, "visibility", _fg_tshow and "show" or "hide")
 end
 
-for _, kind in ipairs({ "enemy", "friend", "clear" }) do
+for _, kind in ipairs({ "enemy", "friend", "clear" }) do local _, kind = _, kind;
 	local button = CreateFrame("Button", "ForeverywhereTouchWheelTarget" .. kind, ns.Secure, "SecureActionButtonTemplate")
 	ns.Slotless.Release(button)
 	button:SetAttribute("type", "macro")
@@ -1122,7 +1122,7 @@ ns.Listen("FWT_LAYOUT", function(id)
 end)
 
 -- On the header, not the inner row: the dots stay while a row folds away with no target.
-for p = 1, MAX_PAGES do
+for p = 1, MAX_PAGES do local p = p;
 	local dot = CreateFrame("Button", "ForeverywhereTouchWheelDot" .. p, header, "SecureHandlerClickTemplate")
 	dot:SetID(p)
 	dot:RegisterForClicks("LeftButtonUp")
@@ -1456,7 +1456,7 @@ end
 		Wheel.SelectPage(nextPage)
 		return true
 	end
-	for _, button in ipairs(buttons) do
+	for _, button in ipairs(buttons) do local _, button = _, button;
 		button:HookScript("OnMouseDown", function(self, btn)
 			if btn == "LeftButton" then
 				local x, y = cursorPos()

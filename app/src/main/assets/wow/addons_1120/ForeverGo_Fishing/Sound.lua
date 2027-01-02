@@ -30,7 +30,7 @@ local function set(want)
 
 	on = want
 	if on then
-		for _, name in ipairs(QUIET) do hold(name, function(own) return own * DOWN end) end
+		for _, name in ipairs(QUIET) do local _, name = _, name; hold(name, function(own) return own * DOWN end) end
 		hold(SPLASH, function() return 1 end)
 	else
 		for _, name in ipairs({ SPLASH, unpack(QUIET) }) do if held[name] then release(name) end end

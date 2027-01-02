@@ -2378,7 +2378,163 @@ end)
         )
         if old_hook in text:
             text = text.replace(old_hook, new_hook, 1)
+    # 16. v24 post-pass: Bug 1 white-cog rail crash + lfg entry, Bug 2 interact target/macro protection and quest
+    #     stepping on 1.12.1, and fishing reel key routed through the Lua interact proxy. Applied last so it overrides
+    #     the earlier 10a/10b/15e patches and reproduces the hand-tested addons_1120 files exactly.
+    if addon_name == "ForeverGo_Touch" and 'local PANELS = {' in text:
+        for _old, _new in [
+            ('-- LFT & PvP buttons live directly underneath the Minimap (Hud.lua) for 1-tap access.\n', '-- LFT & PvP buttons live directly underneath the Minimap (Hud.lua) for 1-tap access.\n\t{ id = "lfg", frame = "LFG", name = "组队", icon = [[Interface\\Icons\\INV_Misc_GroupNeedMore]], names = { "LFTMicroButton", "DFRLLFTMicroButton", "LFGMicroButton" } },\n'),
+            ('local LABELS = { forevergo = "触控设置", quickoptions = "快捷选项", fishing = "钓鱼", character = "角色", spellbook = "法术书", professions = "专业技能", talents = "天赋", map = "世界地图", quest = "任务日志", social = "社交", gamemenu = "系统菜单" }\n', 'local LABELS = { forevergo = "触控设置", quickoptions = "快捷选项", fishing = "钓鱼", character = "角色", spellbook = "法术书", professions = "专业技能", talents = "天赋", map = "世界地图", quest = "任务日志", social = "社交", lfg = "组队查找", gamemenu = "系统菜单" }\n'),
+            ('\t\tif not EXTRAS[id] or exists(spec.names) then\n', '\t\tif not spec then\n\t\t\tif railEntries[id] then railEntries[id]:Hide() end\n\t\telseif not EXTRAS[id] or exists(spec.names) then\n'),
+        ]:
+            if _old in text and _old != _new:
+                text = text.replace(_old, _new, 1)
+            elif _new not in text:
+                raise RuntimeError('v24 patch 16 anchor missing in ForeverGo_Touch/Buttons.lua: ' + _old[:60])
+    if addon_name == "ForeverGo_Touch" and 'function Context.QuestStep()' in text:
+        for _old, _new in [
+            ('local handled, npc = {}, nil\n', 'local handled, npc, lastPickedKey, lastPickedAt = {}, nil, nil, 0\n'),
+            ('\tlocal guid = read(UnitGUID, "npc") or read(UnitGUID, "questnpc")\n', '\tlocal guid = read(UnitGUID, "npc") or read(UnitGUID, "questnpc")\n\tif not guid and UnitName then\n\t\tlocal ok, un = pcall(UnitName, "npc")\n\t\tif ok and un then guid = "name:" .. tostring(un) end\n\tend\n'),
+            ('\t\tlocal id = select(5, GetAvailableQuestInfo(i)) or i\n\t\tif not (id and handled[id]) then return step("quest", AVAILABLE, { select = SelectAvailableQuest, value = i }) end\n\tend\n\tfor i = 1, GetNumActiveQuests() do\n\t\tlocal title, complete = GetActiveTitle(i)\n\t\tlocal aid = GetActiveQuestID and GetActiveQuestID(i)\n\t\tif not aid or aid == 0 then aid = title or i end\n\t\tif complete and handled[aid] ~= "turned" then return step("quest", ACTIVE, { select = SelectActiveQuest, value = i }) end\n', '\t\t-- WoW 1.12.1 uses GetAvailableTitle(index) (no questID return); deduplicate by title.\n\t\tlocal title\n\t\tif GetAvailableTitle then title = GetAvailableTitle(i)\n\t\telseif GetAvailableQuestInfo then title = GetAvailableQuestInfo(i) end\n\t\tlocal key = title or i\n\t\tif not handled[key] then return step("quest", AVAILABLE, { select = SelectAvailableQuest, value = i, titleKey = key }) end\n\tend\n\tfor i = 1, GetNumActiveQuests() do\n\t\tlocal title, complete = GetActiveTitle(i)\n\t\tlocal aid = (GetActiveQuestID and GetActiveQuestID(i)) or nil\n\t\tlocal key = (aid and aid ~= 0 and aid) or title or i\n\t\tif complete and handled[key] ~= "turned" and handled[title or i] ~= "turned" then\n\t\t\treturn step("quest", ACTIVE, { select = SelectActiveQuest, value = i, titleKey = title or key })\n\t\tend\n'),
+            ('\t\tif not handled[quest.questID] then return step("quest", AVAILABLE, { select = C_GossipInfo.SelectAvailableQuest, value = quest.questID }) end\n\tend\n\tfor _, quest in ipairs(C_GossipInfo.GetActiveQuests() or {}) do\n\t\tif quest.isComplete and handled[quest.questID] ~= "turned" then\n\t\t\treturn step("quest", ACTIVE, { select = C_GossipInfo.SelectActiveQuest, value = quest.questID })\n', '\t\tlocal key = quest.title or quest.questID\n\t\tif not handled[key] and not handled[quest.questID] then\n\t\t\treturn step("quest", AVAILABLE, { select = C_GossipInfo.SelectAvailableQuest, value = quest.index or quest.questID, titleKey = key })\n\t\tend\n\tend\n\tfor _, quest in ipairs(C_GossipInfo.GetActiveQuests() or {}) do\n\t\tlocal key = quest.title or quest.questID\n\t\tif quest.isComplete and handled[key] ~= "turned" and handled[quest.questID] ~= "turned" then\n\t\t\treturn step("quest", ACTIVE, { select = C_GossipInfo.SelectActiveQuest, value = quest.index or quest.questID, titleKey = key })\n'),
+            ('ns.Listen("QUEST_ACCEPTED", function(a, b) handled[b or a] = "accepted"; paintNext() end)\nns.Listen("QUEST_TURNED_IN", function(id) handled[id] = "turned"; paintNext() end)\n', 'ns.Listen("QUEST_ACCEPTED", function(a, b)\n\tif lastPickedKey and ((GetTime and GetTime() or 0) - lastPickedAt) < 60 then handled[lastPickedKey] = "accepted" end\n\tif type(a) == "string" then handled[a] = "accepted" end\n\tif type(b) == "string" or type(b) == "number" then handled[b] = "accepted" end\n\tpaintNext()\nend)\nns.Listen("QUEST_TURNED_IN", function(a, b)\n\tif lastPickedKey and ((GetTime and GetTime() or 0) - lastPickedAt) < 60 then handled[lastPickedKey] = "turned" end\n\tif type(a) == "string" or type(a) == "number" then handled[a] = "turned" end\n\tif type(b) == "string" or type(b) == "number" then handled[b] = "turned" end\n\tpaintNext()\nend)\n'),
+            ('\t\tif InCombatLockdown() or not Context.QuestStep() then return end\n', '\t\tif InCombatLockdown() then return end\n\t\t-- For interact as well as quest steps: clear the attack/target macro so tapping the Loot/Interact icon never swings\n\t\t-- the weapon or re-targets an enemy underneath the cursor.\n\t\tif not (Context.QuestStep() or kind == "interact") then return end\n'),
+            ('\t\tif down or mouse ~= "LeftButton" then return end\n', '\t\tif down or (mouse and mouse ~= "LeftButton") then return end\n\n\t\tif kind == "interact" and not Context.QuestStep() then\n\t\t\tif _fg_performInteract then _fg_performInteract() end\n\t\t\tpaintNext()\n\t\t\treturn\n\t\tend\n'),
+            ('\t\tif s.select then s.select(s.value)\n', '\t\tif s.select then\n\t\t\tif s.titleKey then lastPickedKey, lastPickedAt = s.titleKey, (GetTime and GetTime() or 0) end\n\t\t\ts.select(s.value)\n'),
+        ]:
+            if _old in text and _old != _new:
+                text = text.replace(_old, _new, 1)
+            elif _new not in text:
+                raise RuntimeError('v24 patch 16 anchor missing in ForeverGo_Touch/Context.lua: ' + _old[:60])
+    if addon_name == "ForeverGo_Fishing" and 'local function feel(line)' in text:
+        for _old, _new in [
+            ('\tif SetBinding then pcall(SetBinding, KEY, line == "fish" and "CLICK ForeverGoFishingKey" or "INTERACTTARGET") end\n', '\tif line == "fish" then\n\t\tif SetBinding then pcall(SetBinding, KEY, "CLICK ForeverGoFishingKey") end\n\telseif _fg_setInteractBindingKey then\n\t\t_fg_setInteractBindingKey(KEY)\n\telseif SetBinding then\n\t\tpcall(SetBinding, KEY, "INTERACTTARGET")\n\tend\n'),
+        ]:
+            if _old in text and _old != _new:
+                text = text.replace(_old, _new, 1)
+            elif _new not in text:
+                raise RuntimeError('v24 patch 16 anchor missing in ForeverGo_Fishing/Button.lua: ' + _old[:60])
+
+    # 17. Lua 5.0 reuses one loop-control variable for all closures of a for loop and nils it at loop exit,
+    #     unlike Lua 5.1 per-iteration closure upvalues. Shadow loop vars per iteration when body builds closures.
+    text, _ = shadow_for_loop_vars(text)
     return text
+
+
+
+# --- Lua 5.0 closure capture fix for for-loop variables ---
+KEYWORDS = {"and","break","do","else","elseif","end","false","for","function","if","in","local","nil","not","or","repeat","return","then","true","until","while"}
+
+def shadow_for_loop_vars(code):
+    toks = [(i, k, t) for i, (k, t) in enumerate(tokenize(code)) if k not in ("ws", "cmt")]
+    # positions in raw char offsets for insertion: find char offset of each token by re-tokenizing with tracking?
+    # Simpler: rebuild string from original tokenize stream with insertion indices into token stream.
+    raw_toks = list(tokenize(code))
+    # map significant index -> raw index
+    sig_raw = []
+    for ri, (k, t) in enumerate(raw_toks):
+        if k not in ("ws", "cmt"):
+            sig_raw.append(ri)
+    n = len(sig_raw)
+    def txt(si): return raw_toks[sig_raw[si]][1]
+    def kind(si): return raw_toks[sig_raw[si]][0]
+    insert_after_raw = {}  # raw token index -> text to insert right after it
+
+    si = 0
+    while si < n:
+        if kind(si) == "id" and txt(si) == "for":
+            # gather loop var names
+            j = si + 1
+            vars_ = []
+            ok_head = True
+            while j < n:
+                if kind(j) == "id" and txt(j) not in KEYWORDS:
+                    vars_.append(txt(j))
+                    j += 1
+                    if j < n and kind(j) == "op" and txt(j) == ",":
+                        j += 1
+                        continue
+                    break
+                else:
+                    ok_head = False
+                    break
+            if not ok_head or not vars_ or j >= n:
+                si += 1
+                continue
+            tj = txt(j)
+            if not ((kind(j) == "id" and tj == "in") or (kind(j) == "op" and tj == "=")):
+                si += 1
+                continue
+            # find matching 'do' before body (scan forward tracking parens/braces, until 'do' keyword at depth 0 of parens)
+            k = j + 1
+            depth_paren = 0
+            do_si = None
+            while k < n:
+                t = txt(k)
+                if kind(k) in ("str", "cmt"): k += 1; continue
+                if t in ("(", "[", "{"): depth_paren += 1
+                elif t in (")", "]", "}"): depth_paren -= 1
+                elif kind(k) == "id" and t == "do" and depth_paren == 0:
+                    do_si = k; break
+                elif kind(k) == "id" and t in ("function", "then"):
+                    # expression list shouldn't have bare function without parens usually, but track as paren-like?
+                    depth_paren += 1
+                elif kind(k) == "id" and t == "end" and depth_paren > 0:
+                    depth_paren -= 1
+                k += 1
+            if do_si is None:
+                si += 1; continue
+            # find matching end using block stack machine (seed with outer loop's own 'do' block)
+            stack = ["outer_do"]
+            e_si = None
+            m = do_si + 1
+            has_fn = False
+            while m < n:
+                t = txt(m)
+                kd = kind(m)
+                if kd == "id":
+                    if t == "function":
+                        stack.append("fn"); has_fn = True
+                    elif t == "if":
+                        stack.append("if")
+                    elif t == "then":
+                        if not stack or stack[-1] != "if":
+                            stack.append("then")
+                    elif t == "elseif":
+                        # stack top should be 'if'; keep it
+                        pass
+                    elif t in ("for", "while"):
+                        stack.append("loop_head")
+                    elif t == "do":
+                        if stack and stack[-1] == "loop_head":
+                            stack.pop()
+                        stack.append("do")
+                    elif t == "end":
+                        if stack: stack.pop()
+                        if not stack:
+                            e_si = m; break
+                m += 1
+            if has_fn and e_si is not None:
+                # check if loop var is referenced inside body (optional, safe to shadow anyway when has_fn)
+                # idempotency: skip if first significant token after 'do' already shadows first var
+                first_local = (do_si + 1 < n and txt(do_si + 1) == "local" and do_si + 2 < n and txt(do_si + 2) == vars_[0])
+                if not first_local:
+                    decl = " local " + ", ".join(vars_) + " = " + ", ".join(vars_) + ";"
+                    r_idx = sig_raw[do_si]
+                    insert_after_raw[r_idx] = insert_after_raw.get(r_idx, "") + decl
+            si = do_si + 1
+            continue
+        si += 1
+
+    if not insert_after_raw:
+        return code, 0
+    out = []
+    for ri, (k, t) in enumerate(raw_toks):
+        out.append(t)
+        if ri in insert_after_raw:
+            out.append(insert_after_raw[ri])
+    return "".join(out), len(insert_after_raw)
+
 
 
 def main():

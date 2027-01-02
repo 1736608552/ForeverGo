@@ -212,7 +212,7 @@ ns.Listen("FWT_TURN", function()
 	log((ns.Fishing() and "leaving" or "entering") .. (InCombatLockdown() and ", in combat: the buttons follow after it" or ""))
 	record()
 end)
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
+for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do local _, event = _, event;
 	ns.Listen(event, function() ns.AfterCombat("fishing", sync) end)
 end
 -- The buttons can only be written down now, and may have to come back before the fight ends.

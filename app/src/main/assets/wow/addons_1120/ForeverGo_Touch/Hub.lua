@@ -279,7 +279,7 @@ local function choice(page, key, label, ids, names, opts)
 	row.desc:SetPoint("TOPRIGHT", -8, 0)
 	row.buttons = {}
 	local w = (ROW_W - (_fg_len(ids) - 1) * GAP) / _fg_len(ids)
-	for i, id in ipairs(ids) do
+	for i, id in ipairs(ids) do local i, id = i, id;
 		local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
 		button:SetSize(w, BTN)
 		button:SetPoint("TOPLEFT", (i - 1) * (w + GAP), -top)
@@ -497,7 +497,7 @@ local function layoutTabs()
 	column:ClearAllPoints()
 	column:SetSize(TAB_W, pitch * _fg_len(list))
 	column:SetPoint("TOPLEFT", hub, "TOPRIGHT", 0, -TAB_TOP)
-	for i, page in ipairs(list) do
+	for i, page in ipairs(list) do local i, page = i, page;
 		local tab = tabs[i]
 		if not tab then
 			tab = CreateFrame("Button", nil, column)
@@ -623,7 +623,7 @@ function Hub.Refresh()
 	paintBar()
 end
 
-for i, p in ipairs(PLACEHOLDERS) do
+for i, p in ipairs(PLACEHOLDERS) do local i, p = i, p;
 	Hub.AddPage(p[1], { title = p[2], order = i * 10, build = function(_, ui) ui.Info("This page comes in a later ForeverGo update.") end })
 end
 

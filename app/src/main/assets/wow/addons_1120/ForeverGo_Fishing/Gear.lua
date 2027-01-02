@@ -414,4 +414,4 @@ ns.Listen("PLAYER_ENTERING_WORLD", function()
 	tidy()
 	ns.AfterCombat("fishing:ask", ask)
 end)
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED" }) do ns.Listen(event, function() ns.AfterCombat("fishing:ask", ask) end) end
+for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED" }) do local _, event = _, event; ns.Listen(event, function() ns.AfterCombat("fishing:ask", ask) end) end

@@ -25,6 +25,6 @@ local function learn()
 	button:SetAttribute("macrotext", spell and "/stopcasting\n/cast " .. spell or nil)
 	RegisterStateDriver(button, "visibility", spell and string.format(("[channeling:%s] show; hide"), spell) or "hide")
 end
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "SPELLS_CHANGED" }) do
+for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "SPELLS_CHANGED" }) do local _, event = _, event;
 	ns.Listen(event, function() ns.AfterCombat("fishing:again", learn) end)
 end

@@ -142,7 +142,7 @@ local function changed()
 end
 
 -- Slot-free (Slotless.lua): attributes from the entry, never an action slot. A native drop on one stores it here.
-for i = 1, MAX_QUICK do
+for i = 1, MAX_QUICK do local i = i;
 	local button = ns.Slotless.Make("ForeverywhereTouchQuick" .. i, quickHeader, function(_, entry) api.SetQuick(i, entry) end)
 	button.fgQuick = i
 	button:Hide()
@@ -328,7 +328,7 @@ end
 
 ns.Listen("FWT_READY", function()
 	local list = quickList()
-	for i = 1, quickCount() do
+	for i = 1, quickCount() do local i = i;
 		registerQuick(i)
 		ns.AfterCombat("quick:set" .. i, function() ns.Slotless.Set(quick[i], list[i]) end)
 	end
@@ -709,6 +709,7 @@ local PANELS = {
 	{ id = "quest", frame = "Quest", name = "任务日志", icon = [[Interface\Icons\INV_Letter_15]], names = { "QuestLogMicroButton" } },
 	{ id = "social", frame = "Social", name = "社交", icon = [[Interface\Icons\INV_Letter_05]], names = { "SocialsMicroButton", "QuickJoinToastButton", "GuildMicroButton" } },
 -- LFT & PvP buttons live directly underneath the Minimap (Hud.lua) for 1-tap access.
+	{ id = "lfg", frame = "LFG", name = "组队", icon = [[Interface\Icons\INV_Misc_GroupNeedMore]], names = { "LFTMicroButton", "DFRLLFTMicroButton", "LFGMicroButton" } },
 	{ id = "gamemenu", frame = "GameMenu", name = "Game Menu", icon = [[Interface\Icons\INV_Misc_Note_01]], names = { "ForeverGoGameMenu" } },
 }
 
@@ -773,7 +774,7 @@ local specs = { forevergo = FOREVERGO, quickoptions = QUICK_OPTIONS, fishing = n
 for id, spec in pairs(EXTRAS) do specs[id] = spec end
 local NO_BINDING = { forevergo = true, quickoptions = true, fishing = true, spellbook = true }
 for i = 1, _fg_len(PANELS) do specs[PANELS[i].id] = PANELS[i] end
-local LABELS = { forevergo = "触控设置", quickoptions = "快捷选项", fishing = "钓鱼", character = "角色", spellbook = "法术书", professions = "专业技能", talents = "天赋", map = "世界地图", quest = "任务日志", social = "社交", gamemenu = "系统菜单" }
+local LABELS = { forevergo = "触控设置", quickoptions = "快捷选项", fishing = "钓鱼", character = "角色", spellbook = "法术书", professions = "专业技能", talents = "天赋", map = "世界地图", quest = "任务日志", social = "社交", lfg = "组队查找", gamemenu = "系统菜单" }
 -- dp. top = distance under the top safe edge, bottom = distance over the cog, label = room for the names left of the slot,
 -- slop = drag distance that turns a tap into a scroll, bar = scrollbar width, minThumb = its shortest thumb, edge = how near the
 -- column's ends a dragged entry scrolls it, speed = dp a second right at the end.
@@ -1103,7 +1104,7 @@ rail:SetScript("OnShow", function()
 
 	_fg_slideT = 0
 	_fg_railDown = false
-	for _, b in pairs(railEntries) do
+	for _, b in pairs(railEntries) do local _, b = _, b;
 		if b and not b.__fg_sw then
 			b.__fg_sw = 1
 			b:HookScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then _fg_railDown = true end end)
@@ -1219,7 +1220,9 @@ local function layoutRail()
 	shownIds = {}
 	for _, id in ipairs(railOrder()) do
 		local spec = specs[id]
-		if not EXTRAS[id] or exists(spec.names) then
+		if not spec then
+			if railEntries[id] then railEntries[id]:Hide() end
+		elseif not EXTRAS[id] or exists(spec.names) then
 			railEntries[id] = railEntries[id] or makeEntry(spec)
 			-- On 1.12.1 rail buttons call Toggle* directly inside OnClick; clear secure attrs to prevent OPEN->CLOSE double-toggle.
 			if railEntries[id] then railEntries[id]:SetAttribute("type", nil); railEntries[id]:SetAttribute("clickbutton", nil); railEntries[id]:SetAttribute("macrotext", nil) end
@@ -1495,7 +1498,7 @@ local function keyDefault(entry)
 end
 
 local appKeys = ns.app and ns.app.keys
-for _, entry in ipairs(type(appKeys) == "table" and appKeys or {}) do
+for _, entry in ipairs(type(appKeys) == "table" and appKeys or {}) do local _, entry = _, entry;
 	local name, size = KEY_NAMES[entry.key], tonumber(entry.size)
 	if name and size and type(entry.point) == "string" then
 		local holder = CreateFrame("Frame", "ForeverywhereTouchKey" .. entry.key, ns.Secure)
@@ -1636,7 +1639,7 @@ stanceRoot:SetSize(1, 1)
 local stance = {}
 api.stance, api.stanceRoot = stance, stanceRoot
 
-for i = 1, STANCE.max do
+for i = 1, STANCE.max do local i = i;
 	local button = CreateFrame("Button", "ForeverywhereTouchStance" .. i, stanceRoot, "SecureActionButtonTemplate")
 	onRelease(button)
 	button:SetAttribute("type", "spell")
@@ -1724,7 +1727,7 @@ ns.Element({
 	default = api.stanceDefault(), apply = applyStance, option = { place = "vertical", label = "Vertical layout" },
 })
 
-for _, event in ipairs({ "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED" }) do ns.Listen(event, function() ns.Fire("FWT_LAYOUT", "stance") end) end
+for _, event in ipairs({ "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED" }) do local _, event = _, event; ns.Listen(event, function() ns.Fire("FWT_LAYOUT", "stance") end) end
 for _, event in ipairs({ "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_COOLDOWN", "UPDATE_SHAPESHIFT_USABLE", "ACTIONBAR_UPDATE_COOLDOWN" }) do ns.Listen(event, paintStance) end
 
 -- Per-button actions -------------------------------------------------------------------------------------------------------
@@ -1782,7 +1785,7 @@ local function applyAction(id)
 	ns.Fire("FWT_LAYOUT", id)
 end
 
-for id, button in pairs(CUSTOM) do button:HookScript("PostClick", function() ns.Slotless.TellGone(button, buttonConfig()[id]) end) end
+for id, button in pairs(CUSTOM) do local id, button = id, button; button:HookScript("PostClick", function() ns.Slotless.TellGone(button, buttonConfig()[id]) end) end
 
 -- cfg nil puts the button's own action back.
 function api.SetButtonAction(id, cfg)
@@ -1796,7 +1799,7 @@ function api.SetButtonAction(id, cfg)
 end
 
 ns.Listen("FWT_READY", function()
-	for id in pairs(CUSTOM) do ns.AfterCombat("button:action:" .. id, function() applyAction(id) end) end
+	for id in pairs(CUSTOM) do local id = id; ns.AfterCombat("button:action:" .. id, function() applyAction(id) end) end
 end)
 
 ns.Listen("FWT_MACROS", function()

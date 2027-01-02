@@ -148,7 +148,7 @@ local function sync()
 	mark(false)
 end
 for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "UPDATE_CHAT_WINDOWS" }) do ns.Listen(event, sync) end
-for _, event in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER" }) do
+for _, event in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER" }) do local _, event = _, event;
 	ns.Listen(event, function()
 		if not taken then return end
 

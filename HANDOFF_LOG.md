@@ -144,4 +144,12 @@
   - 构建期语法校验由 `luac5.4 -p` 升级为真实 Lua 5.0.3 `luac5.0 -p`（与 1.12.1 客户端一致），避免 5.4 放过 5.0 非法语法导致真机加载失败。
   - `Compat1120.lua`：删除 1.12.1 无效的 `SetCVar("scriptMemory", "0")`（pcall 静默吞掉，无法解除 48 MB 上限）。
   - 验证：55 个 Lua 文件全量 `luac 5.0.3 -p` 通过；workflow YAML 解析通过；本地打包 `ForeverGo-addon-addon-v22.zip`（87 files，408 KB）。
+  - **发布完成（2027-01-02 07:16 GMT+8）**：`feat/turtle-1181` 与 tag `addon-v21`/`addon-v22` 已推送；Actions `Build Addon 1120 Zip` 对两版均 success，Release 资产齐全。`ForeverGo-FULL-UI-addon-v22.zip` 34,052,646 B（仅 7 个顶层目录，较 v21 的 72 MB 减半），`ForeverGo-addon-addon-v22.zip` 417,228 B。下载后已复核 FULL-UI 内容与 ForeverGo Lua 的 `luac 5.0.3 -p`。
 
+  - **addon-v24（2027-01-02，技能轮盘原版对照补齐 + 白齿轮/中立怪齿轮两 bug + 底层闭包/属性镜像根因）**：
+    - `Compat1120.lua`：原生 `SetAttribute`/`GetAttribute` 始终镜像到 `__fg_attrs`（此前原生方法已存在导致安全槽属性读空、所有轮盘槽点击无反应）；宏执行改用 `GetMacroInfo` 第 3 返回值（body）与 `_fg_evalCondGroup`（支持 `nodead`、先解析 `@unit` 再做 help/harm 判断），`/cast` 数字槽转 `名称(等级 N)` 并经 `_fg_castByName` 处理光标引导态；`_fg_performInteract` 统一交互闭环（LootSlot 全拾取 → InteractUnit → InteractNearest(1) → UnitXP interact → TurnOrAction 兜底），`CTRL-SHIFT-F1` 绑到 `CLICK ForeverGoInteractProxy:LeftButton` 代理按钮并提供 `/fginteract status`；`C_GossipInfo` 改为增量合并且修正 5/4 元组解析；`C_Item.DoesItemExistByID`、`SetItemByID`、`C_EditMode.GetLayouts`（补 `activeLayout=1`）、专业钓鱼页签等修正。
+    - `Context.lua`：中立可攻击野兽/Critter/Beast 不再判为 `interact`（配合 Compat 的 `UnitIsInteractable`/`UnitHasLootInteraction` 排除条件）；`kind=="interact"` 点击主按钮清攻击宏并调用 `_fg_performInteract` 一次；gossip/任务问候按标题去重，`QUEST_ACCEPTED`/`QUEST_TURNED_IN` 后自动推进下一步；`syncNpc` 无 `UnitGUID` 时用 NPC 名字回退。
+    - `Buttons.lua`：白齿轮展开侧栏跳过 `spec` 为 nil 的 id（如 `achievements`）不再崩 `Buttons.lua:1147`，恢复 `lfg`（组队查找）项。
+    - `Fishing/Button.lua`：鱼线/收竿与交互键绑定优先走 `_fg_setInteractBindingKey`。
+    - `tools/port_addons_1120.py`：step 16 固化以上 Touch/Fishing 手改；新增 step 17 `shadow_for_loop_vars`（修复 Lua 5.0 `for` 循环变量跨轮共享且循环后变 `nil` 导致的闭包捕获 nil，修复目标按钮 `apply`、背包/坐骑/玩具/等级列表 pick、Beacon 提醒类型回调等），块栈以 `outer_do` 种子初始化避免内层 `if ... end` 提前截断；`Compat1120.lua` 内 1 处纹理 getter 循环闭包亦手动同步遮蔽。
+    - 验证：55 个 Lua 文件 `luac 5.0.3 -p` 全过；Lua 5.0.3 全插件模拟器 44/44 断言通过、0 加载错误、0 `error skipped` 日志（此前 `Wheel.lua:1048`、`Hud.lua:1683` 报错均消失）。工作流 release body 更新为 v24 说明。

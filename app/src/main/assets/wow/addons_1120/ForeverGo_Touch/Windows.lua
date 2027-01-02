@@ -115,7 +115,7 @@ local function closeButtonOf(frame, name)
 	if ok and isButton(button) then return button end
 	if not frame.GetChildren then return end
 
-	for _, child in ipairs({ frame:GetChildren() }) do
+	for _, child in ipairs({ frame:GetChildren() }) do local _, child = _, child;
 		local ok, childName = pcall(function() return child:GetName() end)
 		if ok and type(childName) == "string" and string.find(childName, "CloseButton$") and isButton(child) then return child end
 	end
@@ -212,7 +212,7 @@ local function expandHits(entry)
 		local ok, children = pcall(function() return { frame:GetChildren() } end)
 		if not ok then return end
 
-		for _, child in ipairs(children) do
+		for _, child in ipairs(children) do local _, child = _, child;
 			local named = pcall(function() return child:GetName() end)
 			if named then
 				safe(applyHit, entry, root, child)
@@ -276,7 +276,7 @@ local function unionWidth(name, w)
 	if not (ns.On("winSideFit") and frame.GetChildren) then return w end
 
 	local left, union = num(frame:GetLeft()), w
-	for _, child in ipairs({ frame:GetChildren() }) do
+	for _, child in ipairs({ frame:GetChildren() }) do local _, child = _, child;
 		local ok, right = pcall(function()
 			return child.GetRight and child:IsShown() and not SIDE_HIDE[child:GetName() or ""] and num(child:GetRight())
 		end)
@@ -293,7 +293,7 @@ local function unionHeight(name, h)
 	if not (frame.GetChildren and frame.GetTop) then return h end
 
 	local top, union = num(frame:GetTop()), h
-	for _, child in ipairs({ frame:GetChildren() }) do
+	for _, child in ipairs({ frame:GetChildren() }) do local _, child = _, child;
 		local ok, bottom = pcall(function()
 			local kind = child:GetObjectType()
 			return (kind == "Button" or kind == "CheckButton") and child:IsShown() and num(child:GetBottom())

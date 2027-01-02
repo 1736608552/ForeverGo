@@ -63,7 +63,7 @@ local function paint()
 	for i = _fg_len(items) + 1, _fg_len(cells) do cells[i]:Hide() end
 	content:SetHeight(math.max(1, math.ceil(_fg_len(items) / COLS) * dp(CELL)))
 	list:SetVerticalScroll(0)
-	for i, p in ipairs(pages) do
+	for i, p in ipairs(pages) do local i, p = i, p;
 		local tab = tabs[i]
 		if not tab then
 			tab = look.button(window, "", function() current = tab.page paint() end, TAB)

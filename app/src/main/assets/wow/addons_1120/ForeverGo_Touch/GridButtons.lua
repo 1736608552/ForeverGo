@@ -93,7 +93,7 @@ travel:SetAllPoints(UIParent)
 header:SetFrameRef("travel", travel)
 Bar.header = header
 
-for i = 1, BUTTONS do
+for i = 1, BUTTONS do local i = i;
 	local button = ns.Slotless.Make("ForeverywhereTouchGrid" .. i, header, function(_, entry) Bar.SetEntry(Bar.Ap(), i, entry) end, true)
 	button.fwtIndex = i
 	button:SetAttribute("fgindex", i)

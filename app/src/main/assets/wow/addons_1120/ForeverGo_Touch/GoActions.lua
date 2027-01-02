@@ -141,7 +141,7 @@ local function mendGameMenu()
 
 	EditMacro(index, nil, nil, "/click ForeverGoGameMenu")
 end
-for _, event in ipairs({ "UPDATE_MACROS", "PLAYER_ENTERING_WORLD" }) do
+for _, event in ipairs({ "UPDATE_MACROS", "PLAYER_ENTERING_WORLD" }) do local _, event = _, event;
 	ns.Listen(event, function() ns.AfterCombat("goactions:gamemenu", mendGameMenu) end)
 end
 
@@ -487,7 +487,7 @@ function api.RefreshQuestItem() setItem(questItem, api.QuestItemID()) end
 
 -- A press out of combat rescans first (the PreClick runs before the item is used), then says so when there is none.
 local NONE = { heal = T.NO_HEAL, mana = T.NO_MANA, grenade = T.NO_GRENADE, bandage = T.NO_BANDAGE }
-for kind, button in pairs(items) do
+for kind, button in pairs(items) do local kind, button = kind, button;
 	button:SetScript("PreClick", function(self, _, down)
 		if down or InCombatLockdown() then return end
 

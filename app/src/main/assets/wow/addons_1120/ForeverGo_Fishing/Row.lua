@@ -106,7 +106,7 @@ local function sync()
 	end
 	root:SetShown(ns.Fishing() and ns.Session())
 end
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "FWT_QUICK", "PLAYER_ENTERING_WORLD" }) do
+for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "FWT_QUICK", "PLAYER_ENTERING_WORLD" }) do local _, event = _, event;
 	ns.Listen(event, function() ns.AfterCombat("fishing:row", sync) end)
 end
 -- Behind an open window as faint as the rest of the HUD (Windows.lua).

@@ -183,8 +183,8 @@ function api.Spells()
 		local rank = tonumber(sub and string.match(sub, "(%d+)"))
 		if rank then entry.ranks[_fg_len(entry.ranks) + 1] = { id = s.id, rank = rank } end
 	end
-	for _, list in pairs(lists) do
-		for _, entry in ipairs(list) do
+	for _, list in pairs(lists) do local _, list = _, list;
+		for _, entry in ipairs(list) do local _, entry = _, entry;
 			table.sort(entry.ranks, function(a, b) return a.rank < b.rank end)
 			if _fg_len(entry.ranks) == 0 then entry.ranks = nil end
 			if entry.ranks then entry.spell = entry.ranks[_fg_len(entry.ranks)].id end
@@ -231,7 +231,7 @@ function api.Items()
 
 	local itemSpell = (C_Item and C_Item.GetItemSpell) or GetItemSpell
 	local pickItem = (C_Item and C_Item.PickupItem) or PickupItem
-	for i, slot in ipairs(itemSpell and TRINKETS or {}) do
+	for i, slot in ipairs(itemSpell and TRINKETS or {}) do local i, slot = i, slot;
 		local id = GetInventoryItemID and GetInventoryItemID("player", slot)
 		if id and itemSpell(id) then
 			local label = (_G.INVTYPE_TRINKET or "Trinket") .. " " .. i
@@ -240,8 +240,8 @@ function api.Items()
 			list[_fg_len(list) + 1] = { key = "worn:" .. slot, name = name, icon = GetInventoryItemTexture("player", slot), worn = slot, item = id, section = label, sub = label, pick = function() pickItem(id) end }
 		end
 	end
-	for bag = 0, _G.NUM_BAG_SLOTS or 4 do
-		for slot = 1, bags.GetContainerNumSlots(bag) or 0 do
+	for bag = 0, _G.NUM_BAG_SLOTS or 4 do local bag = bag;
+		for slot = 1, bags.GetContainerNumSlots(bag) or 0 do local slot = slot;
 			local info = bags.GetContainerItemInfo(bag, slot)
 			local id = info and info.itemID
 			if id and byId[id] then byId[id].count = byId[id].count + (info.stackCount or 1) end
@@ -264,7 +264,7 @@ function api.MountsAndToys()
 	local list = {}
 	local journal, box = C_MountJournal, C_ToyBox
 	if journal and journal.GetMountIDs then
-		for _, mountID in ipairs(journal.GetMountIDs() or {}) do
+		for _, mountID in ipairs(journal.GetMountIDs() or {}) do local _, mountID = _, mountID;
 			local name, spellID, icon, _, _, _, _, _, _, hidden, collected = journal.GetMountInfoByID(mountID)
 			if name and collected and not hidden then
 				list[_fg_len(list) + 1] = { key = "mount:" .. mountID, alt = "spell:" .. name, name = name, icon = icon, spell = spellID, section = _G.MOUNTS or "Mounts", pick = function() pickSpell(spellID) end }
@@ -272,7 +272,7 @@ function api.MountsAndToys()
 		end
 	end
 	if box and box.GetToyFromIndex then
-		for i = 1, (box.GetNumFilteredToys or box.GetNumToys)() or 0 do
+		for i = 1, (box.GetNumFilteredToys or box.GetNumToys)() or 0 do local i = i;
 			local id = box.GetToyFromIndex(i)
 			local _, name, icon = box.GetToyInfo(id)
 			if name and (not PlayerHasToy or PlayerHasToy(id)) then
@@ -346,7 +346,7 @@ function api.Expand(entry)
 	local out = { max }
 	if _fg_len(ranks) < 2 then return out end
 
-	for i = _fg_len(ranks), 1, -1 do
+	for i = _fg_len(ranks), 1, -1 do local i = i;
 		local r = ranks[i]
 		out[_fg_len(out) + 1] = setmetatable({ rank = r.rank, spell = r.id, ranks = false, pick = function() pickSpell(r.id) end }, { __index = entry })
 	end
@@ -358,7 +358,7 @@ end
 
 function api.Go()
 	local go, list = ns.GoActions, {}
-	for _, row in ipairs(go and go.List() or {}) do
+	for _, row in ipairs(go and go.List() or {}) do local _, row = _, row;
 		local entry, icon = row.entry, row.icon
 		list[_fg_len(list) + 1] = { key = "macro:" .. go.MacroName(entry[1]), name = row.name, icon = icon, entry = entry, section = row.group, pick = function() go.Pickup(entry, icon) end }
 	end

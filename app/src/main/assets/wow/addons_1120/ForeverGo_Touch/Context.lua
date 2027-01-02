@@ -67,7 +67,7 @@ end
 -- read; their buttons get an insecure :Click() from our own button's PostClick.
 local AVAILABLE, ACTIVE = [[Interface\GossipFrame\AvailableQuestIcon]], [[Interface\GossipFrame\ActiveQuestIcon]]
 local CAPTION = { quest = "Quest", accept = ACCEPT or "Accept", continue = CONTINUE or "Continue", turnIn = "Turn in", reward = "Reward", wait = "Wait" }
-local handled, npc = {}, nil
+local handled, npc, lastPickedKey, lastPickedAt = {}, nil, nil, 0
 
 local function shown(frame) return frame and frame:IsShown() end
 
@@ -82,6 +82,10 @@ end
 
 local function syncNpc()
 	local guid = read(UnitGUID, "npc") or read(UnitGUID, "questnpc")
+	if not guid and UnitName then
+		local ok, un = pcall(UnitName, "npc")
+		if ok and un then guid = "name:" .. tostring(un) end
+	end
 	if guid and guid ~= npc then handled, npc = {}, guid end
 end
 
@@ -98,24 +102,34 @@ local function questFrameStep()
 	if not shown(QuestFrameGreetingPanel) then return step("wait", ACTIVE) end
 
 	for i = 1, GetNumAvailableQuests() do
-		local id = select(5, GetAvailableQuestInfo(i)) or i
-		if not (id and handled[id]) then return step("quest", AVAILABLE, { select = SelectAvailableQuest, value = i }) end
+		-- WoW 1.12.1 uses GetAvailableTitle(index) (no questID return); deduplicate by title.
+		local title
+		if GetAvailableTitle then title = GetAvailableTitle(i)
+		elseif GetAvailableQuestInfo then title = GetAvailableQuestInfo(i) end
+		local key = title or i
+		if not handled[key] then return step("quest", AVAILABLE, { select = SelectAvailableQuest, value = i, titleKey = key }) end
 	end
 	for i = 1, GetNumActiveQuests() do
 		local title, complete = GetActiveTitle(i)
-		local aid = GetActiveQuestID and GetActiveQuestID(i)
-		if not aid or aid == 0 then aid = title or i end
-		if complete and handled[aid] ~= "turned" then return step("quest", ACTIVE, { select = SelectActiveQuest, value = i }) end
+		local aid = (GetActiveQuestID and GetActiveQuestID(i)) or nil
+		local key = (aid and aid ~= 0 and aid) or title or i
+		if complete and handled[key] ~= "turned" and handled[title or i] ~= "turned" then
+			return step("quest", ACTIVE, { select = SelectActiveQuest, value = i, titleKey = title or key })
+		end
 	end
 end
 
 local function gossipStep()
 	for _, quest in ipairs(C_GossipInfo.GetAvailableQuests() or {}) do
-		if not handled[quest.questID] then return step("quest", AVAILABLE, { select = C_GossipInfo.SelectAvailableQuest, value = quest.questID }) end
+		local key = quest.title or quest.questID
+		if not handled[key] and not handled[quest.questID] then
+			return step("quest", AVAILABLE, { select = C_GossipInfo.SelectAvailableQuest, value = quest.index or quest.questID, titleKey = key })
+		end
 	end
 	for _, quest in ipairs(C_GossipInfo.GetActiveQuests() or {}) do
-		if quest.isComplete and handled[quest.questID] ~= "turned" then
-			return step("quest", ACTIVE, { select = C_GossipInfo.SelectActiveQuest, value = quest.questID })
+		local key = quest.title or quest.questID
+		if quest.isComplete and handled[key] ~= "turned" and handled[quest.questID] ~= "turned" then
+			return step("quest", ACTIVE, { select = C_GossipInfo.SelectActiveQuest, value = quest.index or quest.questID, titleKey = key })
 		end
 	end
 end
@@ -229,15 +243,28 @@ for _, event in ipairs({ "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QU
 	ns.Listen(event, paintNext)
 end
 -- Arg order differs between clients: (questID) or (logIndex, questID).
-ns.Listen("QUEST_ACCEPTED", function(a, b) handled[b or a] = "accepted"; paintNext() end)
-ns.Listen("QUEST_TURNED_IN", function(id) handled[id] = "turned"; paintNext() end)
+ns.Listen("QUEST_ACCEPTED", function(a, b)
+	if lastPickedKey and ((GetTime and GetTime() or 0) - lastPickedAt) < 60 then handled[lastPickedKey] = "accepted" end
+	if type(a) == "string" then handled[a] = "accepted" end
+	if type(b) == "string" or type(b) == "number" then handled[b] = "accepted" end
+	paintNext()
+end)
+ns.Listen("QUEST_TURNED_IN", function(a, b)
+	if lastPickedKey and ((GetTime and GetTime() or 0) - lastPickedAt) < 60 then handled[lastPickedKey] = "turned" end
+	if type(a) == "string" or type(a) == "number" then handled[a] = "turned" end
+	if type(b) == "string" or type(b) == "number" then handled[b] = "turned" end
+	paintNext()
+end)
 ns.Listen("FWT_SETTING", function(key) if key == "questSteps" then paint() end end)
 
 -- The tap: the main button's macro is cleared for this click only (out of combat), so a step never also attacks or targets.
 local main, cleared, prior = ns.Wheel.main, false, nil
 if main.HookScript then
 	main:HookScript("PreClick", function(self)
-		if InCombatLockdown() or not Context.QuestStep() then return end
+		if InCombatLockdown() then return end
+		-- For interact as well as quest steps: clear the attack/target macro so tapping the Loot/Interact icon never swings
+		-- the weapon or re-targets an enemy underneath the cursor.
+		if not (Context.QuestStep() or kind == "interact") then return end
 
 		cleared, prior = true, self:GetAttribute("type")
 		self:SetAttribute("type", nil)
@@ -247,12 +274,20 @@ if main.HookScript then
 
 		cleared = false
 		if not InCombatLockdown() then self:SetAttribute("type", prior) end
-		if down or mouse ~= "LeftButton" then return end
+		if down or (mouse and mouse ~= "LeftButton") then return end
+
+		if kind == "interact" and not Context.QuestStep() then
+			if _fg_performInteract then _fg_performInteract() end
+			paintNext()
+			return
+		end
 
 		local s = Context.QuestStep()
 		if not s then return end
 
-		if s.select then s.select(s.value)
+		if s.select then
+			if s.titleKey then lastPickedKey, lastPickedAt = s.titleKey, (GetTime and GetTime() or 0) end
+			s.select(s.value)
 		elseif ready(s.button) then
 			local okc = s.button.Click and pcall(s.button.Click, s.button, "LeftButton")
 			if not okc then

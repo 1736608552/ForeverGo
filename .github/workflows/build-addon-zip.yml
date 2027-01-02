@@ -75,7 +75,15 @@ jobs:
             dist/ForeverGo-addon-${{ env.TAG }}.zip
             dist/ForeverGo-FULL-UI-${{ env.TAG }}.zip
           body: |
-            包含两个压缩包，解压到 `/sdcard/Capybara 1.18.1/Interface/AddOns/` 后**先完全杀掉 App 再重新启动游戏**（压缩包已内置 `ForeverGo/.dev` 防空包覆盖；若 `Interface` 下有旧第三方插件残留，先清理旧目录）：
-            - **`ForeverGo-FULL-UI-${{ env.TAG }}.zip`（一键完整现代 UI 整合包）**：ForeverGo 4 件套 + `DragonflightUI-Reforged`（巨龙时代风格头像/目标/小地图/施法条/经验条/边框）+ `ModernSpellBook`（正式服中文搜索技能书/天赋）+ `ModernMapMarkers`（世界地图副本/船只/飞艇标记）。**首次使用请直接下这个！** 装完在 DragonflightUI-Reforged 设置里关掉 `bars`、`micro`、`chat` 即可。
-            - **`ForeverGo-addon-${{ env.TAG }}.zip`（约 400 KB 轻量热更包）**：仅 ForeverGo 4 件套，用于后续快速热更。
-            - **addon-v22 修复**：移除导致 1.12.1 卡载入进度条的 `pfQuest` / `pfQuest-turtle` / `ShaguPlates` / `SUCC-bag` / `SortBags`（并删除无效的 `SetCVar("scriptMemory","0")`）；同时保留 addon-v20/v21 的技能圈 LootAll/Interact、Beacon bit 19、状态驱动、网格模式与钓鱼修复。若已在用 FULL-UI，解压前请先清空旧 `Interface/AddOns/` 下这几个目录。
+            包含两个压缩包，解压到 `/sdcard/Capybara 1.18.1/Interface/AddOns/` 覆盖后**完全杀掉 App 再重新启动游戏**（压缩包已内置 `ForeverGo/.dev` 防 APK 启动时打回内置旧版；无需重装 APK）。只更新四个 ForeverGo 文件夹时下载约 400 KB 的轻量包即可。
+            - **`ForeverGo-addon-${{ env.TAG }}.zip`（约 420 KB 轻量热更包，老用户更新首选）**：仅 ForeverGo / ForeverGo_Touch / ForeverGo_Controller / ForeverGo_Fishing 四个文件夹。
+            - **`ForeverGo-FULL-UI-${{ env.TAG }}.zip`（一键完整现代 UI 整合包）**：ForeverGo 4 件套 + `DragonflightUI-Reforged` + `ModernSpellBook` + `ModernMapMarkers`（首次整套安装用）。
+
+            **addon-v24 更新（对照原版技能轮盘补齐 + 两项实测报错修复）**：
+            - **修复白齿轮报错**：点击右下角白色齿轮报 `Buttons.lua: attempt to index local 'spec' (a nil value)` —— 侧栏包含未注册 spec 的项（如成就等），现改为无 spec 时安全隐藏并补齐「组队查找」入口。
+            - **修复中立怪主按钮变金色齿轮且不交互**：中立可攻击野兽（如雾狐幼崽）原先被误判为可交互对象；现修正分类（野兽/小动物/宠物/可攻击单位走攻击，敌对/友善判定正确），尸体显示拾取图标、可交互 NPC 显示交互图标。
+            - **主按钮交互与拾取真正落地**：`CTRL-SHIFT-F1`（Use/交互键）与主按钮点击统一走 `_fg_performInteract`：开着拾取窗时全拾取 → `InteractUnit("target")`（ClassicAPI）→ `InteractNearest(1)`（Interact.dll 自动拾取交互）→ `UnitXP("interact",1)`（支持该扩展时）→ 右键动作兜底，全程不挥刀误攻击。聊天输入 `/fginteract status` 可查看当前客户端检测到哪些交互能力。
+            - **修复轮盘槽位点击无反应（底层大坑）**：1.12 原生按钮已有 `SetAttribute` 时未同步到兼容层属性表，导致 `_fg_exec_secure` 读到空属性，法术/物品/饰品/宏等安全槽点击全部失效；现已同步镜像并修复 `GetMacroInfo` 多返回值、`/cast [help][harm]` 条件分支与 `@mouseover` 目标施法（自动处理光标引导态防卡手）。
+            - **修复 Lua 5.0 循环闭包串值/为 nil（影响全轮盘）**：Lua 5.0 的 `for` 循环变量在循环结束后为 `nil` 且各轮共享，导致目标选择按钮、列表项 `apply`、背包物品/坐骑/玩具/等级列表选取回调、Beacon 提醒类型回调等大量闭包失效或报 `concatenate a nil value`；生成器现统一为循环变量插入局部遮蔽（`local x = x`），已覆盖全部插件与 Compat 层。
+            - **任务/对话主按钮步进 1.12 适配**：Gossip 可选任务 5 元组/进行中任务 4 元组解析修正，`GetAvailableTitle`/`GetActiveTitle` 1.12 无 questID 时按任务标题去重，接受/交付后自动跳到下一步不重复点同一个任务。
+            - **技能图标、冷却、等级、被动过滤、专业钓鱼检测**：`C_Spell` 按法术书槽位正确返回图标/冷却/子标题（等级），按名称或特殊 ID 解析钓鱼法术，修复 `GameTooltip:SetSpell/SetItemByID`、`GetProfessions` 第 4 返回值为钓鱼索引等兼容细节；全部 55 个 Lua 文件通过 Lua 5.0.3 `luac` 语法校验，并通过 44 项 Lua 5.0.3 模拟运行测试。

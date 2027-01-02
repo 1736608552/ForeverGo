@@ -54,7 +54,7 @@ end
 
 local function ownSlots()
 	ours = {}
-	for i = 1, _fg_len(SLOTS) do
+	for i = 1, _fg_len(SLOTS) do local i = i;
 		local slot, id = CreateFrame("Button", nil, plate), C_Container.ContainerIDToInventoryID(i)
 		local function put() PutItemInBag(id) end
 		local function pick() PickupBagFromSlot(id) end

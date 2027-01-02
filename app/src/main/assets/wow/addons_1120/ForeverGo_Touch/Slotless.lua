@@ -913,7 +913,7 @@ local CASTS = {
 	UNIT_SPELLCAST_RETICLE_TARGET = { reticle, true },
 	UNIT_SPELLCAST_RETICLE_CLEAR = { reticle, false },
 }
-for event, how in pairs(CASTS) do
+for event, how in pairs(CASTS) do local event, how = event, how;
 	ns.Listen(event, function(unit, _, spell)
 		if secret(unit) or unit ~= "player" then return end
 
@@ -961,7 +961,7 @@ local function syncMacros()
 	end
 	ns.Fire("FWT_MACROS")
 end
-for _, event in ipairs({ "UPDATE_MACROS", "PLAYER_ENTERING_WORLD" }) do
+for _, event in ipairs({ "UPDATE_MACROS", "PLAYER_ENTERING_WORLD" }) do local _, event = _, event;
 	ns.Listen(event, function() ns.AfterCombat("slotless:macros", syncMacros) end)
 end
 
@@ -989,7 +989,7 @@ local function syncWorn()
 	end
 	ns.Fire("FWT_WORN")
 end
-for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }) do local _, event = _, event;
 	ns.Listen(event, function() ns.AfterCombat("slotless:worn", syncWorn) end)
 end
 

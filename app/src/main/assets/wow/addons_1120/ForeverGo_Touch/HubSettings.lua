@@ -99,7 +99,7 @@ ns.Hub.AddPage("app", { title = "App link", icon = "Interface\\AddOns\\ForeverGo
 	ui.Info("Beacon", function() return ns.BeaconBits and ns.BeaconBits() or "-" end)
 
 	ui.Section("Touch controls")
-	for _, row in ipairs(APP_ROWS) do ui.Info(row[2], function() return show(ns.Get(row[1])) end, { desc = APP_NOTE }) end
+	for _, row in ipairs(APP_ROWS) do local _, row = _, row; ui.Info(row[2], function() return show(ns.Get(row[1])) end, { desc = APP_NOTE }) end
 
 	ui.Section("Save")
 	ui.Info("Changes", function() return ns.IsDirty() and "Not saved yet" or "All saved" end, { desc = "Written to disk on a reload or logout" })

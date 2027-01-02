@@ -106,7 +106,7 @@ local function card(ui, def)
 end
 
 local function list(ui, kind)
-	for _, def in ipairs(ns.Elements()) do
+	for _, def in ipairs(ns.Elements()) do local _, def = _, def;
 		local id = def.id
 		if cluster(id, def) == kind then ui.Button(def.name, function() select(id) end) end
 	end

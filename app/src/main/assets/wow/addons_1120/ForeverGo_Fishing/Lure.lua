@@ -86,6 +86,6 @@ ns.Listen("UNIT_SPELLCAST_STOP", function(unit) if unit == "player" then free() 
 -- Before the fight locks the button, and on every way out.
 for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "FWT_TURN", "PLAYER_ENTERING_WORLD" }) do ns.Listen(event, free) end
 
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "SKILL_LINES_CHANGED" }) do
+for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "SKILL_LINES_CHANGED" }) do local _, event = _, event;
 	ns.Listen(event, function() ns.AfterCombat("fishing:lure", refresh) end)
 end

@@ -128,7 +128,7 @@ local function build()
 	back:SetColorTexture(0, 0, 0, 0.7)
 
 	local x = GAP
-	for _, arrow in ipairs({ { "<", -STEP, 0 }, { ">", STEP, 0 }, { "^", 0, -STEP }, { "v", 0, STEP } }) do
+	for _, arrow in ipairs({ { "<", -STEP, 0 }, { ">", STEP, 0 }, { "^", 0, -STEP }, { "v", 0, STEP } }) do local _, arrow = _, arrow;
 		button(arrow[1], x, BTN_W / 2, function() nudge(arrow[2], arrow[3]) end)
 		x = x + BTN_W / 2 + GAP
 	end

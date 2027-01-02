@@ -287,7 +287,7 @@ function Grid.Fill(grid)
 	if ns.Place("bags").visible == false then grid.hidden.bags = true end
 end
 -- A place worked out on the fishing mode's upright screen, or while the screen changes, would be a wrong one: it waits.
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN" }) do
+for _, event in ipairs({ "FWT_READY", "FWT_SCREEN" }) do local _, event = _, event;
 	ns.Listen(event, function()
 		local grid = Grid.Data()
 		if grid and (type(grid.items) ~= "table" or not ns.Fishing() and ns.ScreenSettled()) then Grid.Fill(grid) end

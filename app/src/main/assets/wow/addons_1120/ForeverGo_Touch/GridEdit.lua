@@ -567,7 +567,7 @@ local function syncHold(event)
 	P.hold = Grid.On() and Grid.Bars() and event ~= "PLAYER_REGEN_DISABLED" and not InCombatLockdown() and not EM.IsOpen() and carried() or false
 	GE.SyncField()
 end
-for _, event in ipairs({ "CURSOR_CHANGED", "FWT_SPELLBOOK", "FWT_EDIT", "FWT_GRID", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do ns.Listen(event, function() syncHold(event) end) end
+for _, event in ipairs({ "CURSOR_CHANGED", "FWT_SPELLBOOK", "FWT_EDIT", "FWT_GRID", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do local _, event = _, event; ns.Listen(event, function() syncHold(event) end) end
 ns.Listen("PLAYER_REGEN_DISABLED", function() if P.press and P.press.source then GE.EndDrag() end end)
 
 -- A drop or a tap on the lines. The book's own drag ends in Spellbook.lua.
@@ -611,7 +611,7 @@ end
 function GE.Parts(bar)
 	bar.style = newButton(bar, "Style", function() P.sel, P.pop = nil, not P.pop GE.Paint() end)
 	local list = {}
-	for n = 1, Grid.MOST_PAGES do list[n] = newButton(bar, tostring(n), function() GE.Pages(n) end, ROW) end
+	for n = 1, Grid.MOST_PAGES do local n = n; list[n] = newButton(bar, tostring(n), function() GE.Pages(n) end, ROW) end
 	bar.pages = look.segments(bar, list)
 	return { bar.style, WIDE, text(bar, "Pages"), bar.pages }
 end

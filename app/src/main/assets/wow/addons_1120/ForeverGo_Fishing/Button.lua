@@ -39,7 +39,13 @@ root:HookScript("OnAttributeChanged", function(_, name, line)
 	if name ~= "state-line" then return end
 
 	feel(line)
-	if SetBinding then pcall(SetBinding, KEY, line == "fish" and "CLICK ForeverGoFishingKey" or "INTERACTTARGET") end
+	if line == "fish" then
+		if SetBinding then pcall(SetBinding, KEY, "CLICK ForeverGoFishingKey") end
+	elseif _fg_setInteractBindingKey then
+		_fg_setInteractBindingKey(KEY)
+	elseif SetBinding then
+		pcall(SetBinding, KEY, "INTERACTTARGET")
+	end
 	ns.Context.Paint()
 	ns.BeaconRefresh()
 end)
@@ -67,9 +73,9 @@ local function sync()
 	ns.Context.Paint()
 	if ns.BeaconRefresh then ns.BeaconRefresh() end
 end
-for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
+for _, event in ipairs({ "FWT_READY", "FWT_SCREEN", "FWT_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do local _, event = _, event;
 	ns.Listen(event, function() ns.AfterCombat("fishing:button", sync) end)
 end
-for _, event in ipairs({ "SKILL_LINES_CHANGED", "SPELLS_CHANGED" }) do
+for _, event in ipairs({ "SKILL_LINES_CHANGED", "SPELLS_CHANGED" }) do local _, event = _, event;
 	ns.Listen(event, function() ns.AfterCombat("fishing:learn", learn) end)
 end

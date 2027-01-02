@@ -477,7 +477,7 @@ ns.Listen("FWT_SETTING", function(key) if key == "touch" or key == "addonUi" or 
 ns.Listen("FWT_SCREEN", request)
 -- Upright the frames make room for a pet and a focus only while there is one.
 ns.Listen("UNIT_PET", request)
-for _, event in ipairs(ns.app.fishing and { "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do ns.Listen(event, function() if ns.Fishing() then request() end end) end
+for _, event in ipairs(ns.app.fishing and { "PLAYER_FOCUS_CHANGED", "FWT_QUICK" } or {}) do local _, event = _, event; ns.Listen(event, function() if ns.Fishing() then request() end end) end
 ns.Listen("CVAR_UPDATE", function(name) if type(name) == "string" and string.lower(name) == "inputdeviceinterfacestyle" then request() end end)
 
 -- BagsBar and MicroMenuContainer stay parked on a hidden frame while the HUD is on; the Menu sheet and the Bags button replace
@@ -1413,7 +1413,7 @@ function ns.HudReport()
 				tostring(not not frame.isManagedFrame), tostring(frame.IsInDefaultPosition and frame:IsInDefaultPosition() or false))
 		end
 	end
-	for frame, at in pairs(auraShown) do
+	for frame, at in pairs(auraShown) do local frame, at = frame, at;
 		out[_fg_len(out) + 1] = string.format("%s row n %d right %s box r %s x %s", fmt(frame), at.n, fmt(auraRowRight(frame, at.limit or 0)), fmt(at.rect.r), fmt(at.x))
 		local function edges(f)
 			if not (f and f.GetLeft and f:GetLeft()) then return "nil" end
@@ -1448,7 +1448,7 @@ for _, m in ipairs(MOVABLE) do
 	local frame = _G[m.frame]
 	if frame then ns.Element({ id = m.id, name = m.name, frame = frame, default = {}, blizz = true, apply = applyTracker }) end
 end
-for _, b in ipairs(CreateFrame and GROUP_BOXES or {}) do
+for _, b in ipairs(CreateFrame and GROUP_BOXES or {}) do local _, b = _, b;
 	b.frame = CreateFrame("Frame", nil, UIParent)
 	b.frame:Hide()
 	ns.Element({ id = b.id, name = b.name, frame = b.frame, default = {}, blizz = true, apply = applyTracker, when = function() return split() and ns.On("hud") and ns.On("hudUnitFrames") end })
@@ -1456,7 +1456,7 @@ end
 if hooksecurefunc and ObjectiveTrackerFrame and type(ObjectiveTrackerFrame.ApplySystemAnchor) == "function" then
 	pcall(hooksecurefunc, ObjectiveTrackerFrame, "ApplySystemAnchor", applyTracker)
 end
-for _, event in ipairs({ "FWT_READY", "FWT_ENABLED", "EDIT_MODE_LAYOUTS_UPDATED" }) do ns.Listen(event, function() ns.AfterCombat("hudchrome", applyChrome) end) end
+for _, event in ipairs({ "FWT_READY", "FWT_ENABLED", "EDIT_MODE_LAYOUTS_UPDATED" }) do local _, event = _, event; ns.Listen(event, function() ns.AfterCombat("hudchrome", applyChrome) end) end
 -- On the wheel the chat's right edge follows the Jump button, which moves on its own or with the wheel cluster it is linked to.
 -- The upright chat opened or closed: the open Quest box ends above it.
 ns.Listen("FWT_CHAT", applyTracker)
@@ -1558,7 +1558,7 @@ local function makeTabs()
 	tabBar = bar
 	tabBar:SetFrameStrata("MEDIUM")
 	tabButtons = {}
-	for _, spec in ipairs({ { "group", GROUP or "Group" }, { "quests", QUESTS_LABEL or "Quests" } }) do
+	for _, spec in ipairs({ { "group", GROUP or "Group" }, { "quests", QUESTS_LABEL or "Quests" } }) do local _, spec = _, spec;
 		local id, label = spec[1], spec[2]
 		local button = CreateFrame("Button", nil, tabBar)
 		button.back = button:CreateTexture(nil, "BACKGROUND")
@@ -1669,7 +1669,7 @@ local function applyChatButtons()
 		end
 	end
 end
-for _, event in ipairs({ "FWT_READY", "FWT_ENABLED", "EDIT_MODE_LAYOUTS_UPDATED" }) do ns.Listen(event, function() ns.AfterCombat("hudchatbuttons", applyChatButtons) end) end
+for _, event in ipairs({ "FWT_READY", "FWT_ENABLED", "EDIT_MODE_LAYOUTS_UPDATED" }) do local _, event = _, event; ns.Listen(event, function() ns.AfterCombat("hudchatbuttons", applyChatButtons) end) end
 
 -- Exports the active Edit Mode layout as Blizzard's own share string in SavedVariables. Export only, for backup and
 -- debug: the addon never imports or overwrites a layout.
@@ -1687,7 +1687,7 @@ local function exportLayout()
 	local okString, text = pcall(C_EditMode.ConvertLayoutInfoToString, info)
 	if okString and type(text) == "string" then ns.db.layoutExport = { name = info.layoutName, text = text } end
 end
-for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "EDIT_MODE_LAYOUTS_UPDATED" }) do ns.Listen(event, function() ns.AfterCombat("hudexport", exportLayout) end) end
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "EDIT_MODE_LAYOUTS_UPDATED" }) do local _, event = _, event; ns.Listen(event, function() ns.AfterCombat("hudexport", exportLayout) end) end
 
 -- Blizzard's gamepad UI shows a new or refreshed player aura in BuffFrameTooltip for 4 s (BuffFrameMixin:ShowNextAuraForTooltip),
 -- but BuffFrame only builds that queue when the gamepad UI is on at load. Touch mode gets the same queue in a tooltip of our
