@@ -1574,11 +1574,11 @@ local function _fg_itemUseSpell(id)
 		local line = texts[i]
 		local s = nil
 		if trig and trig ~= "" and string.sub(line, 1, string.len(trig)) == trig then
-			s = line:sub(string.len(trig) + 1)
+			s = string.sub(line, string.len(trig) + 1)
 		elseif string.sub(line, 1, 6) == "使用" then
-			s = line:sub(7)
+			s = string.sub(line, 7)
 		elseif string.sub(line, 1, 4) == "Use:" then
-			s = line:sub(5)
+			s = string.sub(line, 5)
 		end
 		if s then
 			-- Never put UTF-8 "：" inside Lua [] classes (matches single bytes and corrupts text).
@@ -2209,7 +2209,13 @@ end
 do
 	local capi = _fg_isClassicAPI()
 
-	-- C_Item extras
+	-- C_Item extras (field-level fill for partial native C_Item tables)
+	if type(C_Item) == "table" then
+		C_Item.GetItemInfoInstant = C_Item.GetItemInfoInstant or _fg_itemInfoInstant
+		if not C_Item.GetItemSpell then
+			C_Item.GetItemSpell = function(x) return _fg_itemUseSpell(_fg_itemID(x) or x) end
+		end
+	end
 	if type(C_Item) == "table" and not C_Item.IsHarmfulItem then
 		C_Item.IsHarmfulItem = function(it)
 			if type(IsHarmfulItem) == "function" then
