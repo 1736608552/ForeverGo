@@ -11,6 +11,7 @@ Grid.lua
 Slotless.lua
 Wheel.lua
 Context.lua
+TargetBar.lua
 Buttons.lua
 Totems.lua
 GridButtons.lua

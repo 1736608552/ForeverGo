@@ -93,24 +93,24 @@ jobs:
             dist/ForeverGo-FULL-UI-${{ env.TAG }}.zip
             FEATURES_PARITY_zhCN.md
           body: |
-            解压到 `Interface/AddOns/` 覆盖后**完全杀掉 App 进程再重新进游戏**（已内置 `ForeverGo/.dev` 防打回，无需重装 APK）。
+            解压到 `Interface/AddOns/` 覆盖后，在游戏里 `/reload` 或完全杀掉 App 进程重进（已内置 `ForeverGo/.dev` 防打回，无需重装 APK）。
 
-            **addon-v28 紧急修复（在 v27 基础上）：**
-            1. **修复打开设置/触摸控制黑屏+报错（`Hub.lua:497`）**：根因是装 ClassicAPI 桥接后其自带的现代 `NineSlice.lua` 在 1.12 报错中断窗口构建，留下半成品黑框（后续报 `column` nil）。现已在兼容层对所有 `NineSlice*` 接口加安全保护，并加固 `Hub` 构建自愈、背景底色与 `TouchCore` 选项注册 pcall。
-            2. **去掉重叠的插件任务追踪，保留 ForeverGo 自带任务框**：原版 1.12 追踪框是 `QuestWatchFrame`（常被巨龙插件塞进 `DFRL_questframe`），之前只停了现代名 `ObjectiveTrackerFrame` 导致两层任务文字重叠。现在 questBox 开启时彻底停放隐藏冲突追踪框，关闭开关可自动还原。
-            3. **修复自带任务列表不能上下滑动**：任务行按钮截走了鼠标按下事件导致列表拖拽状态永远不触发。现在按在任意任务文字上上下拖动都能流畅滚动，且滑动不会误点开任务，松开自动复位。
-            4. **小地图下方三个小按钮放大重排、图标语义修正**：原 24px 卷轴/头盔/旗帜小圆点看不清且图标难懂，改为 46×26 金色边框大按钮，直接写中文「地图」「组队」「战场」，配中文悬浮提示，位置在小地图正下方居中并避开右侧缩放键。
+            **addon-v29 新增：目标快捷操作条（解决看装备、NPC 对话、组队、交易不好点的问题）**
+            - 手指轻点一下玩家或 NPC 选中后，目标头像下方会浮出一条金边中文按钮条：
+              - **玩家目标**：`观察`（直接打开对方装备面板，需约10码内）/ `组队` / `交易` / `菜单`（原生右键菜单全功能）。
+              - **NPC / 怪目标**：`对话/拾取`（一键与 NPC 对话或摸目标尸体）/ `菜单`。
+            - 不需要此条时输入 `/fgbar` 可随时隐藏/开启。
+            - **配合新版 APK（alpha.40 起）的镜头手势**（只覆盖本插件 zip 也可单独获得操作条）：
+              - 单指在空白处滑动 = 转镜头且**人物跟随镜头**（右键 mouselook）；轻点一下 = 左键选中目标/点按钮。
+              - **双指轻点 = 右键交互**（第一根手指点在 NPC/玩家/尸体上，双指轻点即可对话/弹菜单/拾取）。
 
-            **历史版本 v27 功能（包含在内）：**
-            - 原版一键拾取/交互还原（配合下方桥接包 + 原生 ClassicAPI）。
-            - 修复右侧白齿轮菜单上下滑动；巨龙插件与 ForeverGo 四件套全量汉化。
-            - 物品/背包/任务/坐骑/提示信息字段级补齐；GoActions 团队标记循环（骷髅 8→0）、`/dismount` 精确下马、`/tm` 标记等。
+            **包含 addon-v28 全部修复**：触摸设置/Hub 黑屏修复、去掉重叠任务追踪、自带任务列表滑动修复、小地图下方按钮放大中文化、经典一键拾取交互桥接。
 
             **附件说明：**
-            - `ForeverGo-addon-addon-v28.zip`：轻量插件包（4 个 ForeverGo 文件夹），绝大多数用户只下这个即可。
-            - `ForeverGo-Interact-Bridge-addon-v28.zip`：原版一键隔空拾取桥接包（免 VanillaFixes，已装过且 `d3d9_real.dll` 正常的无需重复安装）。
-            - `DragonflightUI-Reforged-zhCN-addon-v28.zip` / `ForeverGo-FULL-UI-addon-v28.zip`：巨龙单独汉化包 / 整套 UI 整合包（按需下载）。
+            - `ForeverGo-addon-addon-v29.zip`：轻量插件包（4 个 ForeverGo 文件夹），**无需重装 APK** 只下这个覆盖即可拿到目标操作条。
+            - `DragonflightUI-Reforged-zhCN-addon-v29.zip` / `ForeverGo-FULL-UI-addon-v29.zip`：巨龙单独汉化包 / 整套 UI 整合包（按需下载）。
             - `FEATURES_PARITY_zhCN.md`：全功能中文对照文档。
+
 
   bridge:
     needs: zip

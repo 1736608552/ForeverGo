@@ -202,19 +202,15 @@ jobs:
           make_latest: "true"
           fail_on_unmatched_files: true
           body: |
-            面向 **水豚服（`capycraft.io`）1.18.1（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配的独立测试版（`-Pdev`），**同版提供两个包名**：
-            - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（可直接覆盖安装原有版本，保留数据）
-            - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（独立安装，共享存储里的游戏客户端文件共用）
+            面向 **水豚服 / 乌龟服（1.12.1 MPQ / 32 位 DX9 `WoW.exe`）** 适配测试版（`-Pdev`），含内置最新 **addon-v29** 插件（含目标快捷操作条与全部 v28 UI 修复），**同版两个包名**：
+            - **默认包名（`app.wowforeverytouch.dev`）**：`ForeverGo-Turtle-${{ env.TAG }}-debug.apk`（原来下不带 `com.seayoo.ggd` 后缀的 APK 的用户选这个，**直接覆盖安装，保留数据/设置**）
+            - **定制包名（`com.seayoo.ggd`）**：`ForeverGo-Turtle-${{ env.TAG }}-com.seayoo.ggd-debug.apk`（原来下带 `com.seayoo.ggd` 后缀的 APK 的用户选这个，**直接覆盖安装**；切勿换包名，否则会变成两个 App）
 
-            ### 本版变更（`turtle-v0.1.0-alpha.39` — 双包 + **`.dev` 插件热更新（以后改 UI 10 秒出 zip + `/reload` 3 秒生效！）** + 对齐官方 `home 1.jpg` 头像百分比/数值、小地图时钟/FPS/坐标、宠物环图标、轮盘动作条直显）
-            - **提速神器（`.dev` 热更开关）**：在 `/sdcard/Capybara 1.18.1/Interface/AddOns/ForeverGo/` 下新建空文件 `.dev`，以后 App 启动不再覆盖你的 `AddOns`，我只需 push `addon-*` 标签（**10 秒**打出 380 KB 插件 zip），你解压覆盖 + 游戏内 `/reload` **3 秒生效**，彻底告别 15 分钟重编 APK！
-            - **包含 `alpha.37` 全部修复**：补齐 `C_ActionBar` 8 个方法、`Wheel.lua` 无条件刷新动作条图标/冷却/`alpha=1`、`S.FromSlot` 兼容 `kind == "action"`、`Spellbook` 深灰蓝底 + 原生关闭按钮。
-            - **对齐官方 `home 1.jpg` 视觉精修**：
-              - 玩家 / 目标 / 宠物血条与蓝条叠加 **白色描边百分比 + 数值**（`100%   493`）；
-              - 小地图新增 **时钟（`HH:MM`）、FPS（`XX fps`）、玩家坐标（`45.2, 41.3`）** 半透明暗金角标；
-              - 宠物环显式同步 `GetPetActionInfo` 图标并隐藏空槽，消除空黑方块。
-            - **双包同时发布**：默认包名 `app.wowforeverytouch.dev`（可覆盖升级）与定制包名 `com.seayoo.ggd`（独立安装），固定签名（`306862f7...`）。
-          files: |
-            dist/*-${{ env.TAG }}-*.apk
-            dist/*-${{ env.TAG }}-*.sha256
-            dist/ForeverGo-addon-${{ env.TAG }}.zip
+            ### 本版变更（`${{ env.TAG }}` — 人物跟随镜头 + 看装备/对话一键直达）
+            1. **人物跟随镜头**：单指在屏幕空白处滑动改为右键 mouselook（转镜头时人物朝向跟着镜头转，跑图看路不再别扭）；界面按钮、背包、列表等 UI 区域仍是左键拖动。
+            2. **轻点不变、双指轻点右键**：单指轻点依然是左键（点人/怪选人、点按钮）；新增**双指轻点 = 右键点击**（第一根手指点在 NPC/玩家/尸体处轻点双指，即触发对话/拾取/弹出观察菜单，不会抢占键盘或快捷菜单手势）。
+            3. **目标快捷操作条（内置插件新增）**：左键轻点选中目标后，目标头像下方出现大按钮——玩家显示 `观察` / `组队` / `交易` / `菜单`，NPC 显示 `对话/拾取` / `菜单`。看装备、对话全程只需点按，不用长按瞄准。`/fgbar` 可隐藏/开启。
+            4. 内置 `ForeverGo` 已包含 v28 全部修复（Hub 黑屏、任务追踪重叠、任务滑动、小地图中文大按钮）。
+
+            ### 安装后注意
+            - 若你之前解压过 `addon-v29` zip 并带 `.dev` 文件，APK 启动不会覆盖它（内容与本版内置一致）；若未装过 `.dev` 包，APK 启动会自动写入本版内置插件。

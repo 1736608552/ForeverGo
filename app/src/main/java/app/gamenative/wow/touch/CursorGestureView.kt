@@ -64,6 +64,8 @@ class CursorGestureView(context: Context, private val sink: TouchSink) : View(co
                 // Controller mode: the pad owns the camera, so every drag is a mouse drag on the UI.
                 reducer.camera = TouchSession.mode != SessionMode.PAD
                 reducer.twoFingerTurn = reducer.camera && TouchSettings.bool(context, TouchOption.TWO_FINGER_TURN)
+                reducer.worldSteer = reducer.camera && TouchSettings.worldSteer(context)
+                reducer.twoFingerRightClick = true
                 reducer.taps = Openers.load(context).taps
                 apply(reducer.down(id, event.getX(i), event.getY(i), t))
             }

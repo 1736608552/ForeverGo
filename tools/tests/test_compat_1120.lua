@@ -541,5 +541,45 @@ if type(_G._fg_protectNineSlice) == "function" then
 	check(okNine == true, "NineSliceUtil broken global calls are pcall-guarded without throwing")
 end
 
+
+-- TargetBar quick-action strip (ForeverGo_Touch/TargetBar.lua) ------------------
+local tbMode = "none"
+local tbCalled = {}
+function UnitExists(u) return tbMode ~= "none" end
+function UnitIsPlayer(u) return tbMode == "player" end
+function UnitIsUnit(u, v) return tbMode == "self" end
+function UnitName(u) if tbMode == "player" then return "张三" elseif tbMode == "npc" then return "杂货商" end return nil end
+function InspectUnit(u) table.insert(tbCalled, { "inspect", u }); return true end
+function InviteUnit(n) table.insert(tbCalled, { "invite", n }); return true end
+function InitiateTrade(u) table.insert(tbCalled, { "trade", u }); return true end
+_G._fg_performInteract = function(force) table.insert(tbCalled, { "interact", force }); return true end
+
+local tbOk, tbErr = pcall(dofile, ROOT .. "/app/src/main/assets/wow/addons_1120/ForeverGo_Touch/TargetBar.lua")
+check(tbOk, "TargetBar.lua loads cleanly")
+if tbOk then
+	tbMode = "player"
+	_G._fgTargetBarRefresh()
+	local bar = _G.ForeverGoTargetBar
+	check(bar and bar:IsShown() == true, "TargetBar shows when a player target is selected")
+	check(_G.ForeverGoTargetBarBtn1._slotKey == "inspect" and _G.ForeverGoTargetBarBtn2._slotKey == "invite" and _G.ForeverGoTargetBarBtn4._slotKey == "menu", "TargetBar player buttons are Inspect/Invite/Trade/Menu")
+	check(_G.ForeverGoTargetBarBtn4:IsShown() == true, "TargetBar shows all 4 buttons for player")
+	_G.ForeverGoTargetBarBtn1:FireClick("LeftButton")
+	check(tbCalled[1] and tbCalled[1][1] == "inspect" and tbCalled[1][2] == "target", "TargetBar Inspect button calls InspectUnit(target)")
+	_G.ForeverGoTargetBarBtn2:FireClick("LeftButton")
+	check(tbCalled[2] and tbCalled[2][1] == "invite" and tbCalled[2][2] == "张三", "TargetBar Invite button invites target player by name")
+	_G.ForeverGoTargetBarBtn3:FireClick("LeftButton")
+	check(tbCalled[3] and tbCalled[3][1] == "trade", "TargetBar Trade button calls InitiateTrade")
+
+	tbMode = "npc"
+	_G._fgTargetBarRefresh()
+	check(_G.ForeverGoTargetBarBtn1._slotKey == "talk" and _G.ForeverGoTargetBarBtn2._slotKey == "menu" and _G.ForeverGoTargetBarBtn3:IsShown() == false, "TargetBar NPC target shows Talk/Loot + Menu and hides extra buttons")
+	_G.ForeverGoTargetBarBtn1:FireClick("LeftButton")
+	check(tbCalled[4] and tbCalled[4][1] == "interact" and tbCalled[4][2] == true, "TargetBar Talk/Loot button runs forced interact")
+
+	tbMode = "self"
+	_G._fgTargetBarRefresh()
+	check(bar:IsShown() == false, "TargetBar hides when targeting self")
+end
+
 out(string.format("=== %s finished: %d passed, %d failed ===", MODE, passed, failed))
 if failed > 0 then os.exit(1) end

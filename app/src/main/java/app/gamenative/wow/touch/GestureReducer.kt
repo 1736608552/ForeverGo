@@ -48,6 +48,10 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
     private var cand: Int? = null
     /** True while auto-run is on: a camera drag then turns the character too (right-button mouselook), so the run follows it. */
     var steer: () -> Boolean = { false }
+    /** True: one-finger world drags use the right button (mouselook) so the character turns with the camera. */
+    var worldSteer: Boolean = false
+    /** True: a clean two-finger tap right-clicks (interact / player menu) when finger-2 tap is not bound to keyboard/menu. */
+    var twoFingerRightClick: Boolean = false
     private var dragButton = MouseButton.LEFT
 
     /** Width of the touch view in px, for [Beacon.dockRight]. */
@@ -155,7 +159,8 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
         }
         fingers.remove(id)
         if (fingers.isNotEmpty()) return@run
-        if (if (most == 2) twoOk else multi && tapOk) multiTap()
+        if (most == 2 && twoOk && twoFingerRightClick && !taps.containsKey(2)) click(MouseButton.RIGHT, t)
+        else if (if (most == 2) twoOk else multi && tapOk) multiTap()
         val parkNow = held && (phase == Phase.HELD || beacon?.window != true)
         reset()
         // A stationary hold must leave its slot to disarm pickup, even with the book open.
@@ -287,7 +292,7 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
             else -> return
         }
         waitUntil = 0
-        dragButton = if (!ui && steer()) MouseButton.RIGHT else MouseButton.LEFT
+        dragButton = if (!ui && (steer() || worldSteer)) MouseButton.RIGHT else MouseButton.LEFT
         button(dragButton, true)
         if (ui) {
             phase = Phase.UI
@@ -301,7 +306,7 @@ class GestureReducer(private val density: Float, var twoFingerTurn: Boolean = tr
 
     /** Auto-run can start (stick released) or stop while the camera finger is already down: the drag follows it at once. */
     private fun reSteer() {
-        val want = if (steer()) MouseButton.RIGHT else MouseButton.LEFT
+        val want = if (steer() || worldSteer) MouseButton.RIGHT else MouseButton.LEFT
         if (want == dragButton) return
         button(dragButton, false)
         dragButton = want

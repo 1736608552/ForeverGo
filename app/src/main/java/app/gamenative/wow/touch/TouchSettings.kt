@@ -140,6 +140,10 @@ object TouchSettings {
 
     fun setStickDeadzone(context: Context, value: Float) = prefs(context).edit().putFloat(KEY_STICK_DEADZONE, value).apply()
 
+    // App-only gesture toggles kept out of TouchOption so enum-driven sync lists stay unchanged: world drags steer the character.
+    fun worldSteer(context: Context) = prefs(context).getBoolean("touch_worldSteer", true)
+    fun setWorldSteer(context: Context, on: Boolean) = prefs(context).edit().putBoolean("touch_worldSteer", on).apply()
+
     // App only, like uiMode: the frame cap is applied on the Android side.
     fun batterySaver(context: Context) = prefs(context).getBoolean(KEY_BATTERY_SAVER, true)
 

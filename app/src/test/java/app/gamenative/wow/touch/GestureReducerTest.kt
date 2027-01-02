@@ -535,4 +535,54 @@ class GestureReducerTest {
             assertFalse("$mode, fishing upright", holdsMouse(mode, moved = true, typing = false, fishing = true))
         }
     }
+
+    @Test fun worldSteerTurnsWorldDragWithRightButton() {
+        r.worldSteer = true
+        r.beacon = Beacon(uiHover = false, window = false, at = 1)
+        down(0, 100f, 500f, 0)
+        val outs = move(0, 140f, 510f, 110)
+        assertTrue(outs.contains(right(true)))
+        assertTrue(outs.contains(MoveBy(40f, 10f)))
+        assertTrue(up(0, 140f, 510f, 150).contains(right(false)))
+    }
+
+    @Test fun worldSteerKeepsCleanTapOnLeftButton() {
+        r.worldSteer = true
+        r.beacon = Beacon(uiHover = false, window = false, at = 1)
+        down(0, 100f, 500f, 0)
+        val outs = up(0, 103f, 501f, 100)
+        assertEquals(listOf(left(true)), outs)
+        assertFalse(log.contains(right(true)))
+    }
+
+    @Test fun worldSteerLeavesUiDragOnLeftButton() {
+        r.worldSteer = true
+        r.beacon = Beacon(uiHover = true, window = true, at = 1)
+        down(0, 100f, 500f, 0)
+        val outs = move(0, 140f, 500f, 110)
+        assertTrue(outs.contains(left(true)))
+        assertFalse(outs.contains(right(true)))
+    }
+
+    @Test fun twoFingerTapRightClicksWhenEnabled() {
+        r.twoFingerRightClick = true
+        down(0, 100f, 500f, 0)
+        down(1, 140f, 500f, 10)
+        up(0, 100f, 500f, 80)
+        val outs = up(1, 140f, 500f, 85)
+        assertTrue(outs.contains(right(true)))
+        assertFalse(outs.contains(left(true)))
+        assertEquals(listOf(right(false), AfterClick), tick(85 + TouchSpec.CLICK_MS))
+    }
+
+    @Test fun twoFingerTapKeepsAssignedOpenerWhenBound() {
+        r.twoFingerRightClick = true
+        r.taps = mapOf(2 to Out.Keyboard)
+        down(0, 100f, 500f, 0)
+        down(1, 140f, 500f, 10)
+        up(0, 100f, 500f, 80)
+        val outs = up(1, 140f, 500f, 85)
+        assertTrue(outs.contains(Out.Keyboard))
+        assertFalse(outs.contains(right(true)))
+    }
 }
