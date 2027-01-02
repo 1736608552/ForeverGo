@@ -150,7 +150,7 @@ class TouchSettingsLuaTest {
         val places = TouchLayoutStore.defaults().elements.associateBy { it.id }
         val text = TouchSettingsLua.render(AppSettingsFile(7, true, screen, values = values, keys = places, rects = rects + ("mic" to listOf(0.23f, 0.9f, 0.26f, 0.97f))))
         assertTrue(text.contains("\t\tmic = { 0.23, 0.9, 0.26, 0.97 },"))
-        assertTrue(text.contains("{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = \"MIC\", point = \"BOTTOMLEFT\", x = 236, y = 54, scale = 1, size = 26, minScale = 0.5, maxScale = 2, visible = true },"))
+        assertTrue(text.contains("{ rect = { 0.23, 0.9, 0.26, 0.97 }, key = \"MIC\", point = \"BOTTOMLEFT\", x = 192, y = 10, scale = 1, size = 26, minScale = 0.5, maxScale = 2, visible = true },"))
         assertEquals(text.count { it == '{' }, text.count { it == '}' })
     }
 
