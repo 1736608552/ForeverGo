@@ -75,6 +75,9 @@ object TouchSpec {
     const val STICK_FADE_MS = 150f
     const val STICK_GOLD_HI = 0xFFF6D77A.toInt(); const val STICK_GOLD_MID = 0xFFB8862E.toInt(); const val STICK_GOLD_LO = 0xFF6E4A16.toInt()
     val AUTORUN_CHORD = cs(XKeycode.KEY_F3)
+    // Small relative cursor nudge right after an automatic mouselook press: WoW then treats RMB-up as ending
+    // a drag (never a stationary right-click that would open gossip / unit menu / loot).
+    const val STEER_NUDGE_PX = 6
     val STICK_FWD = XKeycode.KEY_W; val STICK_BACK = XKeycode.KEY_S
     val STICK_LEFT = XKeycode.KEY_Q; val STICK_RIGHT = XKeycode.KEY_E          // strafe, WoW defaults
 

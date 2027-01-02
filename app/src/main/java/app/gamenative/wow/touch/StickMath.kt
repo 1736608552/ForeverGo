@@ -14,6 +14,10 @@ enum class Dir { FWD, BACK, LEFT, RIGHT }
 object StickMath {
     private val AXIS_SIN = sin(Math.toRadians(22.5)).toFloat()
 
+    /** Move-steer: while moving with the stick or auto-running in touch mode, hold RMB so the run follows the camera and A/D strafe. */
+    fun steerRmbHeld(moveEnabled: Boolean, inTouchMode: Boolean, wasdActive: Boolean, autoRun: Boolean) =
+        moveEnabled && inTouchMode && (wasdActive || autoRun)
+
     /** The finger is at the ring edge; once there it stays tilted down to 0.9, so a thumb resting on the edge ticks once. */
     fun fullTilt(rawMag: Float, was: Boolean) = rawMag >= if (was) 0.9f else 1f
 

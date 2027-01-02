@@ -10,6 +10,15 @@ class StickMathTest {
 
     @Test fun forwardPastDeadzone() = assertEquals(setOf(Dir.FWD), StickMath.keys(StickMath.vector(0f, -50f, 100f), dz))
 
+    @Test fun moveSteerRmbOnlyWhileMovingInTouchMode() {
+        assertTrue(StickMath.steerRmbHeld(true, true, true, false))
+        assertTrue(StickMath.steerRmbHeld(true, true, false, true))
+        assertTrue(StickMath.steerRmbHeld(true, true, true, true))
+        assertFalse("stopped and not auto-running", StickMath.steerRmbHeld(true, true, false, false))
+        assertFalse("disabled in settings", StickMath.steerRmbHeld(false, true, true, true))
+        assertFalse("controller / desktop session mode", StickMath.steerRmbHeld(true, false, true, true))
+    }
+
     @Test fun upRightDiagonalGivesTwoKeys() = assertEquals(setOf(Dir.FWD, Dir.RIGHT), StickMath.keys(StickMath.vector(50f, -50f, 100f), dz))
 
     @Test fun backLeftDiagonal() = assertEquals(setOf(Dir.BACK, Dir.LEFT), StickMath.keys(StickMath.vector(-50f, 50f, 100f), dz))

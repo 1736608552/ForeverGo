@@ -92,6 +92,8 @@ local function makeFrame(ftype, name, parent, template)
 	function f:IsShown() return self._shown end
 	function f:IsVisible() return self._shown end
 	function f:SetSize(w, h) self._w, self._h = w, h end
+	function f:SetWidth(w) self._w = w end
+	function f:SetHeight(h) self._h = h end
 	function f:GetSize() return self._w or 100, self._h or 100 end
 	function f:GetWidth() return self._w or 100 end
 	function f:GetHeight() return self._h or 100 end
@@ -555,7 +557,7 @@ function InitiateTrade(u) table.insert(tbCalled, { "trade", u }); return true en
 _G._fg_performInteract = function(force) table.insert(tbCalled, { "interact", force }); return true end
 
 local tbOk, tbErr = pcall(dofile, ROOT .. "/app/src/main/assets/wow/addons_1120/ForeverGo_Touch/TargetBar.lua")
-check(tbOk, "TargetBar.lua loads cleanly")
+check(tbOk, "TargetBar.lua loads cleanly" .. (tbOk and "" or (": " .. tostring(tbErr))))
 if tbOk then
 	tbMode = "player"
 	_G._fgTargetBarRefresh()

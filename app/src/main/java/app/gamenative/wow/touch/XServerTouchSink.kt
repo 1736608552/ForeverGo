@@ -182,14 +182,17 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
                 xServer.injectKeyPress(key)
             }
         }
+        refreshMoveSteer()
     }
 
     private fun releaseWasd() {
-        if (wasdHeld.isEmpty()) return
-        wasdHeld.toList().forEach { key ->
-            wasdHeld.remove(key)
-            if (held.remove(key)) xServer.injectKeyRelease(key)
+        if (wasdHeld.isNotEmpty()) {
+            wasdHeld.toList().forEach { key ->
+                wasdHeld.remove(key)
+                if (held.remove(key)) xServer.injectKeyRelease(key)
+            }
         }
+        refreshMoveSteer()
     }
 
     override fun replugPad(reason: String) = xServer.winHandler?.replugTouchPad(reason) == true
@@ -251,11 +254,42 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
         if (ix != 0 || iy != 0) xServer.injectPointerMoveDelta(ix, iy)
     }
 
+    // Shared right button: two independent owners (`buttons` for gesture/cursor drags, `moveRmb` for stick/auto-run).
+    // Physical RMB goes up only after BOTH owners let go, so lifting the camera finger mid-run never drops mouselook.
+    private var moveRmb = false
+    private var physicalRight = false
+
+    fun refreshMoveSteer() {
+        val want = StickMath.steerRmbHeld(TouchSession.moveSteerEnabled, TouchSession.mode == SessionMode.TOUCH, wasdHeld.isNotEmpty(), TouchSession.autoRunning)
+        if (moveRmb != want) {
+            moveRmb = want
+            syncRightButton()
+        }
+    }
+
+    private fun syncRightButton() {
+        val want = moveRmb || buttons.contains(MouseButton.RIGHT)
+        if (want == physicalRight) return
+        physicalRight = want
+        if (want) {
+            xServer.injectPointerButtonPress(Pointer.Button.BUTTON_RIGHT)
+            // Nudge only for movement-owned presses so WoW never reads release as a right-click interact.
+            if (moveRmb) xServer.injectPointerMoveDelta(TouchSpec.STEER_NUDGE_PX, 0)
+        } else {
+            xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT)
+        }
+        InputRouting.log("RIGHT ${if (want) "down" else "up"} (move=$moveRmb)")
+    }
+
     override fun button(button: MouseButton, down: Boolean) {
         if (down && !enabled) return
-        val code = if (button == MouseButton.LEFT) Pointer.Button.BUTTON_LEFT else Pointer.Button.BUTTON_RIGHT
         if (!(if (down) buttons.add(button) else buttons.remove(button))) return
-        if (down) xServer.injectPointerButtonPress(code) else xServer.injectPointerButtonRelease(code)
+        if (button == MouseButton.RIGHT) {
+            syncRightButton()
+        } else {
+            val code = Pointer.Button.BUTTON_LEFT
+            if (down) xServer.injectPointerButtonPress(code) else xServer.injectPointerButtonRelease(code)
+        }
         InputRouting.log("$button ${if (down) "down" else "up"}")
     }
 
@@ -297,12 +331,17 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
 
     override fun releaseAll() {
         releaseWasd()
+        moveRmb = false
         leftStick(0f, 0f)
         flushPending()
         latchRelease?.let { handler.removeCallbacks(it) }
         latchRelease = null
         controlRelease?.let { handler.removeCallbacks(it); it.run() }
         buttons.toList().forEach { button(it, false) }
+        if (physicalRight) {
+            xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT)
+            physicalRight = false
+        }
         val hadLatch = latches.isNotEmpty()
         latches.clear()
         held.toList().forEach { keyUp(it) }

@@ -144,6 +144,10 @@ object TouchSettings {
     fun worldSteer(context: Context) = prefs(context).getBoolean("touch_worldSteer", true)
     fun setWorldSteer(context: Context, on: Boolean) = prefs(context).edit().putBoolean("touch_worldSteer", on).apply()
 
+    // Stick/auto-run holds shared RMB (mouselook + A/D strafe) and releases to left-click on stop.
+    fun moveSteer(context: Context) = prefs(context).getBoolean("touch_moveSteer", true)
+    fun setMoveSteer(context: Context, on: Boolean) = prefs(context).edit().putBoolean("touch_moveSteer", on).apply()
+
     // App only, like uiMode: the frame cap is applied on the Android side.
     fun batterySaver(context: Context) = prefs(context).getBoolean(KEY_BATTERY_SAVER, true)
 

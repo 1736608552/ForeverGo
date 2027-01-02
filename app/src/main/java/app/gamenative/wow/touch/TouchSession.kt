@@ -341,6 +341,13 @@ object TouchSession {
 
     /** Auto-run started by the stick and not cancelled yet; camera drags then steer the run. */
     @Volatile var autoRunning = false
+        set(value) {
+            if (field == value) return
+            field = value
+            onAutoRunChanged?.invoke(value)
+        }
+    @Volatile var onAutoRunChanged: ((Boolean) -> Unit)? = null
+    @Volatile var moveSteerEnabled = true
 
     /** Touch layer is live: the sink exists and the HUD is the touch session's. */
     val attached get() = sink != null
@@ -393,6 +400,8 @@ object TouchSession {
         rowTries = ROW_TRIES
         this.sink = sink
         this.context = context
+        moveSteerEnabled = TouchSettings.moveSteer(context)
+        onAutoRunChanged = { (sink as? XServerTouchSink)?.refreshMoveSteer() }
         val now = SystemClock.uptimeMillis()
         val created = SessionReducer(now).also { reducer = it }
         created.onHandoffSetting(TouchSettings.bool(context, TouchOption.PAD_HANDOFF), now)
@@ -410,6 +419,7 @@ object TouchSession {
         beacon = null
         ui = null
         autoRunning = false
+        onAutoRunChanged = null
         mode = SessionMode.TOUCH
         virtualPad = false
         sink = null
