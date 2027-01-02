@@ -499,25 +499,9 @@ internal suspend fun prepareLaunch(
             // Use phone-fitted screenSize directly (not GameScreen.startSize's square fishing/pad canvas) so aspect == phone aspect.
             val startRes = app.gamenative.wow.product.scaledRenderSize(screenSize, scale)
             legacyX11Size = screenSize
-            if (startRes.matches(Regex("\\d+x\\d+"))) {
-                val kept = cfg.readLines().filterNot {
-                    val t = it.trimStart()
-                    t.startsWith("SET gxResolution ", ignoreCase = true) ||
-                        t.startsWith("SET gxWindowedResolution ", ignoreCase = true) ||
-                        t.startsWith("SET gxFullscreenResolution ", ignoreCase = true) ||
-                        t.startsWith("SET gxMaximize ", ignoreCase = true) ||
-                        t.startsWith("SET gxWindowed ", ignoreCase = true) ||
-                        t.startsWith("SET RenderScale ", ignoreCase = true)
-                }
-                val updated = kept + listOf(
-                    "SET gxResolution \"$startRes\"",
-                    "SET gxWindowedResolution \"$startRes\"",
-                    "SET gxFullscreenResolution \"$startRes\"",
-                    "SET gxWindowed \"0\"",
-                    "SET gxMaximize \"1\"",
-                )
-                cfg.writeText(updated.joinToString("\n", postfix = "\n"))
-            }
+            val existing = cfg.readLines()
+            val updated = legacyConfigLines(existing, startRes)
+            if (updated != existing) cfg.writeText(updated.joinToString("\n", postfix = "\n"))
         }
         TouchAddonInstaller.sync(context, gameRoot, product, touch)
         if (product.isLegacyVanilla) app.gamenative.wow.LegacyBridgeInstaller.sync(context, flavorDir)
@@ -908,6 +892,35 @@ private fun ensureGameConfig(root: File, product: WowProduct, screenSize: String
     ) ?: return
     configWtf.parentFile?.mkdirs()
     configWtf.writeTextSafely(updated.joinToString("\n") + "\n")
+}
+
+/**
+ * 1.12 (legacy vanilla / Capybara 1.12.1 MPQ) Config.wtf lines, reapplied on every launch:
+ *  - Fullscreen borderless: gxWindowed "0" + gxMaximize "1" avoids the Wine title bar and black side bars.
+ *  - scriptMemory "0": unlimited UI/addon memory (0 = no 48 MB cap), so addons never hit the
+ *    "AddOns are using too much memory" limit or get kicked out on reload.
+ * Idempotent: strips prior managed keys (case-insensitively) before appending the canonical lines.
+ */
+internal fun legacyConfigLines(existing: List<String>, startRes: String): List<String> {
+    if (!startRes.matches(Regex("\\d+x\\d+"))) return existing
+    val kept = existing.filterNot {
+        val t = it.trimStart()
+        t.startsWith("SET gxResolution ", ignoreCase = true) ||
+            t.startsWith("SET gxWindowedResolution ", ignoreCase = true) ||
+            t.startsWith("SET gxFullscreenResolution ", ignoreCase = true) ||
+            t.startsWith("SET gxMaximize ", ignoreCase = true) ||
+            t.startsWith("SET gxWindowed ", ignoreCase = true) ||
+            t.startsWith("SET RenderScale ", ignoreCase = true) ||
+            t.startsWith("SET scriptMemory ", ignoreCase = true)
+    }
+    return kept + listOf(
+        "SET gxResolution \"$startRes\"",
+        "SET gxWindowedResolution \"$startRes\"",
+        "SET gxFullscreenResolution \"$startRes\"",
+        "SET gxWindowed \"0\"",
+        "SET gxMaximize \"1\"",
+        "SET scriptMemory \"0\"",
+    )
 }
 
 /**

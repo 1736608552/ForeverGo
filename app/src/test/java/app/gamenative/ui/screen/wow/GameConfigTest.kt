@@ -388,4 +388,17 @@ class GameConfigTest {
         val fresh = buildConfigWtf(null, WowProduct.FOREVER, "1920x1080", gamePadEnable = "0")!!
         assertEquals(listOf("SET GamePadEnable \"0\""), fresh.filter { it.startsWith("SET GamePadEnable") })
     }
+
+    @Test
+    fun legacyConfigForcesUnlimitedAddonMemoryAndIsIdempotent() {
+        val old = listOf("SET realmName \"Capybara\"", "SET scriptMemory \"48\"", "set SCRIPTMEMORY \"64\"", "SET gxWindowed \"1\"")
+        val updated = legacyConfigLines(old, "1280x720")
+        assertEquals(1, updated.count { it.startsWith("SET scriptMemory ", ignoreCase = true) })
+        assertTrue("SET scriptMemory \"0\"" in updated)
+        assertTrue("SET gxWindowed \"0\"" in updated)
+        assertTrue("SET gxMaximize \"1\"" in updated)
+        assertTrue("SET realmName \"Capybara\"" in updated)
+        assertEquals(updated, legacyConfigLines(updated, "1280x720"))
+        assertEquals(emptyList<String>(), legacyConfigLines(emptyList(), "invalid"))
+    }
 }
