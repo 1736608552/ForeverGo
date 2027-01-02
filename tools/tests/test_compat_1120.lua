@@ -368,7 +368,11 @@ if CAPI then
 	C_Container = {
 		SortBags = function() nativeSortCalled = nativeSortCalled + 1 end,
 		GetContainerNumSlots = function(b) return GetContainerNumSlots(b) end,
-		GetContainerItemInfo = function(b, s) return { itemID = 11952, iconFileID = "x", stackCount = 1, hyperlink = "item:11952" } end,
+		GetContainerItemInfo = function(b, s)
+			local it = bags[b] and bags[b][s]
+			if not it then return nil end
+			return { itemID = it.id, iconFileID = it.tex, stackCount = it.count, hyperlink = it.link }
+		end,
 		GetContainerItemQuestInfo = function(b, s)
 			if b == 0 and s == 1 then return { isQuestItem = true, questID = 1001, isActive = true } end
 			return { isQuestItem = false, isActive = false }

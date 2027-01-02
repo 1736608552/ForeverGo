@@ -1574,13 +1574,18 @@ local function _fg_itemUseSpell(id)
 		local line = texts[i]
 		local s = nil
 		if trig and trig ~= "" and string.sub(line, 1, string.len(trig)) == trig then
-			s = string.sub(line, string.len(trig) + 1)
-		elseif string.find(line, "^使用") or string.find(line, "^Use:") then
-			s = string.gsub(line, "^[^:：]*[:：]%s*", "")
-			if s == line then s = string.gsub(line, "^使用%s*", "") end
+			s = line:sub(string.len(trig) + 1)
+		elseif string.sub(line, 1, 6) == "使用" then
+			s = line:sub(7)
+		elseif string.sub(line, 1, 4) == "Use:" then
+			s = line:sub(5)
 		end
-		if s and s ~= "" then
-			s = string.gsub(s, "^[:：]%s*", "")
+		if s then
+			-- Never put UTF-8 "：" inside Lua [] classes (matches single bytes and corrupts text).
+			s = string.gsub(s, "^%s*", "")
+			if string.sub(s, 1, 1) == ":" then s = string.sub(s, 2)
+			elseif string.sub(s, 1, 3) == "：" then s = string.sub(s, 4) end
+			s = string.gsub(s, "^%s*", "")
 			s = string.gsub(s, "%s*%(.*%)$", "")
 			if s ~= "" then return s end
 		end
@@ -2076,6 +2081,7 @@ do
 end
 if not C_QuestLog then
 	C_QuestLog = {
+		__fg_stub = true,
 		GetNumQuestLogEntries = function() return GetNumQuestLogEntries and GetNumQuestLogEntries() or 0, 0 end,
 		GetInfo = function() return nil end,
 		GetTitleForQuestID = function() return nil end,
@@ -2151,6 +2157,7 @@ if not C_PetJournal then C_PetJournal = { GetNumPets = function() return 0, 0 en
 if not C_PetInfo then C_PetInfo = { IsPetOrderMoveToPending = function() return false end } end
 if not C_MountJournal then
 	C_MountJournal = {
+		__fg_stub = true,
 		GetMountIDs = function() return {} end,
 		GetMountInfoByID = function() return nil end,
 		GetMountFromSpell = function() return nil end,
@@ -2538,7 +2545,9 @@ do
 
 	if type(C_MountJournal) ~= "table" then C_MountJournal = {} end
 	local mj = C_MountJournal
-	if not mj.GetMountIDs then
+	local mjForce = mj.__fg_stub == true
+	mj.__fg_stub = nil
+	if mjForce or not mj.GetMountIDs then
 		mj.GetMountIDs = function()
 			local list, out = buildMounts(), {}
 			local i
@@ -2546,7 +2555,7 @@ do
 			return out
 		end
 	end
-	if not mj.GetMountInfoByID then
+	if mjForce or not mj.GetMountInfoByID then
 		mj.GetMountInfoByID = function(mid)
 			local e = findMountEntry(mid)
 			if not e then return nil end
@@ -2568,7 +2577,7 @@ do
 			return name, sid, icon, active, true, 0, false, false, 0, false, true, mid
 		end
 	end
-	if not mj.SummonByID then
+	if mjForce or not mj.SummonByID then
 		mj.SummonByID = function(mid)
 			local e = findMountEntry(mid)
 			if not e then return false end
@@ -2613,6 +2622,8 @@ do
 	-- C_QuestLog field completion --------------------------------------------------
 	if type(C_QuestLog) == "table" then
 		local Q = C_QuestLog
+		local qForce = Q.__fg_stub == true
+		Q.__fg_stub = nil
 		local nativeGetInfo = (capi and type(Q.GetInfo) == "function") and Q.GetInfo or nil
 		local nativeGetLogIdx = (type(Q.GetLogIndexForQuestID) == "function") and Q.GetLogIndexForQuestID or nil
 		local nativeGetQidForLogIdx = (type(Q.GetQuestIDForLogIndex) == "function") and Q.GetQuestIDForLogIndex or nil
@@ -2662,7 +2673,7 @@ do
 			return nil
 		end
 
-		if not Q.GetInfo then
+		if qForce or not Q.GetInfo then
 			Q.GetInfo = function(idx)
 				if not GetQuestLogTitle or type(idx) ~= "number" then return nil end
 				local title, lvl, _, hdr, col, comp = GetQuestLogTitle(idx)
@@ -2674,8 +2685,8 @@ do
 				}
 			end
 		end
-		if not Q.GetLogIndexForQuestID then Q.GetLogIndexForQuestID = logIndexOf end
-		if not Q.GetQuestIDForQuestWatchIndex then
+		if qForce or not Q.GetLogIndexForQuestID then Q.GetLogIndexForQuestID = logIndexOf end
+		if qForce or not Q.GetQuestIDForQuestWatchIndex then
 			Q.GetQuestIDForQuestWatchIndex = function(w)
 				if not GetQuestIndexForWatch then return nil end
 				local idx = GetQuestIndexForWatch(w)
@@ -2683,26 +2694,26 @@ do
 				return questIDAt(idx)
 			end
 		end
-		if not Q.GetNumQuestWatches then
+		if qForce or not Q.GetNumQuestWatches then
 			Q.GetNumQuestWatches = function()
 				if not GetNumQuestWatches then return 0 end
 				local n = GetNumQuestWatches()
 				return n or 0
 			end
 		end
-		if not Q.AddQuestWatch then
+		if qForce or not Q.AddQuestWatch then
 			Q.AddQuestWatch = function(qid)
 				local idx = logIndexOf(qid)
 				if idx and type(AddQuestWatch) == "function" then return pcall(AddQuestWatch, idx) end
 			end
 		end
-		if not Q.RemoveQuestWatch then
+		if qForce or not Q.RemoveQuestWatch then
 			Q.RemoveQuestWatch = function(qid)
 				local idx = logIndexOf(qid)
 				if idx and type(RemoveQuestWatch) == "function" then return pcall(RemoveQuestWatch, idx) end
 			end
 		end
-		if not Q.GetQuestWatchType then
+		if qForce or not Q.GetQuestWatchType then
 			Q.GetQuestWatchType = function(qid)
 				local idx = logIndexOf(qid)
 				if idx and type(IsQuestWatched) == "function" then
@@ -2712,7 +2723,7 @@ do
 				return nil
 			end
 		end
-		if not Q.GetQuestObjectives then
+		if qForce or not Q.GetQuestObjectives then
 			Q.GetQuestObjectives = function(qid)
 				local out, idx = {}, logIndexOf(qid)
 				local getN = GetNumQuestLeaderBoards or GetNumQuestLeaderboards
@@ -2730,13 +2741,30 @@ do
 				return out
 			end
 		end
-		if not Q.IsComplete then
+		if qForce or not Q.IsComplete then
 			Q.IsComplete = function(qid)
 				local idx = logIndexOf(qid)
 				if not idx or not GetQuestLogTitle then return false end
 				local _, _, _, _, _, comp = GetQuestLogTitle(idx)
 				return comp == 1 or comp == true
 			end
+		end
+		if qForce or not Q.GetNumQuestLogEntries then
+			Q.GetNumQuestLogEntries = function()
+				if not GetNumQuestLogEntries then return 0, 0 end
+				local n = GetNumQuestLogEntries()
+				return n or 0, 0
+			end
+		end
+		if qForce or not Q.GetTitleForQuestID then
+			Q.GetTitleForQuestID = function(qid)
+				local idx = logIndexOf(qid)
+				if idx and GetQuestLogTitle then local t = GetQuestLogTitle(idx); return t end
+				return nil
+			end
+		end
+		if qForce or not Q.IsOnQuest then
+			Q.IsOnQuest = function(qid) return logIndexOf(qid) ~= nil end
 		end
 		Q.SetSelectedQuest = Q.SetSelectedQuest or function(qid)
 			local idx = logIndexOf(qid)

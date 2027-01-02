@@ -31,8 +31,10 @@ jobs:
 
       - name: Run Compat1120 Lua 5.0.3 behavioral tests (pure 1.12 and ClassicAPI)
         run: |
-          lua5.0 tools/tests/test_compat_1120.lua "$GITHUB_WORKSPACE" pure
-          lua5.0 tools/tests/test_compat_1120.lua "$GITHUB_WORKSPACE" capi
+          rc=0
+          lua5.0 tools/tests/test_compat_1120.lua "$GITHUB_WORKSPACE" pure || rc=1
+          lua5.0 tools/tests/test_compat_1120.lua "$GITHUB_WORKSPACE" capi || rc=1
+          exit $rc
 
       - name: Parse-check and package addons_1120
         run: |
