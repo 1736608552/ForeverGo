@@ -292,17 +292,22 @@ ns.Listen("GROUP_ROSTER_UPDATE", markFromSkull)
 -- Minimap zoom: the minimap's own zoom-in button until fully in, then zoom-out, and back (read out of combat).
 local zoom = secureButton("ForeverGoMinimapZoom", "click")
 local zoomingIn = true
+-- _fg_112_minimap_zoom
 zoom:SetScript("PreClick", function(self, _, down)
-	if down or InCombatLockdown() or not (Minimap and Minimap.ZoomIn and Minimap.ZoomOut) then return end
-
+	if down or InCombatLockdown() then return end
+	local zIn = (Minimap and Minimap.ZoomIn) or _G.MinimapZoomIn
+	local zOut = (Minimap and Minimap.ZoomOut) or _G.MinimapZoomOut
+	if not zIn or not zOut then return end
 	local level, levels = call(Minimap.GetZoom, Minimap), call(Minimap.GetZoomLevels, Minimap)
 	if level and levels then
 		if level >= levels - 1 then zoomingIn = false elseif level <= 0 then zoomingIn = true end
+	else
+		zoomingIn = not zoomingIn
 	end
-	self:SetAttribute("clickbutton", zoomingIn and Minimap.ZoomIn or Minimap.ZoomOut)
+	self:SetAttribute("clickbutton", zoomingIn and zIn or zOut)
 end)
 ns.Listen("PLAYER_ENTERING_WORLD", function()
-	if not InCombatLockdown() and Minimap and Minimap.ZoomIn and not zoom:GetAttribute("clickbutton") then zoom:SetAttribute("clickbutton", Minimap.ZoomIn) end
+	if not InCombatLockdown() then local zIn = (Minimap and Minimap.ZoomIn) or _G.MinimapZoomIn; if zIn and not zoom:GetAttribute("clickbutton") then zoom:SetAttribute("clickbutton", zIn) end end
 end)
 
 -- Best items: secure item buttons holding the best bag item of each kind, written out of combat (usable in combat with
@@ -409,6 +414,7 @@ function api.Best()
 				call(C_Item.RequestLoadItemDataByID, id)
 			end
 			local heal, mana = pools(spellID)
+			if not heal and not mana and _G._fg_itemPools then local fh, fm = _G._fg_itemPools(id); heal, mana = fh, fm end
 			local item = { id = id, classID = classID, subClassID = subClassID, heal = heal, mana = mana, harm = harmful(id, spellID) }
 			minLevel, ilvl = minLevel or 0, ilvl or 0
 			for kind, fits in pairs(KINDS) do

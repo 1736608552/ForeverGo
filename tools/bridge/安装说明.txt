@@ -1,0 +1,81 @@
+====================================================
+ForeverGo 拾取/交互原版机制桥接包 — 安装与卸载说明
+====================================================
+
+【这是什么 / 为什么要它】
+原版 ForeverGo（racha/ForeverGo）的拾取键在官方现代客户端 WoW: Forever 上是这样工作的：
+1) 主按钮图标变成“拾取 / 交互”（LootAll / 交互光标图标）；
+2) 安卓层在主按钮正上方盖一个透明的 USE 按键（Beacon 第 19 位标记）；
+3) 手指点一下，USE 键发送组合键 CTRL-SHIFT-F1；
+4) 游戏原生 INTERACTTARGET（与目标交互）绑定调用
+   C_PlayerInteractionManager.InteractUnit("anyinteract")
+   执行一次引擎原生右键交互：尸体直接拾取（开自动拾取直接进包），
+   NPC 打开对话/商店，草药/箱子/矿点直接采集。
+
+你的 1.18.1（基于 1.12.1 引擎）客户端默认没有 softinteract 软目标、
+INTERACTTARGET 绑定、InteractUnit 和原生 SetOverrideBinding，所以纯插件
+无法隔空右键尸体。本包提供 ClassicAPI（官方 v1.27.9 原版 DLL）把这些原生
+能力补进游戏引擎；同时用一个极小的代理 d3d9.dll 自动把 ClassicAPI 带进
+游戏，不用 VanillaFixes、不用改 APK、不用重装游戏。
+
+────────────────────────────────────────────
+【安装位置】
+不是插件目录！要放到游戏根目录（和 WoW.exe 同一层）。
+
+你手机上的游戏根目录（之前诊断日志确认）：
+  /storage/emulated/0/Capybara 1.18.1/
+（游戏内/Wine 里对应 G:\）
+
+────────────────────────────────────────────
+【安装步骤（约 30 秒，手机文件管理器即可）】
+先用 ForeverGo App 完全退出游戏，并彻底杀掉 App 后台进程
+（最近任务里划掉，或系统设置里“强行停止”）。
+
+1. 用文件管理器进入游戏根目录：
+     内部存储/Capybara 1.18.1/
+   确认里面有 WoW.exe，以及原来的 d3d9.dll（你日志里加载的就是它，DXVK 2.4.1）。
+
+2. 把原来的 d3d9.dll 【重命名】为：
+     d3d9_real.dll
+   （注意后缀是 .dll，不要变成 .dll.txt；不是删掉，是改名备份。）
+
+3. 把本压缩包里的文件解压到这个目录（和 WoW.exe 同级）：
+     d3d9.dll            ← 我们的小代理（约 30 KB，会自动拉起 ClassicAPI 并转发给 d3d9_real.dll）
+     ClassicAPI.dll      ← 官方原版 v1.27.9（4,945,920 字节）
+
+   完成后游戏根目录里应该同时有：
+     WoW.exe
+     d3d9_real.dll       （你原来的 DXVK 文件，改名后的）
+     d3d9.dll            （本包的小代理）
+     ClassicAPI.dll      （本包的 ClassicAPI）
+
+4. 打开 ForeverGo 重新进游戏（完全重启 Wine）。
+
+────────────────────────────────────────────
+【装好后怎么验证生效了】
+1. 走到一只怪物尸体或 NPC 面前（约 10 码内、屏幕前方）：
+   - 中间主按钮应变成“拾取”图标（LootAll 光标/拾取图标）或交互图标；
+   - 直接点一下主按钮（此时是安卓透明 USE 层接收，发 CTRL-SHIFT-F1 →
+     原生 INTERACTTARGET）即可隔空拾取/对话，不再需要长按尸体 0.5 秒。
+2. 拾取窗口已经打开时，安卓层会自动隐藏 USE 透明层，点主按钮会走插件逻辑
+   一键全拿（LootSlot 全拿）。
+3. 聊天框输入：
+     /fginteract status
+   应显示 ClassicAPI 已加载（版本号）、原生 INTERACTTARGET 绑定存在。
+4. 想开关软目标弧度，也可以聊天框输入：
+     /console SoftTargetInteract 3
+     /console SoftTargetInteractArc 2   （2 = 屏幕范围都能选软目标，更宽；1 = 前方锥形）
+
+────────────────────────────────────────────
+【一键还原 / 卸载（完全不伤游戏）】
+如果出现打不开游戏、黑屏或闪退（概率很低），只要：
+1. 彻底杀掉 App 进程；
+2. 到游戏根目录删掉新的 d3d9.dll 和 ClassicAPI.dll；
+3. 把 d3d9_real.dll 重命名回 d3d9.dll。
+立刻恢复到原来的纯 DXVK 渲染环境，不需要重装任何东西。
+
+────────────────────────────────────────────
+【两个压缩包分别放哪（别放混）】
+- ForeverGo-Interact-Bridge-addon-vXX.zip  → 放游戏根目录（本包）
+- ForeverGo-addon-addon-vXX.zip            → 解压到 Interface/AddOns/
+  （覆盖 ForeverGo / ForeverGo_Touch / ForeverGo_Controller / ForeverGo_Fishing）

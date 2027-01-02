@@ -479,13 +479,17 @@ def apply_zhCN_literals(text, addon_name, tokenize_fn):
     text = text.replace('{ header = "Master" }', '{ header = "总开关" }', 1)
     text = text.replace('ui.Button("Close",', 'ui.Button("关闭",')
 
-    # Pure 1.12: keep Android's USE key overlay off the interact main button so a finger tap on it
-    # lands as a real mouse click on ns.Wheel.main (which runs Context PostClick -> _fg_performInteract).
-    # Fishing keeps the overlay because fishing reeling uses its own CTRL-SHIFT-F8 chord binding.
+    # Pickup/interact chain:
+    # - When ClassicAPI is loaded into WoW.exe (_fg_isClassicAPI()), restore upstream's exact bit19 rule so
+    #   Android lays its transparent USE overlay over the main button and sends CTRL-SHIFT-F1, which native
+    #   SetOverrideBinding maps to native INTERACTTARGET (C_PlayerInteractionManager.InteractUnit("anyinteract")).
+    #   When a window (e.g. loot frame) is open, Android hides USE by itself and clicks fall to Context PostClick.
+    # - Pure 1.12 without ClassicAPI: keep v26 behavior (USE overlay only for fishing), because 1.12 has no
+    #   INTERACTTARGET / softinteract and Android's chord otherwise lands on nothing.
     if addon_name == "ForeverGo":
         text = text.replace(
             'and (kind == "interact" or kind == "fishing" or not ns.Context and select(2, pcall(UnitExists, "softinteract")) == true))',
-            'and (kind == "fishing"))',
+            'and (kind == "fishing" or (_fg_isClassicAPI and _fg_isClassicAPI() and (kind == "interact" or (not ns.Context and select(2, pcall(UnitExists, "softinteract")) == true)))))',
             1,
         )
 
@@ -514,6 +518,41 @@ def apply_zhCN_literals(text, addon_name, tokenize_fn):
             'onRelease(button)\n\tbutton:EnableMouseWheel(true)\n\tbutton:SetScript("OnMouseWheel", function(_, delta)\n\t\tapi.RailScrollTo((scroll:GetVerticalScroll() or 0) - (delta or 0) * ns.Dp(RAIL.size + RAIL.gap))\n\tend)\n\tbutton:HookScript("OnMouseDown", function(_, mouse) if mouse == "RightButton" then startLift(spec.id) end end)',
             1,
         )
+
+
+        # GoActions: 1.12 MinimapZoomIn / MinimapZoomOut fallback (Minimap.ZoomIn is a retail field).
+        if 'local zoom = secureButton("ForeverGoMinimapZoom", "click")' in text and "_fg_112_minimap_zoom" not in text:
+            a = text.index('zoom:SetScript("PreClick", function(self, _, down)')
+            b = text.index('ns.Listen("PLAYER_ENTERING_WORLD"', a)
+            new_zoom = (
+                '-- _fg_112_minimap_zoom\n'
+                'zoom:SetScript("PreClick", function(self, _, down)\n'
+                '\tif down or InCombatLockdown() then return end\n'
+                '\tlocal zIn = (Minimap and Minimap.ZoomIn) or _G.MinimapZoomIn\n'
+                '\tlocal zOut = (Minimap and Minimap.ZoomOut) or _G.MinimapZoomOut\n'
+                '\tif not zIn or not zOut then return end\n'
+                '\tlocal level, levels = call(Minimap.GetZoom, Minimap), call(Minimap.GetZoomLevels, Minimap)\n'
+                '\tif level and levels then\n'
+                '\t\tif level >= levels - 1 then zoomingIn = false elseif level <= 0 then zoomingIn = true end\n'
+                '\telse\n'
+                '\t\tzoomingIn = not zoomingIn\n'
+                '\tend\n'
+                '\tself:SetAttribute("clickbutton", zoomingIn and zIn or zOut)\n'
+                'end)\n'
+            )
+            text = text[:a] + new_zoom + text[b:]
+            text = text.replace(
+                'if not InCombatLockdown() and Minimap and Minimap.ZoomIn and not zoom:GetAttribute("clickbutton") then zoom:SetAttribute("clickbutton", Minimap.ZoomIn) end',
+                'if not InCombatLockdown() then local zIn = (Minimap and Minimap.ZoomIn) or _G.MinimapZoomIn; if zIn and not zoom:GetAttribute("clickbutton") then zoom:SetAttribute("clickbutton", zIn) end end',
+                1,
+            )
+        # GoActions consumables: pure-1.12 fallback classifies heal/mana via item tooltip when spell description is unavailable.
+        if "local heal, mana = pools(spellID)" in text and "_fg_itemPools" not in text:
+            text = text.replace(
+                "local heal, mana = pools(spellID)",
+                "local heal, mana = pools(spellID)\n\t\t\tif not heal and not mana and _G._fg_itemPools then local fh, fm = _G._fg_itemPools(id); heal, mana = fh, fm end",
+                1,
+            )
 
     STRUCT_KEYS = {
         "frame", "id", "key", "type", "kind", "point", "relPoint", "strata", "layer",

@@ -25,7 +25,14 @@ jobs:
           tar -xzf /tmp/lua-5.0.3.tar.gz -C /tmp
           make -C /tmp/lua-5.0.3 -j2 > /dev/null
           sudo cp /tmp/lua-5.0.3/bin/luac /usr/local/bin/luac5.0
+          sudo cp /tmp/lua-5.0.3/bin/lua /usr/local/bin/lua5.0
           luac5.0 -v
+          lua5.0 -v
+
+      - name: Run Compat1120 Lua 5.0.3 behavioral tests (pure 1.12 and ClassicAPI)
+        run: |
+          lua5.0 tools/tests/test_compat_1120.lua "$GITHUB_WORKSPACE" pure
+          lua5.0 tools/tests/test_compat_1120.lua "$GITHUB_WORKSPACE" capi
 
       - name: Parse-check and package addons_1120
         run: |
@@ -82,15 +89,64 @@ jobs:
             dist/ForeverGo-addon-${{ env.TAG }}.zip
             dist/DragonflightUI-Reforged-zhCN-${{ env.TAG }}.zip
             dist/ForeverGo-FULL-UI-${{ env.TAG }}.zip
+            FEATURES_PARITY_zhCN.md
           body: |
-            包含三个压缩包，解压到 `Interface/AddOns/` 覆盖后**完全杀掉 App 进程再重新进游戏**（轻量包已内置 `ForeverGo/.dev` 防 APK 启动时打回内置旧版；无需重装 APK）：
-            - **`ForeverGo-addon-${{ env.TAG }}.zip`（约 450 KB 轻量包）**：ForeverGo / ForeverGo_Touch / ForeverGo_Controller / ForeverGo_Fishing 四个默认插件文件夹（已汉化剩余英文 + 修复右侧菜单滑动与拾取按钮）。
-            - **`DragonflightUI-Reforged-zhCN-${{ env.TAG }}.zip`（巨龙插件单独汉化包）**：仅 `DragonflightUI-Reforged` 一个文件夹，界面设置项、模块名称、悬浮提示等已全部汉化为简体中文；没有装巨龙插件或不想动巨龙插件的用户可不下载这个包。
-            - **`ForeverGo-FULL-UI-${{ env.TAG }}.zip`（一键完整 UI 整合包）**：ForeverGo 4 件套（汉化版）+ **汉化版** `DragonflightUI-Reforged` + `ModernSpellBook` + `ModernMapMarkers`（首次整套安装或想整套换新用）。
+            ## 快速选择下载
+            - **想按原版一键点主按钮隔空拾取/对话/采集**：先下载并安装 **`ForeverGo-Interact-Bridge-${{ env.TAG }}.zip`**（一次性放游戏根目录，**不用 VanillaFixes、不用重装 APK、不用重装游戏**），再覆盖下面的插件包。安装步骤见下方或压缩包内 `安装说明.txt`。
+            - **不想动游戏根目录 DLL**：只覆盖下面的插件包也能用（纯 1.12 下点主按钮自动一键全拿已打开的拾取窗；隔空点尸体仍用「屏幕上长按尸体 0.5 秒」原生右键自动拾取），与 v26 完全兼容无回归。
 
-            **addon-v26 更新内容**：
-            1. **修复右侧白齿轮菜单不能上下滑动**：根因是 1.12 根本没有 `IsMouseButtonDown`（该接口 2.0 才加入），旧兼容层返回恒 `false`，导致手指按在图标上滑动时判定鼠标未按下。现改为在兼容层全局追踪每个框体的真实鼠标按下/松开事件实现 `IsMouseButtonDown`，同时修复了 Hub 设置页、法术书、网格编辑等所有依赖该接口的滑动/拖动；菜单图标本身也支持滚轮与双指滑动。
-            2. **修复拾取按钮点了没反应**：1.12 下不再让安卓 `USE` 透明按键覆盖在交互主按钮上抢触摸发键盘组合键（旧链路 `CTRL-SHIFT-F1` 未触发），手指点主按钮直接作为真实左键点击到插件主按钮：拾取窗口已打开时一键全拿物品；有 ClassicAPI/Interact.dll 时直接隔空交互；纯 1.12 无 DLL 且窗口未开时给出明确屏幕提示（隔空点尸体仍用「屏幕上长按尸体 0.5 秒」原生右键 + 自动拾取，已实测有效）。`CTRL-SHIFT-F1` 绑定也增加自动验证与回退。
-            3. **巨龙插件 DragonflightUI-Reforged 完整汉化**：汉化配置面板标题、全部模块选项、按钮、提示说明、微缩菜单、小队/背包/地图/动作条等用户可见英文，保留内部配置键和宏命令不变，所有 Lua 通过 5.0.3 语法校验。
-            4. **ForeverGo 四个默认插件补全汉化**：设置中心各分页（布局、按钮、技能轮盘、窗口/HUD、手感、应用连接、更新说明）、全部 `OPTION_ROWS` 设置项与说明、编辑模式工具栏、小队框体设置、HUD/轮盘/宠物环等元素名称、Go 动作列表（坐姿/选目标/药水/食物/标记/杂项动作等 80+ 动作名称）全部汉化；法术书与钓鱼界面即使客户端语言为 `enUS` 也强制使用内置简体中文词库。
-            5. 修复了 `HookScript` 在挂载鼠标按下钩子时的自递归隐患。
+            ### 插件压缩包（解压到 `Interface/AddOns/` 覆盖后，彻底杀掉 App 进程再重新进游戏）
+            - **`ForeverGo-addon-${{ env.TAG }}.zip`**：ForeverGo 四件套（轻量包，已内置 `ForeverGo/.dev` 防 APK 打回旧版，已汉化 + 完整功能修复）。
+            - **`DragonflightUI-Reforged-zhCN-${{ env.TAG }}.zip`**：巨龙插件单独汉化包（未装巨龙可不下）。
+            - **`ForeverGo-FULL-UI-${{ env.TAG }}.zip`**：一键完整 UI 整合包（ForeverGo 四件套 + 汉化版 DragonflightUI-Reforged + ModernSpellBook + ModernMapMarkers）。
+            - **`FEATURES_PARITY_zhCN.md`**：**全功能对照文档**（逐项列出 ✅ 已实现 / 🟡 有差异 / ❌ 未实现、原版机制、源码证据与补全状态）。
+
+            ### addon-v27 更新内容
+            1. **按原版机制还原一键拾取 / 交互（桥接包）**：
+               - 原版链路完整恢复：主按钮变拾取/交互图标 → Beacon bit19 置位 → 安卓在主按钮上盖透明 `USE` 按键 → 点击发 `CTRL-SHIFT-F1` → 原生 `SetOverrideBinding` → 原生 `INTERACTTARGET` → `C_PlayerInteractionManager.InteractUnit("anyinteract")`（锁定目标优先、否则软交互目标，**不会误攻击只能打的敌对目标**，配合自动拾取直接进包）。
+               - 桥接包内含官方原版 `ClassicAPI v1.27.9`（固定 SHA256 校验）与自研免 VanillaFixes 的 `d3d9.dll` 代理加载器（原 DXVK `d3d9.dll` 改名 `d3d9_real.dll`，18 个导出全部通过 PE EAT Forwarder 零开销转发，代理负责拉起 ClassicAPI）。**整个桥接包只在 GitHub Actions 交叉编译并做 PE 导出/导入表自动验证。**
+               - 钓鱼时主按钮自动发钓鱼键 `CTRL-SHIFT-F8`（抛竿态发钓鱼宏，收竿态原生 `INTERACTTARGET` 收竿）。
+            2. **不装桥接包（纯 1.12）也有大量功能补齐**（不再依赖 ClassicAPI 原生表）：
+               - 修正 ClassicAPI 原生「半张表」共存兼容：所有兼容层接口改为**字段级只补缺、不覆盖原生函数**（保留原生 `SortBags`、`GetMountFromSpell`、`SetOverrideBinding` 等）。
+               - 修正 ClassicAPI 下真实 `spellID` 被当成法术书槽位导致放错技能的问题（`FindSpellBookSlotByID` 精确反查槽位与等级）。
+               - 纯 1.12 补全 `GetItemInfoInstant` 完整 7 返回值（鱼竿/药水/食物/绷带/手雷分类与钓鱼装备识别恢复）、`GetContainerItemInfo.itemID`（背包物品按钮/任务物品按钮恢复）、`GetItemSpell`（按提示信息「使用：」行精确识别可用物品）、`C_TooltipInfo`（钓鱼加成扫描）、`GetTemporaryEnchantmentInfo`（鱼饵剩余时间/次数）、坐骑识别与 `C_MountJournal`（骑乘检测/召唤/精确按图标下马）、`C_QuestLog` 全套现代适配（任务奖励、任务目标、追踪）、换标记按钮 `ForeverGoMarkNext`（骷髅→叉→方块…循环）、小地图缩放按钮在 1.12 下回退到原生 `MinimapZoomIn/MinimapZoomOut`。
+               - 宏执行器新增 `/tm 0..8` 团队标记、`/target party1..4` 等小队单位 token、`/focus`（ClassicAPI 下生效）、精确 `/dismount`（按坐骑图标消坐骑 buff，不再误消第 1 个普通 buff）、`/readycheck`。
+            3. **质量保障（全部在 GitHub Actions 完成）**：全部插件 Lua 通过 `luac5.0 -p`（Lua 5.0.3）语法校验；新增 `lua5.0` 行为回归测试套件，分别在「纯 1.12 环境」与「ClassicAPI 原生半张表环境」下跑物品/施法/坐骑下马/任务/交互/绑定/标记循环共数十项断言，全绿才打包发布。
+
+            ---
+            ### 桥接包安装 4 步（只装一次，约 30 秒）
+            先**完全退出游戏并杀掉 ForeverGo App 进程**：
+            1. 用手机文件管理器打开游戏根目录：`内部存储/Capybara 1.18.1/`（与 `WoW.exe` 同层，即 Wine 的 `G:\`）。
+            2. 把目录里原来的 `d3d9.dll` **重命名**为 `d3d9_real.dll`（改名备份，不是删除）。
+            3. 解压 `ForeverGo-Interact-Bridge-${{ env.TAG }}.zip`，把里面的 `d3d9.dll` 和 `ClassicAPI.dll` 放进该游戏根目录（根目录此时应同时有 `WoW.exe`、`d3d9_real.dll`、`d3d9.dll`、`ClassicAPI.dll`）。
+            4. 打开 App 重新进游戏，输入 `/fginteract status` 验证：应显示 ClassicAPI 已加载、原生 `INTERACTTARGET` 可用。走到尸体/NPC 面前点一下主按钮即可隔空拾取/对话。
+
+            **还原/卸载**：彻底杀掉 App → 删除根目录新 `d3d9.dll` 和 `ClassicAPI.dll` → 把 `d3d9_real.dll` 改回 `d3d9.dll` 即可恢复纯 DXVK 原环境。
+
+  bridge:
+    needs: zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW i686 cross binutils and packaging tools
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq binutils-mingw-w64-i686 zip curl > /dev/null
+          i686-w64-mingw32-as --version | head -n1
+          i686-w64-mingw32-ld --version | head -n1
+
+      - name: Build and verify ClassicAPI bridge package
+        run: |
+          TAG="${{ env.TAG }}" bash tools/bridge/build_bridge.sh
+
+      - name: Upload bridge zip to the same release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          files: |
+            dist/ForeverGo-Interact-Bridge-${{ env.TAG }}.zip
+            FEATURES_PARITY_zhCN.md

@@ -1,0 +1,9 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+  CloseHandle
+  CreateThread
+  DisableThreadLibraryCalls
+  GetModuleHandleW
+  GetProcAddress
+  LoadLibraryW
+  Sleep

@@ -400,7 +400,7 @@ if not GetQuestDifficultyColor then
 		return { r = 1, g = 0.82, b = 0 }
 	end
 end
-if not IsMounted then IsMounted = function() return false end end
+if not IsMounted then IsMounted = function() return _fg_isMountedImpl and _fg_isMountedImpl() or false end end
 -- WoW 1.12.1 lists professions as spellbook tabs rather than GetProfessions(); map known profession names to tab slots.
 if not GetProfessions then
 	local _fg_profNames = { "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring", "Mining", "Skinning", "Herbalism", "Fishing", "Cooking", "First Aid",
@@ -868,14 +868,32 @@ if _G then
 	_G.BINDING_NAME_FOREVERGO_INTERACT = "ForeverGo 交互 / 拾取"
 end
 
+-- Detect ClassicAPI (https://github.com/brues-code/ClassicAPI) loaded into WoW.exe.
+-- ClassicAPI provides engine-native INTERACTTARGET, softinteract/anyinteract tokens,
+-- C_PlayerInteractionManager.InteractUnit and native SetOverrideBinding override bindings.
+function _fg_isClassicAPI()
+	if rawget(_G, "CLASSIC_API_VERSION") ~= nil then return true end
+	return type(C_PlayerInteractionManager) == "table"
+		and type(C_PlayerInteractionManager.InteractUnit) == "function"
+		and type(InteractUnit) == "function"
+		and type(UnitHasLootInteraction) == "function"
+end
+
 _fg_hasInteractBackend = function()
-	if type(InteractUnit) == "function" and UnitExists and UnitExists("target") then return true end
+	if type(C_PlayerInteractionManager) == "table" and type(C_PlayerInteractionManager.InteractUnit) == "function" then return true end
+	if type(InteractUnit) == "function" and UnitExists and (UnitExists("target") or UnitExists("softinteract")) then return true end
 	if type(InteractNearest) == "function" then return true end
 	if type(UnitXP) == "function" then
 		local ok, r = pcall(UnitXP, "interact", 1)
 		if ok and r ~= nil and r ~= false then return true end
 	end
 	return false
+end
+
+local function _fg_capiUnitFlag(fn, unit)
+	if type(fn) ~= "function" then return false end
+	local ok, v = pcall(fn, unit)
+	return ok and (v == true or v == 1)
 end
 
 _fg_performInteract = function(force)
@@ -891,9 +909,24 @@ _fg_performInteract = function(force)
 			return true
 		end
 	end
-	-- ClassicAPI (InteractUnit) or Interact.dll (InteractNearest) or UnitXP_SP3 interact:
-	-- these drive real engine interaction with the target/nearest unit from Lua without cursor position.
-	if type(InteractUnit) == "function" and UnitExists and UnitExists("target") then
+	-- ClassicAPI engine-native Interact Key (identical to what the INTERACTTARGET binding runs):
+	-- C_PlayerInteractionManager.InteractUnit("anyinteract") resolves locked interactable target first,
+	-- then the soft-interact candidate in view, and never attacks a hostile target.
+	if type(C_PlayerInteractionManager) == "table" and type(C_PlayerInteractionManager.InteractUnit) == "function" then
+		local ok, ran = pcall(C_PlayerInteractionManager.InteractUnit, "anyinteract")
+		if ok and (ran == true or ran == 1) then _fg_lastInteractAt = now; return true end
+	end
+	-- InteractUnit (ClassicAPI or other DLL) or Interact.dll (InteractNearest) or UnitXP_SP3 interact.
+	if type(InteractUnit) == "function" and _fg_isClassicAPI() then
+		if UnitExists and UnitExists("softinteract") then
+			local ok, r = pcall(InteractUnit, "softinteract")
+			if ok and r ~= nil and r ~= false then _fg_lastInteractAt = now; return true end
+		end
+		if UnitExists and UnitExists("target") and (_fg_capiUnitFlag(UnitHasLootInteraction, "target") or _fg_capiUnitFlag(UnitIsInteractable, "target")) then
+			local ok, r = pcall(InteractUnit, "target")
+			if ok and r ~= nil and r ~= false then _fg_lastInteractAt = now; return true end
+		end
+	elseif type(InteractUnit) == "function" and UnitExists and UnitExists("target") then
 		local ok = pcall(InteractUnit, "target")
 		if ok then _fg_lastInteractAt = now; return true end
 	end
@@ -954,6 +987,12 @@ end
 
 local function _fg_setInteractBinding(owner, key)
 	if not (SetBinding and key) then return end
+	if _fg_isClassicAPI() then
+		-- ClassicAPI has native INTERACTTARGET (engine binding -> C_PlayerInteractionManager.InteractUnit("anyinteract")).
+		-- Used directly for the fishing key (CTRL-SHIFT-F8) reel-in and for any fallback Use binding.
+		_fg_setBinding(owner, key, "INTERACTTARGET")
+		return
+	end
 	local action = _fg_interactActionForKey()
 	_fg_setBinding(owner, key, action)
 	-- Verify the client accepted the named Bindings.xml command; otherwise fall back to CLICK proxy binding.
@@ -979,21 +1018,50 @@ if not SetOverrideBinding then
 	end
 end
 
+-- With ClassicAPI, soft interact is engine-native (softinteract/anyinteract tokens + SoftTargetInteract CVar).
+-- SoftTargetInteract default is 1 = gamepad-only (never active on 1.12 without gamepad flag); set 3 = always on,
+-- and widen arc from 0 (hairline straight ahead) to 1 (front cone) so touch players don't have to aim pixel-perfect.
+local function _fg_syncSoftTargetCVars()
+	if not (_fg_isClassicAPI() and SetCVar and GetCVar) then return end
+	local touchOn = true
+	local ui = _G.ForeverGoUI
+	if ui and type(ui.Session) == "function" then
+		local ok, s = pcall(ui.Session)
+		if ok and s == false then touchOn = false end
+	end
+	if not touchOn then return end
+	pcall(SetCVar, "SoftTargetInteract", "3")
+	local arc = GetCVar("SoftTargetInteractArc")
+	if arc == "0" or arc == nil then pcall(SetCVar, "SoftTargetInteractArc", "1") end
+end
+if type(CreateFrame) == "function" then
+	local ok, sf = pcall(_orig_CreateFrame or CreateFrame, "Frame", "ForeverGoSoftTargetCVarFrame")
+	if ok and sf and sf.RegisterEvent then
+		sf:RegisterEvent("PLAYER_ENTERING_WORLD")
+		sf:RegisterEvent("FWT_ENABLED")
+		sf:SetScript("OnEvent", function() _fg_syncSoftTargetCVars() end)
+	end
+end
+_fg_syncSoftTargetCVars()
+
 SLASH_FGINTERACT1 = "/fginteract"
 SlashCmdList = SlashCmdList or {}
 SlashCmdList.FGINTERACT = function(msg)
 	msg = string.lower(tostring(msg or ""))
 	if string.find(msg, "status", 1, true) or string.find(msg, "help", 1, true) then
 		_fg_print("|cffffd100ForeverGo 交互能力检测：|r")
-		_fg_print("InteractUnit(ClassicAPI): " .. (type(InteractUnit) == "function" and "有" or "无")
+		_fg_print("ClassicAPI: " .. (_fg_isClassicAPI() and ("已加载 (v=" .. tostring(rawget(_G, "CLASSIC_API_VERSION")) .. ")") or "未加载")
 			.. "  UnitXP: " .. (type(UnitXP) == "function" and "有" or "无")
-			.. "  InteractNearest(Interact.dll): " .. (type(InteractNearest) == "function" and "有" or "无"))
-		_fg_print("CanLootUnit(SuperWoW): " .. (type(CanLootUnit) == "function" and "有" or "无")
-			.. "  UnitNameplate(SuperWoW): " .. (type(UnitNameplate) == "function" and "有" or "无")
-			.. "  SpellInfo(SuperWoW): " .. (type(SpellInfo) == "function" and "有" or "无"))
+			.. "  InteractNearest: " .. (type(InteractNearest) == "function" and "有" or "无"))
+		_fg_print("原生 INTERACTTARGET 可用: " .. (type(SetOverrideBinding) == "function" and _fg_isClassicAPI() and "是" or "否")
+			.. "  softinteract 目标: " .. tostring(UnitExists and UnitExists("softinteract") and (UnitName and UnitName("softinteract")) or "无"))
 		local al = GetCVar and GetCVar("autoLootDefault") or "?"
-		_fg_print("交互触发方式: " .. (_fg_hasInteractBackend and _fg_hasInteractBackend() and "DLL/UnitXP 一键交互" or "纯 1.12 原生长按右键 + 自动拾取(autoLootDefault=" .. tostring(al) .. ")"))
-		_fg_print("Use键 CTRL-SHIFT-F1 当前绑定: " .. tostring(GetBindingAction and GetBindingAction("CTRL-SHIFT-F1") or "?"))
+		_fg_print("SoftTargetInteract=" .. tostring(GetCVar and GetCVar("SoftTargetInteract")) .. " autoLoot=" .. tostring(al))
+		local curBind
+		if GetBindingAction then local okB, b = pcall(GetBindingAction, "CTRL-SHIFT-F1", true); if okB then curBind = b end end
+		local rawBind
+		if GetBindingAction then local okB2, b2 = pcall(GetBindingAction, "CTRL-SHIFT-F1", false); if okB2 then rawBind = b2 end end
+		_fg_print("Use键 CTRL-SHIFT-F1 当前绑定: " .. tostring(curBind or rawBind or "?") .. " (基础绑定: " .. tostring(rawBind or "?") .. ")")
 		return
 	end
 	if not _fg_performInteract(true) then
@@ -1251,6 +1319,13 @@ local function _fg_spellbookIndex(idOrName)
 	end
 	if type(idOrName) ~= "number" then return nil end
 	local special = _FG_SPECIAL_SPELL_NAMES[idOrName]
+	if _fg_isClassicAPI() and type(FindSpellBookSlotByID) == "function" then
+		-- ClassicAPI C_SpellBook entries and Slotless attributes carry real spell IDs, not slot indexes.
+		local okF, slot = pcall(FindSpellBookSlotByID, idOrName)
+		if okF and type(slot) == "number" then return slot end
+		if special then return _fg_findBookIndexByNames(special) end
+		return nil
+	end
 	if special then return _fg_findBookIndexByNames(special) end
 	local ok, n = pcall(GetSpellName, idOrName, BOOKTYPE_SPELL or "spell")
 	if ok and type(n) == "string" and n ~= "" then return idOrName end
@@ -1350,24 +1425,207 @@ local function _fg_findAutoRepeatSlot(spell)
 	end
 	return nil
 end
+-- Item tooltip / class / use-spell helpers for 1.12.1 (also used as field-level fallbacks when ClassicAPI is present).
+local _FG_TIP_NAME = "ForeverGoCompatScanTip"
+local _fgTipCache = {}
+local function _fg_getTip()
+	local t = getglobal(_FG_TIP_NAME)
+	if t then return t end
+	if not _orig_CreateFrame then return nil end
+	local ok, tip = pcall(_orig_CreateFrame, "GameTooltip", _FG_TIP_NAME, UIParent, "GameTooltipTemplate")
+	if not ok or not tip then return nil end
+	return tip
+end
+
+local function _fg_readTipLines(tip)
+	local texts, n = {}, 0
+	if not tip then return texts end
+	local okN, nn = pcall(tip.NumLines, tip)
+	if okN and type(nn) == "number" then n = nn end
+	local tipName = (tip.GetName and tip:GetName()) or _FG_TIP_NAME
+	local i
+	for i = 1, n do
+		local fs = getglobal(tipName .. "TextLeft" .. i)
+		if not fs and getglobal then fs = getglobal(_FG_TIP_NAME .. "TextLeft" .. i) end
+		local txt = fs and fs:GetText()
+		if type(txt) == "string" and txt ~= "" then
+			txt = string.gsub(txt, "|c%x%x%x%x%x%x%x%x", "")
+			txt = string.gsub(txt, "|r", "")
+			txt = string.gsub(txt, "|T.-|t", "")
+			txt = string.gsub(txt, "^%s*(.-)%s*$", "%1")
+			if txt ~= "" then texts[table.getn(texts) + 1] = txt end
+		end
+	end
+	return texts
+end
+
+local function _fg_scanTip(key, ttl, setupFn)
+	local now = GetTime and GetTime() or 0
+	local cached = _fgTipCache[key]
+	if cached and (now - (cached.t or 0)) < (ttl or 2) then return cached.texts end
+	local tip = _fg_getTip()
+	if not tip then return cached and cached.texts or nil end
+	pcall(tip.ClearLines, tip)
+	pcall(tip.SetOwner, tip, UIParent, "ANCHOR_NONE")
+	local ok = pcall(setupFn, tip)
+	if not ok then return cached and cached.texts or nil end
+	local texts = _fg_readTipLines(tip)
+	pcall(tip.ClearLines, tip)
+	pcall(tip.Hide, tip)
+	if table.getn(texts) > 0 then _fgTipCache[key] = { t = now, texts = texts } end
+	return texts
+end
+
+local function _fg_itemTipLines(id)
+	if not id then return nil end
+	return _fg_scanTip("item:" .. tostring(id), 15, function(tip)
+		if tip.SetHyperlink then tip:SetHyperlink("item:" .. tostring(id)) end
+	end)
+end
+
+local function _fg_cToolTipBag(bag, slot)
+	local key = "b:" .. tostring(bag) .. ":" .. tostring(slot)
+	local texts = _fg_scanTip(key, 1.0, function(tip)
+		if tip.SetBagItem then tip:SetBagItem(bag, slot) end
+	end)
+	if not texts then return nil end
+	local lines = {}
+	for i = 1, table.getn(texts) do lines[i] = { leftText = texts[i] } end
+	return { lines = lines }
+end
+
+local function _fg_cToolTipInventory(unit, slot)
+	local u = unit or "player"
+	local key = "u:" .. tostring(u) .. ":" .. tostring(slot)
+	local texts = _fg_scanTip(key, 1.0, function(tip)
+		if tip.SetInventoryItem then tip:SetInventoryItem(u, slot) end
+	end)
+	if not texts then return nil end
+	local lines = {}
+	for i = 1, table.getn(texts) do lines[i] = { leftText = texts[i] } end
+	return { lines = lines }
+end
+
+local function _fg_has(s, sub) return type(s) == "string" and string.find(s, sub, 1, true) ~= nil end
+local function _fg_hasLower(s, sub) return type(s) == "string" and string.find(string.lower(s), sub, 1, true) ~= nil end
+
+local function _fg_classSub(typeStr, subStr)
+	local t, st = tostring(typeStr or ""), tostring(subStr or "")
+	if _fg_has(t, "武器") or _fg_hasLower(t, "weapon") then
+		local sub = 0
+		if _fg_has(st, "鱼竿") or _fg_hasLower(st, "fishing") then sub = 20
+		elseif _fg_has(st, "弓") or _fg_hasLower(st, "bow") then sub = 2
+		elseif _fg_has(st, "火枪") or _fg_has(st, "枪") or _fg_hasLower(st, "gun") then sub = 3
+		elseif _fg_has(st, "弩") or _fg_hasLower(st, "crossbow") then sub = 18
+		elseif _fg_has(st, "魔杖") or _fg_hasLower(st, "wand") then sub = 19
+		elseif _fg_has(st, "匕首") or _fg_hasLower(st, "dagger") then sub = 15
+		elseif _fg_has(st, "法杖") or _fg_has(st, "杖") or _fg_hasLower(st, "staff") then sub = 10
+		elseif _fg_has(st, "单手剑") or _fg_hasLower(st, "one-hand") then sub = 7
+		elseif _fg_has(st, "双手剑") or _fg_hasLower(st, "two-hand") then sub = 8
+		elseif _fg_has(st, "剑") or _fg_hasLower(st, "sword") then sub = 7 end
+		return 2, sub
+	elseif _fg_has(t, "护甲") or _fg_hasLower(t, "armor") then
+		local sub = 0
+		if _fg_has(st, "布甲") or _fg_hasLower(st, "cloth") then sub = 1
+		elseif _fg_has(st, "皮甲") or _fg_hasLower(st, "leather") then sub = 2
+		elseif _fg_has(st, "锁甲") or _fg_hasLower(st, "mail") then sub = 3
+		elseif _fg_has(st, "板甲") or _fg_hasLower(st, "plate") then sub = 4
+		elseif _fg_has(st, "盾") or _fg_hasLower(st, "shield") then sub = 6 end
+		return 4, sub
+	elseif _fg_has(t, "消耗") or _fg_hasLower(t, "consumable") or _fg_has(t, "药水") then
+		local sub = 0
+		if _fg_has(st, "绷带") or _fg_hasLower(st, "bandage") then sub = 7
+		elseif _fg_has(st, "食物") or _fg_has(st, "饮料") or _fg_hasLower(st, "food") or _fg_hasLower(st, "drink") then sub = 5
+		elseif _fg_has(st, "卷轴") or _fg_hasLower(st, "scroll") then sub = 4
+		elseif _fg_has(st, "合剂") or _fg_has(st, "药剂") or _fg_hasLower(st, "elixir") then sub = 2
+		elseif _fg_has(st, "药水") or _fg_hasLower(st, "potion") then sub = 1 end
+		return 0, sub
+	elseif _fg_has(t, "任务") or _fg_hasLower(t, "quest") then return 12, 0
+	elseif _fg_has(t, "贸易") or _fg_has(t, "商品") or _fg_hasLower(t, "trade") then
+		return 7, (_fg_has(st, "爆炸") or _fg_hasLower(st, "explosive")) and 2 or 0
+	elseif _fg_has(t, "容器") or _fg_has(t, "袋") or _fg_has(t, "包") or _fg_hasLower(t, "bag") or _fg_hasLower(t, "container") then return 1, 0
+	elseif _fg_has(t, "配方") or _fg_hasLower(t, "recipe") then return 9, 0
+	elseif _fg_has(t, "弹药") or _fg_hasLower(t, "ammo") then return 6, 0 end
+	return nil, nil
+end
+
+local function _fg_itemInfoInstant(x)
+	local id = _fg_itemID(x)
+	if not id and type(x) == "number" then id = x end
+	if not id and type(x) == "string" then
+		local _, _, m = string.find(x, "item:(%d+)")
+		if m then id = tonumber(m) end
+	end
+	if not id or not GetItemInfo then return id end
+	local ok, name, link, q, ilvl, mlv, itype, isub, stack, eloc, tex = pcall(GetItemInfo, id)
+	if not ok or not name then return id end
+	local classID, subClassID = _fg_classSub(itype, isub)
+	if eloc == nil or eloc == 0 then eloc = "" end
+	return id, itype, isub, eloc, tex, classID, subClassID
+end
+
+local function _fg_itemUseSpell(id)
+	if not id then return nil end
+	local texts = _fg_itemTipLines(id)
+	if not texts then return nil end
+	local trig = rawget(_G, "ITEM_SPELL_TRIGGER_ONUSE")
+	local i
+	for i = 2, table.getn(texts) do
+		local line = texts[i]
+		local s = nil
+		if trig and trig ~= "" and string.sub(line, 1, string.len(trig)) == trig then
+			s = string.sub(line, string.len(trig) + 1)
+		elseif string.find(line, "^使用") or string.find(line, "^Use:") then
+			s = string.gsub(line, "^[^:：]*[:：]%s*", "")
+			if s == line then s = string.gsub(line, "^使用%s*", "") end
+		end
+		if s and s ~= "" then
+			s = string.gsub(s, "^[:：]%s*", "")
+			s = string.gsub(s, "%s*%(.*%)$", "")
+			if s ~= "" then return s end
+		end
+	end
+	return nil
+end
+
+local function _fg_itemPools(id)
+	if not id then return false, false end
+	local texts = _fg_itemTipLines(id)
+	if not texts then return false, false end
+	local heal, mana = false, false
+	local i
+	for i = 2, table.getn(texts) do
+		local l = texts[i]
+		if not heal and ((_fg_has(l, "生命") and (_fg_has(l, "恢复") or _fg_has(l, "回复"))) or (_fg_hasLower(l, "health") and (_fg_hasLower(l, "restore") or _fg_hasLower(l, "regenerat")))) then heal = true end
+		if not mana and ((_fg_has(l, "法力") and (_fg_has(l, "恢复") or _fg_has(l, "回复"))) or (_fg_hasLower(l, "mana") and _fg_hasLower(l, "restore"))) then mana = true end
+	end
+	return heal, mana
+end
+
+local function _fg_itemHarmful(id)
+	if not id then return nil end
+	local texts = _fg_itemTipLines(id)
+	if not texts then return nil end
+	local trig = rawget(_G, "ITEM_SPELL_TRIGGER_ONUSE") or "使用"
+	local i
+	for i = 2, table.getn(texts) do
+		local l = texts[i]
+		if string.sub(l, 1, string.len(trig)) == trig or string.find(l, "^使用") or string.find(l, "^Use:") then
+			if (_fg_has(l, "伤害") and _fg_has(l, "造成")) or (_fg_hasLower(l, "damage") and _fg_hasLower(l, "explos")) then return true end
+			if _fg_hasLower(l, "inflict") and _fg_hasLower(l, "damage") then return true end
+		end
+	end
+	return nil
+end
+
 if not C_Item then
 	C_Item = {
 		GetItemInfo = function(x) if GetItemInfo then return GetItemInfo(x) end end,
-		GetItemInfoInstant = function(x)
-			if type(x) == "number" then return x end
-			if type(x) == "string" then
-				local _, _, id = string.find(x, "item:(%d+)")
-				if id then return tonumber(id) end
-			end
-			return nil
-		end,
+		GetItemInfoInstant = _fg_itemInfoInstant,
 		GetItemNameByID = function(x) if GetItemInfo then return (GetItemInfo(x)) end end,
 		GetItemSpell = function(x)
 			local id = _fg_itemID(x)
-			if id then
-				local name = GetItemInfo and GetItemInfo(id)
-				if name then return name end
-			end
+			if id then return _fg_itemUseSpell(id) end
 			return nil
 		end,
 		GetItemIconByID = function(x)
@@ -1407,7 +1665,13 @@ if not C_Item then
 			end
 			return 0, 0, 0
 		end,
-		IsEquippableItem = function() return false end,
+		IsEquippableItem = function(it)
+			local id = _fg_itemID(it) or it
+			if not id or not GetItemInfo then return false end
+			local ok, n, l, q, il, ml, t, st, sc, eloc = pcall(GetItemInfo, id)
+			if not ok or not n then return false end
+			return eloc ~= nil and eloc ~= "" and eloc ~= 0
+		end,
 		IsEquippedItem = function(x)
 			local id = _fg_itemID(x)
 			if not id or not GetInventoryItemLink then return false end
@@ -1421,7 +1685,14 @@ if not C_Item then
 			end
 			return false
 		end,
-		IsHarmfulItem = function() return false end,
+		IsHarmfulItem = function(it)
+			local id = _fg_itemID(it) or it
+			if type(IsHarmfulItem) == "function" then
+				local ok, v = pcall(IsHarmfulItem, it)
+				if ok and (v == true or v == 1) then return true end
+			end
+			return _fg_itemHarmful(id)
+		end,
 		IsUsableItem = function(x)
 			local res = _fg_scanItem(_fg_itemID(x))
 			if res and res.count > 0 then return true, false end
@@ -1686,6 +1957,7 @@ if not C_SpellBook then
 	}
 end
 if not C_Container then
+	_fg_containerStubSort = true
 	C_Container = {
 		GetContainerNumSlots = function(bag) return GetContainerNumSlots and GetContainerNumSlots(bag) or 0 end,
 		GetContainerItemInfo = function(bag, slot)
@@ -1693,7 +1965,10 @@ if not C_Container then
 			local tex, count, locked, quality, readable, lootable = GetContainerItemInfo(bag, slot)
 			local link = GetContainerItemLink and GetContainerItemLink(bag, slot)
 			if not tex then return nil end
-			return { iconFileID = tex, stackCount = count or 1, isLocked = locked, quality = quality or 1, isReadable = readable, hasLoot = lootable, hyperlink = link, isBound = false }
+			local iid = nil
+			if link then local _, _, m = string.find(link, "item:(%d+)"); if m then iid = tonumber(m) end end
+			local iname = iid and GetItemInfo and (GetItemInfo(iid)) or nil
+			return { itemID = iid, itemName = iname, iconFileID = tex, stackCount = count or 1, isLocked = locked, quality = quality or 1, isReadable = readable, hasLoot = lootable, hyperlink = link, isBound = false }
 		end,
 		GetContainerItemLink = function(bag, slot) return GetContainerItemLink and GetContainerItemLink(bag, slot) end,
 		GetContainerItemCooldown = function(bag, slot)
@@ -1723,7 +1998,13 @@ if not C_Container then
 			local _, _, id = string.find(link, "item:(%d+)")
 			return tonumber(id)
 		end,
-		GetContainerItemQuestInfo = function() return { isQuestItem = false } end,
+		GetContainerItemQuestInfo = function(bag, slot)
+			local link = GetContainerItemLink and GetContainerItemLink(bag, slot)
+			if not link or not GetItemInfo then return { isQuestItem = false, isActive = false } end
+			local ok, nm, lk, q, il, ml, it, ist = pcall(GetItemInfo, link)
+			local isQ = ok and (string.find(tostring(it or ""), "任务", 1, true) ~= nil or string.find(string.lower(tostring(it or "")), "quest", 1, true) ~= nil)
+			return { isQuestItem = isQ and true or false, questID = nil, isActive = isQ and true or false }
+		end,
 		ContainerIDToInventoryID = function(id) return ContainerIDToInventoryID and ContainerIDToInventoryID(id) or nil end,
 		SortBags = function() end,
 	}
@@ -1884,6 +2165,7 @@ if not C_EditMode then
 end
 if not C_Bank then C_Bank = { FetchNumPurchasedBankTabs = function() return 0 end } end
 if not C_PaperDollInfo then
+	_fg_paperEnchantStub = true
 	C_PaperDollInfo = {
 		GetInventorySlotInfo = function(name) if GetInventorySlotInfo then return GetInventorySlotInfo(name) end return nil, nil end,
 		GetTemporaryEnchantmentInfo = function() return nil end,
@@ -1898,6 +2180,7 @@ if not C_SuperTrack then
 end
 if not C_Texture then C_Texture = { GetAtlasInfo = function() return nil end } end
 if not C_TooltipInfo then
+	_fg_tooltipStub = true
 	C_TooltipInfo = {
 		GetBagItem = function() return nil end,
 		GetInventoryItem = function() return nil end,
@@ -1914,6 +2197,667 @@ if not Enum then
 		PowerType = { Mana = 0, Rage = 1, Focus = 2, Energy = 3, Happiness = 4 },
 	}
 end
+
+-- Field-level API completion (never overwrites native functions provided by WoW 1.12 or ClassicAPI).
+do
+	local capi = _fg_isClassicAPI()
+
+	-- C_Item extras
+	if type(C_Item) == "table" and not C_Item.IsHarmfulItem then
+		C_Item.IsHarmfulItem = function(it)
+			if type(IsHarmfulItem) == "function" then
+				local ok, v = pcall(IsHarmfulItem, it)
+				if ok then
+					if v == true or v == 1 then return true end
+					if v == false then return false end
+				end
+			end
+			return _fg_itemHarmful(_fg_itemID(it) or it)
+		end
+	end
+	_G._fg_itemPools = _fg_itemPools
+
+	-- C_TooltipInfo: fill only when client/ClassicAPI didn't provide real ones (our stub returned nil above).
+	if type(C_TooltipInfo) ~= "table" then C_TooltipInfo = {} end
+	if C_TooltipInfo.GetBagItem == nil or _fg_tooltipStub == true then
+		C_TooltipInfo.GetBagItem = function(bag, slot) return _fg_cToolTipBag(bag, slot) end
+	end
+	if C_TooltipInfo.GetInventoryItem == nil or _fg_tooltipStub == true then
+		C_TooltipInfo.GetInventoryItem = function(unit, slot) return _fg_cToolTipInventory(unit, slot) end
+	end
+
+	-- C_PaperDollInfo.GetTemporaryEnchantmentInfo via native GetWeaponEnchantInfo
+	local function _fg_tempEnchant(invSlot)
+		if type(GetWeaponEnchantInfo) ~= "function" then return nil end
+		local ok, has, exp, charges, eid
+		if invSlot ~= nil then
+			ok, has, exp, charges, eid = pcall(GetWeaponEnchantInfo, invSlot)
+		end
+		if not ok or not has then
+			ok, has, exp, charges, eid = pcall(GetWeaponEnchantInfo)
+		end
+		if not ok or not has then return nil end
+		local ms = tonumber(exp) or 0
+		return { hasExpirationTime = ms > 0, expirationTime = ms, remainingTimeMs = ms, charges = charges or 0, enchantID = tonumber(eid) or 0 }
+	end
+	if type(C_PaperDollInfo) ~= "table" then C_PaperDollInfo = {} end
+	C_PaperDollInfo.GetTemporaryEnchantmentInfo = C_PaperDollInfo.GetTemporaryEnchantmentInfo or _fg_tempEnchant
+	if capi == false or _fg_paperEnchantStub then
+		C_PaperDollInfo.GetTemporaryEnchantmentInfo = _fg_tempEnchant
+	end
+
+	-- C_UnitAuras.GetPlayerAuraBySpellID fallback (icon match against player buffs)
+	if type(C_UnitAuras) == "table" and not C_UnitAuras.GetPlayerAuraBySpellID then
+		C_UnitAuras.GetPlayerAuraBySpellID = function(spellID)
+			if not spellID or not UnitBuff then return nil end
+			local wantTex = nil
+			if type(C_Spell) == "table" and type(C_Spell.GetSpellTexture) == "function" then
+				local okT, tx = pcall(C_Spell.GetSpellTexture, spellID)
+				if okT then wantTex = tx end
+			end
+			local i
+			for i = 1, 32 do
+				local tex, apps = UnitBuff("player", i)
+				if not tex then break end
+				if wantTex and tex == wantTex then
+					return { spellId = spellID, icon = tex, applications = apps or 0, duration = 0, expirationTime = 0, isHarmful = false, isHelpful = true }
+				end
+			end
+			return nil
+		end
+	end
+
+	-- C_Spell missing pure shims on partial native table
+	if type(C_Spell) == "table" then
+		C_Spell.GetOverrideSpell = C_Spell.GetOverrideSpell or function(id) return id end
+		C_Spell.GetBaseSpell = C_Spell.GetBaseSpell or function(id) return id end
+		C_Spell.TargetSpellIsEnchanting = C_Spell.TargetSpellIsEnchanting or function() return false end
+		C_Spell.GetTargetSpellID = C_Spell.GetTargetSpellID or function() return nil end
+		C_Spell.IsAutoAttackSpell = C_Spell.IsAutoAttackSpell or function(id) return id == 6603 end
+	end
+
+	-- C_SpellBook field fills
+	if type(C_SpellBook) == "table" then
+		local sb = C_SpellBook
+		local function bookTypeStr(bank)
+			if bank == 1 or (type(Enum) == "table" and Enum.SpellBookSpellBank and bank == Enum.SpellBookSpellBank.Pet) then
+				return BOOKTYPE_PET or "pet"
+			end
+			return BOOKTYPE_SPELL or "spell"
+		end
+		if not sb.GetSpellBookItemName then
+			sb.GetSpellBookItemName = function(slot, bank)
+				if not GetSpellName then return nil end
+				local ok, n = pcall(GetSpellName, slot, bookTypeStr(bank))
+				if ok then return n end
+			end
+		end
+		if not sb.GetSpellBookItemTexture then
+			sb.GetSpellBookItemTexture = function(slot, bank)
+				if not GetSpellTexture then return nil end
+				local ok, t = pcall(GetSpellTexture, slot, bookTypeStr(bank))
+				if ok then return t end
+			end
+		end
+		if not sb.IsSpellInSpellBook then
+			sb.IsSpellInSpellBook = function(spell, bank)
+				if capi and type(FindSpellBookSlotByID) == "function" and type(spell) == "number" then
+					local ok, s = pcall(FindSpellBookSlotByID, spell)
+					return (ok and type(s) == "number") and true or false
+				end
+				return _fg_spellbookIndex(spell) ~= nil
+			end
+		end
+		if not sb.IsSpellKnownOrInSpellBook then
+			sb.IsSpellKnownOrInSpellBook = function(spell, bank)
+				if type(spell) ~= "number" and type(spell) ~= "string" then return false end
+				if type(IsSpellKnown) == "function" and type(spell) == "number" then
+					local ok, k = pcall(IsSpellKnown, spell, bank)
+					if ok and (k == true or k == 1) then return true end
+				end
+				if capi and type(FindSpellBookSlotByID) == "function" and type(spell) == "number" then
+					local ok, s = pcall(FindSpellBookSlotByID, spell)
+					if ok and type(s) == "number" then return true end
+				end
+				if _fg_spellbookIndex(spell) ~= nil then return true end
+				return false
+			end
+		end
+		sb.FindSpellOverrideByID = sb.FindSpellOverrideByID or function(id) return id end
+		sb.FindBaseSpellByID = sb.FindBaseSpellByID or function(id) return id end
+	end
+
+	-- C_ActionBar field fills
+	if type(C_ActionBar) == "table" then
+		local ab = C_ActionBar
+		ab.GetMultiCastBarIndex = ab.GetMultiCastBarIndex or function() return 1 end
+		ab.PickupAction = ab.PickupAction or function(slot) if PickupAction then return pcall(PickupAction, slot) end end
+		ab.GetActionTexture = ab.GetActionTexture or function(slot) if GetActionTexture then return GetActionTexture(slot) end end
+		ab.IsActionInRange = ab.IsActionInRange or function(slot) if IsActionInRange then return IsActionInRange(slot) end end
+	end
+
+	-- C_ToyBox / C_PetJournal safe empty defaults so journal loops never call nil
+	if type(C_ToyBox) ~= "table" then C_ToyBox = {} end
+	C_ToyBox.GetToyFromIndex = C_ToyBox.GetToyFromIndex or function() return nil end
+	C_ToyBox.GetNumToys = C_ToyBox.GetNumToys or function() return 0 end
+	C_ToyBox.GetNumFilteredToys = C_ToyBox.GetNumFilteredToys or C_ToyBox.GetNumToys
+	C_ToyBox.GetToyInfo = C_ToyBox.GetToyInfo or function() return nil, nil, nil end
+
+	-- Pure-Lua bag sorter (used only when native C_Container.SortDoesBags isn't present)
+	local _fg_sortActive = false
+	local function _fg_collectBagSlots()
+		local list = {}
+		if not (GetContainerNumSlots and GetContainerItemLink) then return list end
+		local b
+		for b = 0, 4 do
+			local n = GetContainerNumSlots(b) or 0
+			local s
+			for s = 1, n do
+				local link = GetContainerItemLink(b, s)
+				if link then
+					local _, _, id = string.find(link, "item:(%d+)")
+					local iid = tonumber(id) or 0
+					local _, _, q, il = GetItemInfo and GetItemInfo(iid) or nil
+					list[table.getn(list) + 1] = { bag = b, slot = s, id = iid, q = tonumber(q) or 0, il = tonumber(il) or 0 }
+				end
+			end
+		end
+		return list
+	end
+	local function _fg_sortBagsFallback()
+		if _fg_sortActive then return end
+		if InCombatLockdown and InCombatLockdown() then return end
+		local slots = _fg_collectBagSlots()
+		local target = {}
+		local i
+		for i = 1, table.getn(slots) do target[i] = slots[i] end
+		table.sort(target, function(a, b)
+			if a.q ~= b.q then return a.q > b.q end
+			if a.il ~= b.il then return a.il > b.il end
+			return a.id < b.id
+		end)
+		_fg_sortActive = true
+		local frame = getglobal("ForeverGoBagSortFrame")
+		if not frame and _orig_CreateFrame then
+			local ok, f = pcall(_orig_CreateFrame, "Frame", "ForeverGoBagSortFrame")
+			if ok then frame = f end
+		end
+		if not frame then _fg_sortActive = false return end
+		local elapsed, swaps = 0, 0
+		frame:Show()
+		frame:SetScript("OnUpdate", function()
+			local dt = arg1 or 0
+			elapsed = elapsed + dt
+			if elapsed < 0.15 then return end
+			elapsed = 0
+			if (InCombatLockdown and InCombatLockdown()) or (CursorHasItem and CursorHasItem()) or swaps >= 45 then
+				_fg_sortActive = false
+				frame:Hide()
+				return
+			end
+			local cur = _fg_collectBagSlots()
+			if table.getn(cur) ~= table.getn(target) then _fg_sortActive = false; frame:Hide(); return end
+			-- map itemID -> list of positions in target
+			-- find first position whose item id differs, swap with a later position holding needed item id
+			for k = 1, table.getn(cur) do
+				local okSwap = false
+				local have = cur[k].id
+				local want = target[k].id
+				if have ~= want then
+					local m
+					for m = k + 1, table.getn(cur) do
+						if cur[m].id == want then
+							local a, b = cur[k], cur[m]
+							if PickupContainerItem then
+								pcall(PickupContainerItem, a.bag, a.slot)
+								pcall(PickupContainerItem, b.bag, b.slot)
+							end
+							cur[k], cur[m] = cur[m], cur[k]
+							swaps = swaps + 1
+							okSwap = true
+							break
+						end
+					end
+				end
+				if okSwap then return end
+			end
+			_fg_sortActive = false
+			frame:Hide()
+		end)
+	end
+	if type(C_Container) == "table" and not C_Container.SortBags then C_Container.SortBags = _fg_sortBagsFallback end
+	-- Shim SortBags is currently an empty function; replace only our known shim on pure 1.12 (native ClassicAPI kept).
+	if type(C_Container) == "table" and capi == false and _fg_containerStubSort then
+		C_Container.SortBags = _fg_sortBagsFallback
+	end
+	if type(C_Container) == "table" then
+		local c = C_Container
+		c.GetContainerItemLink = c.GetContainerItemLink or function(bag, slot) if GetContainerItemLink then return GetContainerItemLink(bag, slot) end end
+		c.ContainerIDToInventoryID = c.ContainerIDToInventoryID or function(bag)
+			if type(_G.ContainerIDToInventoryID) == "function" then
+				local ok, v = pcall(_G.ContainerIDToInventoryID, bag)
+				if ok then return v end
+			end
+			local b = tonumber(bag)
+			if b and b >= 1 and b <= 4 then return 19 + b end
+			return nil
+		end
+		c.GetBagName = c.GetBagName or function(bag) if _G.GetBagName then return _G.GetBagName(bag) end return nil end
+	end
+end
+
+do
+	local capi = _fg_isClassicAPI()
+
+	local function iconKey(tex)
+		if type(tex) ~= "string" then return nil end
+		return string.lower(string.match(tex, "([^\\]+)$") or tex)
+	end
+
+	local mntList, mntBuiltAt = nil, -100
+	local mntIconSet = {}
+
+	local function buildMounts()
+		local now = GetTime and GetTime() or 0
+		if mntList and (now - mntBuiltAt) < 20 then return mntList end
+		local out, icons = {}, {}
+		local nativeGetMount = nil
+		if capi and type(C_MountJournal) == "table" and type(C_MountJournal.GetMountFromSpell) == "function" then
+			nativeGetMount = C_MountJournal.GetMountFromSpell
+		end
+		if GetNumSpellTabs and GetSpellTabInfo and GetSpellName then
+			local numTabs = GetNumSpellTabs() or 0
+			local t
+			for t = 1, numTabs do
+				local tabName, _, off, count = GetSpellTabInfo(t)
+				if tabName and off and count then
+					local i
+					for i = off + 1, off + count do
+						local okN, name, sub = pcall(GetSpellName, i, BOOKTYPE_SPELL or "spell")
+						if okN and type(name) == "string" and name ~= "" then
+							local isPass = false
+							if type(IsSpellPassive) == "function" then
+								local okP, pv = pcall(IsSpellPassive, i, BOOKTYPE_SPELL or "spell")
+								if okP and pv then isPass = true end
+							end
+							local tex = nil
+							if type(GetSpellTexture) == "function" then
+								local okI, tv = pcall(GetSpellTexture, i, BOOKTYPE_SPELL or "spell")
+								if okI and type(tv) == "string" then tex = tv end
+							end
+							local spellID = nil
+							if capi and type(C_SpellBook) == "table" and type(C_SpellBook.GetSpellBookItemInfo) == "function" then
+								local okB, info = pcall(C_SpellBook.GetSpellBookItemInfo, i, 0)
+								if okB and type(info) == "table" then spellID = info.spellID end
+							end
+							local mid = nil
+							if nativeGetMount and spellID then
+								local okM, mv = pcall(nativeGetMount, spellID)
+								if okM and mv ~= nil and mv ~= false then mid = mv end
+							elseif not nativeGetMount and tex then
+								local ik = iconKey(tex)
+								if ik and string.find(ik, "mount", 1, true) then mid = i end
+							end
+							if mid and not isPass then
+								local sid = spellID or i
+								local midId = tonumber(mid) or mid
+								out[table.getn(out) + 1] = { id = midId, spellID = sid, slot = i, name = name, icon = tex }
+								local ik = iconKey(tex)
+								if ik then icons[ik] = true end
+							end
+						end
+					end
+				end
+			end
+		end
+		mntList, mntBuiltAt, mntIconSet = out, now, icons
+		return mntList
+	end
+
+	local function findMountEntry(mid)
+		local list = buildMounts()
+		local i
+		for i = 1, table.getn(list) do
+			if list[i].id == mid or list[i].spellID == mid then return list[i] end
+		end
+		return nil
+	end
+
+	function _fg_isMountedImpl()
+		if not UnitBuff then return false end
+		buildMounts()
+		local i
+		for i = 1, 32 do
+			local tex = UnitBuff("player", i)
+			if not tex then break end
+			local ik = iconKey(tex)
+			if ik and mntIconSet[ik] then return true end
+		end
+		return false
+	end
+
+	if type(C_MountJournal) ~= "table" then C_MountJournal = {} end
+	local mj = C_MountJournal
+	if not mj.GetMountIDs then
+		mj.GetMountIDs = function()
+			local list, out = buildMounts(), {}
+			local i
+			for i = 1, table.getn(list) do out[i] = list[i].id end
+			return out
+		end
+	end
+	if not mj.GetMountInfoByID then
+		mj.GetMountInfoByID = function(mid)
+			local e = findMountEntry(mid)
+			if not e then return nil end
+			local name, spellID, icon = e.name, e.spellID or e.id, e.icon
+			local sid = tonumber(spellID) or spellID
+			if type(spellID) == "number" and type(GetSpellInfo) == "function" then
+				local okS, nm, _, tx = pcall(GetSpellInfo, spellID)
+				if okS and nm then
+					-- ClassicAPI GetSpellInfo(spellID): icon at pos 3 when called with a real spellID, or pos 3 with slot; keep our book icon if set.
+					name = name or nm
+				end
+			end
+			if not icon and type(C_Spell) == "table" and type(C_Spell.GetSpellTexture) == "function" then
+				local okT, tv = pcall(C_Spell.GetSpellTexture, sid)
+				if okT then icon = tv end
+			end
+			local active = false
+			if type(IsMounted) == "function" then local okA, av = pcall(IsMounted); active = okA and (av == true or av == 1) end
+			return name, sid, icon, active, true, 0, false, false, 0, false, true, mid
+		end
+	end
+	if not mj.SummonByID then
+		mj.SummonByID = function(mid)
+			local e = findMountEntry(mid)
+			if not e then return false end
+			if e.slot and GetSpellName then
+				local okN, curName = pcall(GetSpellName, e.slot, BOOKTYPE_SPELL or "spell")
+				if okN and curName == e.name and type(CastSpell) == "function" then
+					local okC = pcall(CastSpell, e.slot, BOOKTYPE_SPELL or "spell")
+					if okC then return true end
+				end
+			end
+			local nm = e.name
+			if not nm and type(C_Spell) == "table" and type(C_Spell.GetSpellName) == "function" then
+				local okS, nv = pcall(C_Spell.GetSpellName, e.spellID)
+				if okS then nm = nv end
+			end
+			if nm and type(CastSpellByName) == "function" then
+				local okC = pcall(CastSpellByName, nm)
+				if okC and type(SpellIsTargeting) == "function" and SpellIsTargeting() and type(SpellCancelTargeting) == "function" then
+					pcall(SpellCancelTargeting)
+				end
+				return okC
+			end
+			return false
+		end
+	end
+	function _fg_cancelMountBuff()
+		if not (UnitBuff and CancelPlayerBuff) then return false end
+		buildMounts()
+		local i
+		for i = 1, 32 do
+			local tex = UnitBuff("player", i)
+			if not tex then break end
+			local ik = iconKey(tex)
+			if ik and mntIconSet[ik] then pcall(CancelPlayerBuff, i); return true end
+		end
+		return false
+	end
+	if not mj.Dismiss then
+		mj.Dismiss = function() _fg_cancelMountBuff() end
+	end
+
+	-- C_QuestLog field completion --------------------------------------------------
+	if type(C_QuestLog) == "table" then
+		local Q = C_QuestLog
+		local nativeGetInfo = (capi and type(Q.GetInfo) == "function") and Q.GetInfo or nil
+		local nativeGetLogIdx = (type(Q.GetLogIndexForQuestID) == "function") and Q.GetLogIndexForQuestID or nil
+		local nativeGetQidForLogIdx = (type(Q.GetQuestIDForLogIndex) == "function") and Q.GetQuestIDForLogIndex or nil
+
+		local function rawTitle(idx)
+			if not GetQuestLogTitle then return nil end
+			return pcall(GetQuestLogTitle, idx)
+		end
+
+		local function questIDAt(idx)
+			if not idx then return nil end
+			if nativeGetQidForLogIdx then
+				local ok, qid = pcall(nativeGetQidForLogIdx, idx)
+				if ok and type(qid) == "number" and qid > 0 then return qid end
+			end
+			if nativeGetInfo then
+				local ok, inf = pcall(nativeGetInfo, idx)
+				if ok and type(inf) == "table" and type(inf.questID) == "number" and inf.questID > 0 then return inf.questID end
+			end
+			if GetQuestLogTitle then
+				local vals = { pcall(GetQuestLogTitle, idx) }
+				if vals[1] then
+					if type(vals[8]) == "number" and vals[8] > 0 then return vals[8] end
+					if type(vals[7]) == "number" and vals[7] > 0 then return vals[7] end
+				end
+			end
+			return idx
+		end
+
+		local function logIndexOf(qid)
+			if not qid then return nil end
+			if nativeGetLogIdx then
+				local ok, idx = pcall(nativeGetLogIdx, qid)
+				if ok and type(idx) == "number" then return idx end
+			end
+			if GetQuestLogIndexByID then
+				local ok, idx = pcall(GetQuestLogIndexByID, qid)
+				if ok and type(idx) == "number" and idx > 0 then return idx end
+			end
+			if GetNumQuestLogEntries then
+				local n = GetNumQuestLogEntries() or 0
+				local i
+				for i = 1, n do
+					if questIDAt(i) == qid then return i end
+				end
+			end
+			return nil
+		end
+
+		if not Q.GetInfo then
+			Q.GetInfo = function(idx)
+				if not GetQuestLogTitle or type(idx) ~= "number" then return nil end
+				local title, lvl, _, hdr, col, comp = GetQuestLogTitle(idx)
+				if not title then return nil end
+				return {
+					title = title, questID = questIDAt(idx), questLogIndex = idx, level = lvl or 0,
+					isHeader = hdr and true or false, isCollapsed = col and true or false,
+					isComplete = (comp == 1 or comp == true) and true or false, isHidden = false,
+				}
+			end
+		end
+		if not Q.GetLogIndexForQuestID then Q.GetLogIndexForQuestID = logIndexOf end
+		if not Q.GetQuestIDForQuestWatchIndex then
+			Q.GetQuestIDForQuestWatchIndex = function(w)
+				if not GetQuestIndexForWatch then return nil end
+				local idx = GetQuestIndexForWatch(w)
+				if not idx then return nil end
+				return questIDAt(idx)
+			end
+		end
+		if not Q.GetNumQuestWatches then
+			Q.GetNumQuestWatches = function()
+				if not GetNumQuestWatches then return 0 end
+				local n = GetNumQuestWatches()
+				return n or 0
+			end
+		end
+		if not Q.AddQuestWatch then
+			Q.AddQuestWatch = function(qid)
+				local idx = logIndexOf(qid)
+				if idx and type(AddQuestWatch) == "function" then return pcall(AddQuestWatch, idx) end
+			end
+		end
+		if not Q.RemoveQuestWatch then
+			Q.RemoveQuestWatch = function(qid)
+				local idx = logIndexOf(qid)
+				if idx and type(RemoveQuestWatch) == "function" then return pcall(RemoveQuestWatch, idx) end
+			end
+		end
+		if not Q.GetQuestWatchType then
+			Q.GetQuestWatchType = function(qid)
+				local idx = logIndexOf(qid)
+				if idx and type(IsQuestWatched) == "function" then
+					local ok, w = pcall(IsQuestWatched, idx)
+					if ok and w and w ~= 0 then return 1 end
+				end
+				return nil
+			end
+		end
+		if not Q.GetQuestObjectives then
+			Q.GetQuestObjectives = function(qid)
+				local out, idx = {}, logIndexOf(qid)
+				local getN = GetNumQuestLeaderBoards or GetNumQuestLeaderboards
+				local getO = GetQuestLogLeaderboard or GetQuestLogLeaderBoard
+				if idx and getN and getO then
+					local n = getN(idx) or 0
+					local i
+					for i = 1, n do
+						local text, _, done = getO(i, idx)
+						if text and text ~= "" then
+							out[table.getn(out) + 1] = { text = text, finished = (done == true or done == 1), numFulfilled = 0, numRequired = 0 }
+						end
+					end
+				end
+				return out
+			end
+		end
+		if not Q.IsComplete then
+			Q.IsComplete = function(qid)
+				local idx = logIndexOf(qid)
+				if not idx or not GetQuestLogTitle then return false end
+				local _, _, _, _, _, comp = GetQuestLogTitle(idx)
+				return comp == 1 or comp == true
+			end
+		end
+		Q.SetSelectedQuest = Q.SetSelectedQuest or function(qid)
+			local idx = logIndexOf(qid)
+			if idx and SelectQuestLogEntry then pcall(SelectQuestLogEntry, idx) end
+		end
+		Q.GetSelectedQuest = Q.GetSelectedQuest or function() return 0 end
+
+		-- Global special quest item lookup (ClassicAPI C_Container gives exact questID per bag item).
+		if type(GetQuestLogSpecialItemInfo) ~= "function" then
+			function GetQuestLogSpecialItemInfo(idx)
+				if not idx then return nil end
+				local qid = questIDAt(idx)
+				if not qid or type(C_Container) ~= "table" then return nil end
+				local qiFn = C_Container.GetContainerItemQuestInfo or C_Container.GetContainerItemQuestInfo
+				if type(qiFn) ~= "function" then return nil end
+				local hasQid = false
+				local okQi, probe = pcall(qiFn, 0, 1)
+				if okQi and type(probe) == "table" and probe.questID ~= nil then hasQid = true end
+				if not hasQid then
+					-- Probe a non-empty bag slot instead of (0,1) which may be empty.
+					if GetContainerItemLink then
+						local b
+						for b = 0, 4 do
+							local okL, ln = pcall(GetContainerItemLink, b, 1)
+							if okL and ln then
+								local okP, pr = pcall(qiFn, b, 1)
+								if okP and type(pr) == "table" and pr.questID ~= nil then hasQid = true end
+								break
+							end
+						end
+					end
+				end
+				if not hasQid then return nil end
+				local bag
+				for bag = 0, 4 do
+					local n = (GetContainerNumSlots and GetContainerNumSlots(bag)) or 0
+					local s
+					for s = 1, n do
+						local okP, pr = pcall(qiFn, bag, s)
+						if okP and type(pr) == "table" and pr.questID == qid then
+							local link = GetContainerItemLink and GetContainerItemLink(bag, s)
+							local info = C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, s)
+							local tex = info and info.iconFileID or nil
+							return link, tex, (info and info.stackCount) or 1, true
+						end
+					end
+				end
+				return nil
+			end
+		end
+	end
+
+	-- SuperTrack fallback: back it with 1.12 quest watching so track-quest cycles and works.
+	if type(C_SuperTrack) ~= "table" then C_SuperTrack = {} end
+	do
+		local trackedID = nil
+		local function nativeSuper()
+			return type(_G.GetSuperTrackedQuestID) == "function" and type(_G.SetSuperTrackedQuestID) == "function"
+		end
+		C_SuperTrack.GetSuperTrackedQuestID = function()
+			if nativeSuper() then local ok, v = pcall(_G.GetSuperTrackedQuestID); if ok then return v end end
+			if trackedID then return trackedID end
+			if C_QuestLog and C_QuestLog.GetQuestIDForQuestWatchIndex then
+				return C_QuestLog.GetQuestIDForQuestWatchIndex(1)
+			end
+			return nil
+		end
+		C_SuperTrack.SetSuperTrackedQuestID = function(id)
+			if nativeSuper() then pcall(_G.SetSuperTrackedQuestID, id); return end
+			trackedID = id
+			if id and C_QuestLog then
+				if C_QuestLog.AddQuestWatch then pcall(C_QuestLog.AddQuestWatch, id) end
+				if C_QuestLog.SetSelectedQuest then pcall(C_QuestLog.SetSelectedQuest, id) end
+			end
+		end
+	end
+
+	-- Distance fallback in log order so TrackNearest button has entries to cycle when distance API is absent.
+	if type(C_QuestLog) == "table" and C_QuestLog.GetDistanceSqToQuest == nil then
+		C_QuestLog.GetDistanceSqToQuest = function(qid)
+			if C_QuestLog and C_QuestLog.GetLogIndexForQuestID then
+				local idx = C_QuestLog.GetLogIndexForQuestID(qid)
+				if idx then return idx end
+			end
+			return math.huge
+		end
+	end
+
+	-- Enum additions (missing tables/keys only).
+	if type(Enum) ~= "table" then Enum = {} end
+	Enum.ItemClass = Enum.ItemClass or {}
+	local IC = Enum.ItemClass
+	if IC.Consumable == nil then IC.Consumable = 0 end
+	if IC.Container == nil then IC.Container = 1 end
+	if IC.Weapon == nil then IC.Weapon = 2 end
+	if IC.Armor == nil then IC.Armor = 4 end
+	if IC.Tradegoods == nil then IC.Tradegoods = 7 end
+	if IC.Recipe == nil then IC.Recipe = 9 end
+	if IC.Questitem == nil then IC.Questitem = 12 end
+	if IC.Miscellaneous == nil then IC.Miscellaneous = 15 end
+	Enum.ItemConsumableSubclass = Enum.ItemConsumableSubclass or {}
+	local SUB = Enum.ItemConsumableSubclass
+	if SUB.None == nil then SUB.None = 0 end
+	if SUB.Potion == nil then SUB.Potion = 1 end
+	if SUB.Elixir == nil then SUB.Elixir = 2 end
+	if SUB.Flask == nil then SUB.Flask = 3 end
+	if SUB.Scroll == nil then SUB.Scroll = 4 end
+	if SUB.Fooddrink == nil then SUB.Fooddrink = 5 end
+	if SUB.Bandage == nil then SUB.Bandage = 7 end
+	if SUB.Generic == nil then SUB.Generic = 0 end
+	if SUB.Device == nil then SUB.Device = 14 end
+	Enum.SpellBookSpellBank = Enum.SpellBookSpellBank or { Player = 0, Pet = 1 }
+	Enum.SpellBookItemType = Enum.SpellBookItemType or { None = 0, Spell = 1, PetAction = 3 }
+
+	-- Minimap zoom button field aliases used by GoActions' click-type buttons.
+	if type(Minimap) == "table" then
+		if Minimap.ZoomIn == nil and _G.MinimapZoomIn then pcall(function() Minimap.ZoomIn = _G.MinimapZoomIn end) end
+		if Minimap.ZoomOut == nil and _G.MinimapZoomOut then pcall(function() Minimap.ZoomOut = _G.MinimapZoomOut end) end
+	end
+end
+
 
 -- Track auto-attack state on WoW 1.12.1 so /startattack and /stopattack don't accidentally toggle off/on.
 _fg_auto_attacking = false
@@ -2134,9 +3078,31 @@ local function _fg_run_macro_lines(txt)
 			pcall(TargetNearestFriend)
 		elseif string.find(line, "^/cleartarget") and ClearTarget then
 			pcall(ClearTarget)
-		elseif string.find(line, "^/target%s+") and TargetByName then
+		elseif string.find(line, "^/target%s+") and (TargetByName or TargetUnit) then
 			local opt = _fg_resolveMacroOpt(string.gsub(line, "^%S+%s+", ""))
-			if opt then _fg_callSecure("/target", TargetByName, opt) end
+			if opt then
+				-- Unit tokens (party1..4 / player / self / pet / focus / targettarget): 1.12 TargetByName only accepts literal names.
+				local isUnitToken = (opt == "player" or opt == "self" or opt == "pet" or opt == "focus" or opt == "targettarget"
+					or string.find(opt, "^party[1-4]$") ~= nil or string.find(opt, "^raid[1-9]%d?$") ~= nil or string.find(opt, "^partypet[1-4]$") ~= nil)
+				if isUnitToken and TargetUnit then
+					if opt == "focus" and type(FocusUnit) ~= "function" and type(UnitExists) == "function" and not UnitExists("focus") then
+						-- Pure 1.12 has no focus unit token; do not target a player literally named "focus".
+					elseif UnitExists and UnitExists(opt) then
+						pcall(TargetUnit, opt)
+					end
+				elseif TargetByName then
+					_fg_callSecure("/target", TargetByName, opt)
+				end
+			end
+		elseif string.find(line, "^/focus") then
+			if type(FocusUnit) == "function" then
+				if string.sub(line, 7, 12) == "clear" then pcall(FocusUnit, "none") else pcall(FocusUnit) end
+			end
+		elseif string.find(line, "^/tm%s+") or line == "/tm" then
+			local n = tonumber(string.gsub(line, "^/tm%s*", "")) or 0
+			if n >= 0 and n <= 8 and type(SetRaidTarget) == "function" then pcall(SetRaidTarget, "target", n) end
+		elseif string.find(line, "^/readycheck") and type(DoReadyCheck) == "function" then
+			pcall(DoReadyCheck)
 		elseif string.find(line, "^/assist") and AssistUnit then
 			pcall(AssistUnit, "target")
 		elseif string.find(line, "^/startattack") and AttackTarget then
@@ -2174,8 +3140,10 @@ local function _fg_run_macro_lines(txt)
 			pcall(SitOrStand)
 		elseif string.find(line, "^/stand") and SitOrStand then
 			pcall(SitOrStand)
-		elseif string.find(line, "^/dismount") and CancelPlayerBuff then
-			pcall(CancelPlayerBuff, 0)
+		elseif string.find(line, "^/dismount") then
+			if not (_fg_cancelMountBuff and _fg_cancelMountBuff()) and CancelPlayerBuff then
+				pcall(CancelPlayerBuff, 0)
+			end
 		elseif type(RunMacroText) == "function" then
 			pcall(RunMacroText, line)
 		end
@@ -2191,22 +3159,70 @@ local function _fg_exec_secure(btn)
 		return nil
 	end
 	local t = attr("type") or attr("type1")
-	if t == "spell" then
+	if t == "spell" or t == "multispell" then
 		local sp = attr("spell") or attr("spell1")
 		local u = attr("unit") or attr("unit1")
+		if sp == 0 then return end
 		if sp == 6603 or sp == "6603" or sp == "Attack" or sp == "攻击" then
 			_fg_castAttack(u)
 		else
-			-- ForeverGo stores spellbook slot indices in spell attributes (from C_SpellBook shim):
-			-- casting by native slot guarantees exact rank without localized "(等级 N)" string parsing.
-			local idx = (type(sp) == "number" or type(sp) == "string") and _fg_spellbookIndex(sp) or nil
-			if not (idx and _fg_castSlot(idx, u)) then
-				local name = _fg_spellCastLabel(sp)
-				if name then _fg_castByName(name, u) end
+			local numSp = nil
+			if type(sp) == "number" then numSp = sp
+			elseif type(sp) == "string" and string.find(sp, "^%d+$") then numSp = tonumber(sp) end
+			local done = false
+			if numSp and _fg_isClassicAPI() then
+				-- Under ClassicAPI spell attributes hold real spell IDs; resolve exact slot for exact rank casting.
+				local slot = nil
+				if type(FindSpellBookSlotByID) == "function" then
+					local okF, s1 = pcall(FindSpellBookSlotByID, numSp)
+					if okF and type(s1) == "number" then slot = s1 end
+				end
+				if not slot then
+					local idx = _fg_spellbookIndex(numSp)
+					if idx and (not GetSpellName or pcall(GetSpellName, idx, BOOKTYPE_SPELL or "spell")) then slot = idx end
+				end
+				if slot then done = _fg_castSlot(slot, u) end
+				if not done then
+					local nm = nil
+					if type(C_Spell) == "table" and type(C_Spell.GetSpellName) == "function" then
+						local okN, v = pcall(C_Spell.GetSpellName, numSp)
+						if okN and type(v) == "string" and v ~= "" then nm = v end
+					end
+					if not nm and type(GetSpellInfo) == "function" then
+						local okG, v = pcall(GetSpellInfo, numSp)
+						if okG and type(v) == "string" then nm = v end
+					end
+					if not nm then nm = _fg_spellCastLabel(numSp) end
+					if nm and nm ~= "" and nm ~= tostring(numSp) then _fg_castByName(nm, u); done = true end
+					if not done and type(CastSpellByID) == "function" then
+						if u then pcall(CastSpellByID, numSp, u) else pcall(CastSpellByID, numSp) end
+					end
+				end
+			end
+			if not done then
+				local idx = _fg_spellbookIndex(sp)
+				if idx then done = _fg_castSlot(idx, u) end
+				if not done then
+					local name = _fg_spellCastLabel(sp)
+					if name and name ~= "" then _fg_castByName(name, u) end
+				end
 			end
 		end
 	elseif t == "item" then
 		_fg_useItemValue(attr("item") or attr("item1"))
+	elseif t == "raidtarget" then
+		local marker = tonumber(attr("marker"))
+		local bname = btn.GetName and btn:GetName()
+		if attr("fg-next") ~= nil or bname == "ForeverGoMarkNext" then
+			local i = tonumber(attr("fg-next")) or 1
+			marker = math.mod(9 - i, 9)
+			if btn.SetAttribute then
+				btn:SetAttribute("marker", marker)
+				btn:SetAttribute("fg-next", math.mod(i, 9) + 1)
+			end
+		end
+		local u = tostring(attr("unit") or "target")
+		if SetRaidTarget then pcall(SetRaidTarget, u, marker or 0) end
 	elseif t == "click" then
 		local target = attr("clickbutton") or attr("clickbutton1")
 		if type(target) == "string" then target = getglobal(target) end
@@ -2236,7 +3252,8 @@ local function _fg_exec_secure(btn)
 		local slot = tonumber(attr("action") or attr("action1"))
 		if slot and UseAction then UseAction(slot) end
 	elseif t == "target" then
-		local unit = attr("unit") or attr("unit1")
+		local unit = attr("unit") or nil
+		unit = unit or attr("unit1")
 		if unit and TargetUnit then TargetUnit(tostring(unit)) end
 	end
 end
