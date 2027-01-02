@@ -169,7 +169,7 @@ class XServerTouchSink(private val xServer: XServer, private val touchpadView: T
         // falls below EXIT and needs ENTER to press or flip, so a resting thumb cannot chatter the keys or RMB.
         val dirs = StickMath.wasdKeys(x, y, wasdDirs, TouchSpec.STICK_WASD_ENTER, TouchSpec.STICK_WASD_EXIT)
         wasdDirs = dirs
-        val want = dirs.mapNotNull(WASD_KEY).toSet()
+        val want = dirs.mapNotNull { WASD_KEY[it] }.toSet()
         val release = wasdHeld.filter { it !in want }
         val press = want.filter { it !in wasdHeld }
         release.forEach { key ->
